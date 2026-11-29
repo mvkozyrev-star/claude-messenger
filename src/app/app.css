@@ -1158,6 +1158,7 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
 .dot.st-online { background: var(--online); border-color: var(--online); }
 .dot.st-away { background: var(--warn); border-color: var(--warn); }
 .dot.st-busy, .dot.st-call { background: var(--fail); border-color: var(--fail); }
+.dot.st-offline { background: #9aa4aa; border-color: #9aa4aa; }
 .my-status { display: inline-flex; align-items: center; gap: 4px; }
 .my-status select { font-size: 0.78rem; padding: 1px 2px; max-width: 150px; }
 .me .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

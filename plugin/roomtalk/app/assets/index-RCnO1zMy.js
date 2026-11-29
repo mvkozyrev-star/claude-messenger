@@ -1,6 +1,6 @@
-import { Wn as Q, xn as a } from "./app-core-DlUHTXZX.js";
-import { t as App } from "./app-ui-BPJZVBdM.js";
-import { t as SpikeApp } from "./spike-qK6b8Ygg.js";
+import { Wn as Q, xn as a } from "./app-core-D9qeTd16.js";
+import { t as App } from "./app-ui-D84wmMwG.js";
+import { t as SpikeApp } from "./spike-DhnX15b0.js";
 // src/main.tsx
 function mount() {
 	const spike = location.hash === "#spike";
