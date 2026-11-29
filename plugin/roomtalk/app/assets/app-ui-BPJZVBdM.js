@@ -1,5 +1,5 @@
-import { An as ROLES, At as renameGroup, B as dictation, Bn as T, Cn as isEmpty, Ct as plainText, D as canAsk, Dt as reactionsOf, E as badgeUnread, En as CARD_KINDS, F as createGroup, Ft as setChatMode, G as encrypts, Gt as toggleReact, H as dmIdWith, Hn as w, I as current, It as setNick, J as givenName, Jt as updateTray, Kt as typing, M as chatMode, Mn as classifyLink, Mt as roleOf, N as convTitle, Nn as findLinks, O as canDeleteGroup, On as MAX_TEXT, Ot as ready, P as convs, Pn as createPlatform, Pt as searchQ, R as deleteGroup, Rt as setQuiet, S as addMembers, Sn as fold, St as people, T as asking, Tn as parseQuery, Tt as post, U as editMsg, Un as $, V as discard, Vn as d, Vt as start, W as enableNotifications, Wt as toast, X as install, Yt as missingKeys, Z as installState, _ as setMsgSound, _n as fromTokens, _t as openConv, a as myStatus, at as me, bn as mentionName, c as statusChoice, ct as myConvs, d as customName, dt as names, et as isOwnerUid, f as msgSound, g as setCustomRingtone, gn as activeQuery, gt as notifyState, h as ringChoice, ht as notifyPrefs, i as STATUS_LABEL, in as callsClaude, it as markRead, j as catchUp, jt as retry, k as canRenameGroup, kn as REACTIONS, kt as relayOnline, l as statusOf, lt as myRole, m as previewRingtone, mt as notice, n as contacts, nn as MODES, nt as loadAllHistory, ot as mentionsOf, p as playChime, pt as newerVersion, q as focusMsg, qt as unreadOf, r as removeContact, rt as loadHistory, s as setStatusChoice, st as messagesOf, t as addContact, tt as leave, u as clearCustomRingtone, ut as nameOf, v as setRingChoice, vn as toTokens, vt as openDm, w as askAboutMsg, wn as matches, wt as platform, xn as a, xt as peers, y as soundBlocked, yn as Markdown, yt as outbox, z as deleteMsg, zn as A, zt as setRole } from "./app-core-DM1Zmz0M.js";
-import { A as callsIn, C as CALL_URL, D as callLine, E as callEvent, F as personCallClicked, I as popCall, L as ringing, M as endLink, N as inCall, O as callLinked, P as joinLink, R as stopRinging, S as startAction, T as callClicked, _ as listConnectors, a as isPreviewable, b as runTool, c as uploads, d as actionOpen, f as addEvent, g as inputOf, h as hasConnectors, i as fmtSize, j as endCall, k as callTarget, l as CALENDAR, m as describe, n as dismissUpload, o as loadFile, p as addresses, r as download, s as sendFile, t as AdminPanel, u as MAIL, v as plain, w as answerRing, x as sendMail, y as prefill } from "./app-features-CbGW94OY.js";
+import { An as ROLES, At as renameGroup, B as dictation, Bn as T, Cn as isEmpty, Ct as plainText, D as canAsk, Dt as reactionsOf, E as badgeUnread, En as CARD_KINDS, F as createGroup, Ft as setChatMode, G as encrypts, Gt as toggleReact, H as dmIdWith, Hn as w, I as current, It as setNick, J as givenName, Jt as updateTray, Kt as typing, M as chatMode, Mn as classifyLink, Mt as roleOf, N as convTitle, Nn as findLinks, O as canDeleteGroup, On as MAX_TEXT, Ot as ready, P as convs, Pn as createPlatform, Pt as searchQ, R as deleteGroup, Rt as setQuiet, S as addMembers, Sn as fold, St as people, T as asking, Tn as parseQuery, Tt as post, U as editMsg, Un as $, V as discard, Vn as d, Vt as start, W as enableNotifications, Wt as toast, X as install, Yt as missingKeys, Z as installState, _ as setMsgSound, _n as fromTokens, _t as openConv, a as myStatus, at as me, bn as mentionName, c as statusChoice, ct as myConvs, d as customName, dt as names, et as isOwnerUid, f as msgSound, g as setCustomRingtone, gn as activeQuery, gt as notifyState, h as ringChoice, ht as notifyPrefs, i as STATUS_LABEL, in as callsClaude, it as markRead, j as catchUp, jt as retry, k as canRenameGroup, kn as REACTIONS, kt as relayOnline, l as statusOf, lt as myRole, m as previewRingtone, mt as notice, n as contacts, nn as MODES, nt as loadAllHistory, ot as mentionsOf, p as playChime, pt as newerVersion, q as focusMsg, qt as unreadOf, r as removeContact, rt as loadHistory, s as setStatusChoice, st as messagesOf, t as addContact, tt as leave, u as clearCustomRingtone, ut as nameOf, v as setRingChoice, vn as toTokens, vt as openDm, w as askAboutMsg, wn as matches, wt as platform, xn as a, xt as peers, y as soundBlocked, yn as Markdown, yt as outbox, z as deleteMsg, zn as A, zt as setRole } from "./app-core-DlUHTXZX.js";
+import { A as callsIn, C as CALL_URL, D as callLine, E as callEvent, F as personCallClicked, I as popCall, L as ringing, M as endLink, N as inCall, O as callLinked, P as joinLink, R as stopRinging, S as startAction, T as callClicked, _ as listConnectors, a as isPreviewable, b as runTool, c as uploads, d as actionOpen, f as addEvent, g as inputOf, h as hasConnectors, i as fmtSize, j as endCall, k as callTarget, l as CALENDAR, m as describe, n as dismissUpload, o as loadFile, p as addresses, r as download, s as sendFile, t as AdminPanel, u as MAIL, v as plain, w as answerRing, x as sendMail, y as prefill } from "./app-features-DTamZOc8.js";
 // src/platform/runtime.ts
 var CAP_NAMES = [
 	"db",
@@ -195,7 +195,7 @@ function Sidebar() {
 							/* @__PURE__ */ a("span", {
 								class: "version",
 								title: "This page's version of RoomTalk",
-								children: ["v", 45]
+								children: ["v", 46]
 							})
 						]
 					}),
@@ -3137,6 +3137,19 @@ function Composer({ conv, attachConv, members = [], group = false, initial = "",
 					} else if (e.key === "Escape" && onCancel) onCancel();
 				}
 			}),
+			/* @__PURE__ */ a(EmojiMenu, { onPick: (e) => {
+				const el = ta.current;
+				const at = el ? [el.selectionStart ?? text.length, el.selectionEnd ?? text.length] : [text.length, text.length];
+				const v = (text.slice(0, at[0]) + e + text.slice(at[1])).slice(0, MAX_TEXT);
+				const pos = Math.min(at[0] + e.length, v.length);
+				setText(v);
+				save(v);
+				setCaret(pos);
+				requestAnimationFrame(() => {
+					el?.focus();
+					el?.setSelectionRange(pos, pos);
+				});
+			} }),
 			!initial && !attachConv && /* @__PURE__ */ a(Attach, { conv }),
 			!initial && /* @__PURE__ */ a(Dictate, { onText: (t) => setText((cur) => {
 				const v = cur ? `${cur.replace(/\s+$/, "")} ${t}` : t;
@@ -3154,6 +3167,109 @@ function Composer({ conv, attachConv, members = [], group = false, initial = "",
 				children: initial ? "Save" : "Send"
 			})
 		]
+	});
+}
+var EMOJI = [
+	["Faces", [
+		"😀",
+		"😄",
+		"😁",
+		"😂",
+		"🤣",
+		"😊",
+		"🙂",
+		"😉",
+		"😍",
+		"😘",
+		"😎",
+		"🤔",
+		"😐",
+		"🙄",
+		"😅",
+		"😬",
+		"😴",
+		"😮",
+		"😢",
+		"😭",
+		"😡",
+		"🤯",
+		"🥳",
+		"🤗"
+	]],
+	["Hands", [
+		"👍",
+		"👎",
+		"👌",
+		"🙏",
+		"👏",
+		"🙌",
+		"💪",
+		"👋",
+		"🤝",
+		"✌️",
+		"🤞",
+		"👀"
+	]],
+	["Signs", [
+		"❤️",
+		"🔥",
+		"🎉",
+		"✨",
+		"⭐",
+		"✅",
+		"❌",
+		"❗",
+		"❓",
+		"💡",
+		"⏰",
+		"📌",
+		"🚀",
+		"💯",
+		"☕",
+		"🍕"
+	]]
+];
+/** A small emoji menu for the message box. The emoji goes in where the cursor is. */
+function EmojiMenu({ onPick }) {
+	const [open, setOpen] = d(false);
+	const box = T(null);
+	A(() => {
+		if (!open) return;
+		const away = (e) => !box.current?.contains(e.target) && setOpen(false);
+		const key = (e) => e.key === "Escape" && setOpen(false);
+		document.addEventListener("pointerdown", away, true);
+		document.addEventListener("keydown", key);
+		return () => {
+			document.removeEventListener("pointerdown", away, true);
+			document.removeEventListener("keydown", key);
+		};
+	}, [open]);
+	return /* @__PURE__ */ a("span", {
+		class: "emoji-wrap",
+		ref: box,
+		children: [/* @__PURE__ */ a("button", {
+			class: "icon",
+			title: "Emoji",
+			"aria-label": "Emoji",
+			"aria-expanded": open,
+			onClick: () => setOpen(!open),
+			children: "😊"
+		}), open && /* @__PURE__ */ a("div", {
+			class: "emoji-menu",
+			role: "dialog",
+			"aria-label": "Emoji",
+			children: EMOJI.map(([name, list]) => /* @__PURE__ */ a("div", { children: [/* @__PURE__ */ a("div", {
+				class: "menu-head",
+				children: name
+			}), /* @__PURE__ */ a("div", {
+				class: "emoji-grid",
+				children: list.map((e) => /* @__PURE__ */ a("button", {
+					"aria-label": e,
+					onClick: () => onPick(e),
+					children: e
+				}, e))
+			})] }, name))
+		})]
 	});
 }
 /** Speech to text through Claude's dictation, where this view offers it. */

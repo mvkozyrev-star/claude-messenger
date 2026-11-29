@@ -5,11 +5,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" />
     <script type="application/json" id="cm-config">{"url": ""}</script>
     <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications", "menu-bar"]}</script>
-    <link rel="modulepreload" crossorigin href="./assets/app-core-DM1Zmz0M.js">
-    <link rel="modulepreload" crossorigin href="./assets/app-features-CbGW94OY.js">
-    <link rel="modulepreload" crossorigin href="./assets/app-ui-CmYK6zBl.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-core-DlUHTXZX.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-features-DTamZOc8.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-ui-BPJZVBdM.js">
     <link rel="modulepreload" crossorigin href="./assets/platform-BxDNVfYQ.js">
-    <link rel="modulepreload" crossorigin href="./assets/spike-QhyNNeBF.js">
+    <link rel="modulepreload" crossorigin href="./assets/spike-qK6b8Ygg.js">
     <style>
 /* Messenger layout. Colour tokens and base controls come from styles.css. */
 :root {
@@ -1254,6 +1254,36 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
 .menu-form input { width: 100%; min-width: 0; }
 .menu-form p { margin: 0; }
 .menu-row { display: flex; gap: 6px; }
+
+/* ---- emoji menu in the message box ---- */
+.emoji-wrap { display: inline-flex; }
+.emoji-menu {
+  position: absolute;
+  z-index: 60;
+  right: 16px;
+  bottom: 100%;
+  width: min(304px, calc(100% - 32px));
+  max-height: min(320px, 60vh);
+  overflow-y: auto;
+  padding: 4px 6px 8px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+.composer.editing .emoji-menu { right: 0; width: min(304px, 100%); }
+.emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.emoji-grid > button {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.emoji-grid > button:hover, .emoji-grid > button:focus-visible { background: var(--hover); }
 /* Layout: one readable column of check rows, then live panels; a
    test sheet more than a dashboard. */
 :root {
@@ -1434,4 +1464,4 @@ a { color: var(--accent); }
 /*$vite$:1*/
 </style>
 <div id="app"></div>
-<script type="module" src="./assets/index-DropyvoL.js"></script>
+<script type="module" src="./assets/index-CU5HgVeS.js"></script>

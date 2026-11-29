@@ -2486,6 +2486,21 @@ function Composer({
           } else if (e.key === "Escape" && onCancel) onCancel();
         }}
       />
+      <EmojiMenu
+        onPick={(e) => {
+          const el = ta.current;
+          const at = el ? [el.selectionStart ?? text.length, el.selectionEnd ?? text.length] : [text.length, text.length];
+          const v = (text.slice(0, at[0]) + e + text.slice(at[1])).slice(0, MAX_TEXT);
+          const pos = Math.min(at[0]! + e.length, v.length);
+          setText(v);
+          save(v);
+          setCaret(pos);
+          requestAnimationFrame(() => {
+            el?.focus();
+            el?.setSelectionRange(pos, pos);
+          });
+        }}
+      />
       {!initial && !attachConv && <Attach conv={conv} />}
       {!initial && <Dictate onText={(t) => setText((cur) => { const v = cur ? `${cur.replace(/\s+$/, "")} ${t}` : t; save(v); return v; })} />}
       {onCancel && <button onClick={onCancel}>Cancel</button>}
@@ -2493,6 +2508,52 @@ function Composer({
         {initial ? "Save" : "Send"}
       </button>
     </div>
+  );
+}
+
+const EMOJI: [string, string[]][] = [
+  ["Faces", ["😀", "😄", "😁", "😂", "🤣", "😊", "🙂", "😉", "😍", "😘", "😎", "🤔", "😐", "🙄", "😅", "😬", "😴", "😮", "😢", "😭", "😡", "🤯", "🥳", "🤗"]],
+  ["Hands", ["👍", "👎", "👌", "🙏", "👏", "🙌", "💪", "👋", "🤝", "✌️", "🤞", "👀"]],
+  ["Signs", ["❤️", "🔥", "🎉", "✨", "⭐", "✅", "❌", "❗", "❓", "💡", "⏰", "📌", "🚀", "💯", "☕", "🍕"]],
+];
+
+/** A small emoji menu for the message box. The emoji goes in where the cursor is. */
+function EmojiMenu({ onPick }: { onPick: (e: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", away, true);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  return (
+    <span class="emoji-wrap" ref={box}>
+      <button class="icon" title="Emoji" aria-label="Emoji" aria-expanded={open} onClick={() => setOpen(!open)}>
+        😊
+      </button>
+      {open && (
+        <div class="emoji-menu" role="dialog" aria-label="Emoji">
+          {EMOJI.map(([name, list]) => (
+            <div key={name}>
+              <div class="menu-head">{name}</div>
+              <div class="emoji-grid">
+                {list.map((e) => (
+                  <button key={e} aria-label={e} onClick={() => onPick(e)}>
+                    {e}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </span>
   );
 }
 

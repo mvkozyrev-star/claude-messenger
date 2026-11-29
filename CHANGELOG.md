@@ -43,6 +43,7 @@
 - Version 43: no question after a call. Where the call opened in your browser with no link back (the desktop app), Messenger takes the call as over for you once you've come back to its window and stayed about ten seconds: between two people that closes the call for both, in a group it marks you as having left, and the call closes when everyone has. The "Has the call ended?" question from version 42 is gone.
 - Version 44: an unlinked call closes about two seconds after you're back in Messenger (was ten), and using the page counts as being back even when its frame hasn't got the focus. Group calls: after you leave, if only one other person is still counted in the call and nothing changes for 20 seconds, they are taken to have left too and the call closes; a Messenger that can see its call tab is open says so and the call stays.
 - Version 45: the person calling hears the ordinary telephone ringing tone on the call page until someone answers (the Call link carries "o=1"). A group call closes 5 seconds after the last person is left unheard (was 20). The status list reads Online, Away, Busy.
+- Version 46: the message box has an emoji menu. The 😊 button beside the paperclip opens a small set of faces, hands and signs, and the one you pick goes in where the cursor is.
 
 ## M0 spikes (2026-11-28)
 
