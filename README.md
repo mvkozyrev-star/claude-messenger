@@ -10,6 +10,8 @@ RoomTalk is an independent project. It is not made, endorsed or supported by Ant
 
 [Watch the 1-minute demo](docs/demo/roomtalk-demo.mp4) (MP4, 62 seconds). It shows group chat, Claude posting an artifact into a chat and opening it in Claude, Claude reading a chat to update that artifact, @Claude, Catch me up, Google Calendar and starting a call. These scenes are real screenshots of RoomTalk v48 inside Claude, from a demo copy with one test account. The last three scenes, with several people chatting and in a video call, are a local run of the same code with invented test users and test camera feeds, and are marked "Simulation" on screen.
 
+[Watch the installation video](docs/demo/roomtalk-install.mp4) (MP4, 44 seconds): adding the marketplace, installing the plugin, setting up your own copy, inviting your team and installing RoomTalk as a desktop app. The terminal steps are real output from a clean Claude Code setup; asking Claude to set it up and pressing "Install as a desktop app" are shown as title cards.
+
 ## Get your own RoomTalk
 
 - **Claude plugin:** the ready-to-install plugin is in [`plugin/roomtalk/`](plugin/roomtalk/). Its [README](plugin/roomtalk/README.md) covers install, what it sends where, and limits.
