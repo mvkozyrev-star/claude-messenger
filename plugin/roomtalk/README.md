@@ -15,11 +15,24 @@ RoomTalk is an independent project. It is not made, endorsed or supported by Ant
 - **Gmail, Calendar and Claude Docs:** turn a message into a calendar event, an email draft or a sent email, or run one of the listed connector actions from the "Use a connector" button. Each action runs only when you fill it in and press its button, through your own connectors.
 - **Admin:** storage use, export, automatic deletion of old messages, and a log of admin actions.
 
+## Install" section of plugin/roomtalk/README.md (and the repo README if it has one). -->
 ## Install
 
-**From the Claude directory:** add the RoomTalk plugin, then ask Claude "set up RoomTalk". Claude publishes a private copy in your account and gives you the link.
+**In Claude Code.** Send each line as its own message:
 
-**In Claude Code:** run `/plugin install roomtalk --marketplace mvkozyrev-star/claude-messenger`, then ask Claude "set up RoomTalk".
+```
+/plugin marketplace add mvkozyrev-star/claude-messenger
+```
+
+```
+/plugin install roomtalk@roomtalk
+```
+
+```
+set up RoomTalk
+```
+
+Claude publishes a private copy in your Claude account and gives you the link. Open it, press **Invite**, and share it with your team as **Can interact**.
 
 **Manual setup:** publish `app/index.html` and every file in `app/assets/` as a new artifact in your Claude account, declare the capabilities in `app/capabilities.json`, and set the `url` in the `cm-config` script of `index.html` to your artifact's own link.
 

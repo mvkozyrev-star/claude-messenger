@@ -9,7 +9,21 @@ RoomTalk is an independent project. It is not made, endorsed or supported by Ant
 ## Get your own RoomTalk
 
 - **Claude plugin:** the ready-to-install plugin is in [`plugin/roomtalk/`](plugin/roomtalk/). Its [README](plugin/roomtalk/README.md) covers install, what it sends where, and limits.
-- **Claude Code:** `/plugin install roomtalk --marketplace mvkozyrev-star/claude-messenger`, then ask Claude "set up RoomTalk".
+- **Claude Code:** send each line as its own message:
+
+  ```
+  /plugin marketplace add mvkozyrev-star/claude-messenger
+  ```
+
+  ```
+  /plugin install roomtalk@roomtalk
+  ```
+
+  ```
+  set up RoomTalk
+  ```
+
+  Claude publishes a private copy in your Claude account and gives you the link. Open it, press **Invite**, and share it with your team as **Can interact**.
 
 Each copy is separate and private until you share it.
 
