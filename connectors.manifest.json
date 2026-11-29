@@ -1,0 +1,54 @@
+{
+  "_about": "The connectors and actions Messenger's page may call (the artifact's mcp capability). claude.ai only lets the page call what is listed here, so a new connector is added here and the artifact republished. Names are the connectors' display names in claude.ai. Deleting, trashing and marking as spam are left out on purpose (Mikhail's 'No deleting' choice, 2026-11-29).",
+  "servers": [
+    {
+      "server": "Google Calendar",
+      "tools": [
+        "create_event",
+        "get_event",
+        "list_calendars",
+        "list_events",
+        "respond_to_event",
+        "search_events",
+        "suggest_time",
+        "update_event"
+      ]
+    },
+    {
+      "server": "Gmail",
+      "tools": [
+        "apply_sensitive_message_label",
+        "apply_sensitive_thread_label",
+        "create_draft",
+        "create_label",
+        "download_gmail_attachment",
+        "forward",
+        "get_draft",
+        "get_message",
+        "get_thread",
+        "label_message",
+        "label_thread",
+        "list_drafts",
+        "list_labels",
+        "reply",
+        "search_threads",
+        "send_message",
+        "unlabel_message",
+        "unlabel_thread",
+        "unmark_message_spam",
+        "unmark_thread_spam",
+        "untrash_message",
+        "untrash_thread",
+        "update_draft",
+        "update_label",
+        "update_message_labels"
+      ]
+    },
+    {
+      "server": "Claude Docs",
+      "tools": [
+        "batch"
+      ]
+    }
+  ]
+}

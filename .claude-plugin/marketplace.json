@@ -1,0 +1,16 @@
+{
+  "name": "roomtalk",
+  "owner": {
+    "name": "Mikhail Kozyrev"
+  },
+  "metadata": {
+    "description": "RoomTalk, a messenger for Claude."
+  },
+  "plugins": [
+    {
+      "name": "roomtalk",
+      "source": "./plugin/roomtalk",
+      "description": "A messenger for Claude: your own team chat with video calls, running as a Claude artifact."
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Opening RoomTalk</title>
+<style>body{font:16px system-ui,sans-serif;margin:3rem auto;max-width:32rem;padding:0 1rem;color:#222;background:#fff}@media(prefers-color-scheme:dark){body{color:#eee;background:#151515}a{color:#9cc4ff}}</style>
+</head>
+<body>
+<p id="msg">Opening RoomTalk in Claude…</p>
+<p><a id="go" hidden>Continue to RoomTalk</a></p>
+<p id="tip" hidden>To invite someone, click <strong>Share</strong> at the top right of that page.</p>
+<script>
+// Forwards to one Messenger artifact on claude.ai, named by the part after "#".
+// Only a plain artifact id is accepted, so this page can lead nowhere else.
+(function () {
+  var id = location.hash.slice(1);
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) {
+    document.getElementById("msg").textContent = "This link is incomplete. Open RoomTalk from Claude instead.";
+    return;
+  }
+  var url = "https://claude.ai/artifact/" + id;
+  var go = document.getElementById("go");
+  go.href = url;
+  go.hidden = false;
+  document.getElementById("tip").hidden = false;
+  location.replace(url);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+{
+  "contract": "0.2.99",
+  "capabilities": {
+    "db": {
+      "rules": [
+        {
+          "path": "",
+          "read": "view",
+          "write": "admin"
+        },
+        {
+          "path": "msg",
+          "read": "interact",
+          "write": "admin"
+        },
+        {
+          "path": "msg/{self}",
+          "read": "interact",
+          "write": "interact"
+        },
+        {
+          "path": "members",
+          "read": "interact",
+          "write": "admin"
+        },
+        {
+          "path": "members/{self}",
+          "read": "interact",
+          "write": "interact"
+        },
+        {
+          "path": "keys",
+          "read": "interact",
+          "write": "admin"
+        },
+        {
+          "path": "keys/{self}",
+          "read": "interact",
+          "write": "interact"
+        },
+        {
+          "path": "dms",
+          "read": "interact",
+          "write": "admin"
+        },
+        {
+          "path": "dms/{self}",
+          "read": "interact",
+          "write": "interact"
+        },
+        {
+          "path": "spike",
+          "read": "interact",
+          "write": "admin"
+        },
+        {
+          "path": "spike/{self}",
+          "read": "interact",
+          "write": "interact"
+        },
+        {
+          "path": "data/users/{self}",
+          "read": "interact",
+          "write": "interact"
+        }
+      ]
+    },
+    "user": {
+      "scopes": [
+        "profile"
+      ]
+    },
+    "room": {
+      "topics": {
+        "ping": "interact",
+        "post": "interact",
+        "ack": "interact",
+        "probe": "interact",
+        "req": "interact"
+      }
+    },
+    "assets": {
+      "upload": "interact"
+    },
+    "sample": {},
+    "downloads": true,
+    "desktop": {},
+    "dictation": {},
+    "mcp": {
+      "servers": [
+        {
+          "server": "Google Calendar",
+          "tools": [
+            "create_event",
+            "get_event",
+            "list_calendars",
+            "list_events",
+            "respond_to_event",
+            "search_events",
+            "suggest_time",
+            "update_event"
+          ]
+        },
+        {
+          "server": "Gmail",
+          "tools": [
+            "apply_sensitive_message_label",
+            "apply_sensitive_thread_label",
+            "create_draft",
+            "create_label",
+            "download_gmail_attachment",
+            "forward",
+            "get_draft",
+            "get_message",
+            "get_thread",
+            "label_message",
+            "label_thread",
+            "list_drafts",
+            "list_labels",
+            "reply",
+            "search_threads",
+            "send_message",
+            "unlabel_message",
+            "unlabel_thread",
+            "unmark_message_spam",
+            "unmark_thread_spam",
+            "untrash_message",
+            "untrash_thread",
+            "update_draft",
+            "update_label",
+            "update_message_labels"
+          ]
+        },
+        {
+          "server": "Claude Docs",
+          "tools": [
+            "batch"
+          ]
+        }
+      ]
+    }
+  }
+}

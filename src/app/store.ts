@@ -1,0 +1,1681 @@
+// App state and the request/store protocol (see model.ts for why).
+
+import { computed, signal } from "@preact/signals";
+import type { Platform } from "../platform/platform";
+import type {
+  DB,
+  Peer,
+  QuerySnap,
+  RoomCap,
+  RoomMessage,
+} from "../platform/runtime";
+import { WriteQueue } from "../platform/platform";
+import { allBuckets, appendAudit, buildExport, deleteGroup as deleteGroupData, type ExportFile } from "./admin";
+import { answerText, buildCatchUp, buildPrompt, callsClaude, type AskItem } from "./ask";
+import { cleanPrefs, modeOf, shouldNotify, type NotifyMode, type NotifyPrefs, type Quiet } from "./notify";
+import { isoWeek, weekMinus } from "../domain/buckets";
+import { shortId, ulid } from "../domain/ids";
+import {
+  MAX_NAME,
+  MAX_TEXT,
+  OVERFLOW_AT,
+  bucketDocId,
+  dmId,
+  parseReq,
+  type Bucket,
+  type Conv,
+  type Msg,
+  type Person,
+  type Req,
+  type FileRef,
+  type Role,
+  isRole,
+  cleanNick,
+  cleanCard,
+  type LinkCard,
+  MAX_DEVICES,
+} from "./model";
+import type { Sealed } from "../domain/dmcrypto";
+import {
+  SEALED_BYTES,
+  loadIdentity,
+  missingKeys,
+  myKey,
+  openNow,
+  plainOf,
+  pubKeys,
+  readPubKeys,
+  remember,
+  sealFor,
+  splitForSeal,
+  type Plain,
+} from "./e2e";
+
+export interface Me {
+  uid: string;
+  canStore: boolean;
+  isOwner: boolean;
+}
+
+export interface PeerInfo {
+  peer: string;
+  uid: string | null;
+  isMe: boolean;
+  sameTab: boolean;
+  guest: boolean;
+  relay: boolean;
+  conv: string | null;
+  typing: string | null;
+  /** Requests a viewer who can't send room messages carries in presence. */
+  out: unknown[];
+}
+
+export interface LiveMsg {
+  id: string;
+  conv: string;
+  by: string;
+  text: string;
+  t: number;
+  thr?: string;
+  enc?: Sealed;
+  ai?: true;
+}
+
+export interface ViewMsg extends Msg {
+  id: string;
+  wk: string;
+  n: number;
+  pending?: boolean;
+  failed?: string;
+  /** Encrypted: "opening" while decrypting, "locked" when this device has no key for it. */
+  sealed?: "opening" | "locked";
+}
+
+/** A stored or pending message with its encrypted payload opened, when it has one. */
+function opened<T extends Msg>(id: string, m: T): T & { sealed?: "opening" | "locked" } {
+  if (!m.enc || m.del) return m;
+  const p = plainOf(id, m.enc, m.ed);
+  if (p) return { ...m, text: p.text, card: p.card };
+  return { ...m, text: "", sealed: p === null ? "locked" : "opening" };
+}
+
+// ---- signals -------------------------------------------------------------
+
+export const me = signal<Me | null>(null);
+export const ready = signal<
+  "loading" | "ok" | "no-runtime" | "no-identity" | "slow"
+>("loading");
+export const convs = signal<Record<string, Conv>>({});
+export const buckets = signal<Record<string, Bucket>>({});
+export const people = signal<Record<string, Person>>({});
+export const names = signal<
+  Record<string, { name: string; guest: boolean; color?: string }>
+>({});
+export const peers = signal<PeerInfo[]>([]);
+export const live = signal<Record<string, LiveMsg>>({});
+export const outbox = signal<Req[]>([]);
+export const failures = signal<Record<string, string>>({});
+export const current = signal<string | null>(null);
+export const lastRead = signal<Record<string, number>>({});
+export const notice = signal<string>("");
+/** Notification settings for this device. */
+export const notifyPrefs = signal<NotifyPrefs>(cleanPrefs({}));
+/** An in-page note about a new message in another chat (when system notifications aren't on). */
+export const toast = signal<{ conv: string; text: string; at: number } | null>(null);
+/** false when this viewer can't send room messages (Commenter or Viewer). */
+export const canSend = signal<boolean | null>(null);
+
+/** A person's app level: the artifact owner is always admin; missing means member. */
+export function roleOf(uid: string | null | undefined): Role {
+  if (!uid) return "member";
+  if (uid === me.value?.uid && me.value?.isOwner) return "admin";
+  const p = people.value[uid];
+  if (p?.owner) return "admin";
+  return p?.role ?? "member";
+}
+export const myRole = computed(() => roleOf(me.value?.uid));
+export function isOwnerUid(uid: string): boolean {
+  return (uid === me.value?.uid && !!me.value?.isOwner) || !!people.value[uid]?.owner;
+}
+
+export function setRole(uid: string, role: Role) {
+  submit({ type: "role", id: ulid(), uid, role });
+}
+export const notifyState = signal<"unavailable" | "granted" | "ask" | "denied">(
+  "unavailable",
+);
+
+let P: Platform | null = null;
+let DBX: DB | null = null;
+let ROOM: RoomCap | null = null;
+export const platform = () => P;
+export const database = () => DBX;
+/** Everyone's raw presence, for the file transfer module. */
+export const rawPeers = signal<readonly Peer[]>([]);
+/** Extra presence fields set by other modules (file transfer). */
+export const presenceExtra = signal<Record<string, unknown>>({});
+export const peerHooks: ((ps: readonly Peer[]) => void)[] = [];
+/** Handlers for data on the "post" topic (file pieces). */
+export const roomHooks: ((by: string | null, sameTab: boolean, data: unknown) => void)[] = [];
+const bootAt = Date.now();
+const queue = new WriteQueue();
+
+// ---- derived -------------------------------------------------------------
+
+export const relayOnline = computed(
+  () =>
+    (me.value?.canStore ?? false) ||
+    peers.value.some((p) => p.relay && !p.sameTab),
+);
+
+/** True when this page is the one that stores requests. */
+export const isLeader = computed(() => {
+  const m = me.value;
+  if (!m?.canStore) return false;
+  const mine = peers.value.find((p) => p.sameTab);
+  if (!mine) return true; // room not connected yet: store our own requests
+  const ids = peers.value
+    .filter((p) => p.relay)
+    .map((p) => p.peer)
+    .sort();
+  return ids[0] === mine.peer;
+});
+
+export const myConvs = computed(() => {
+  const uid = me.value?.uid;
+  return Object.values(convs.value)
+    .filter((c) => uid && c.members.includes(uid))
+    .sort(
+      (a, b) =>
+        lastActivity(b.id) - lastActivity(a.id) || a.name.localeCompare(b.name),
+    );
+});
+
+export function lastActivity(conv: string): number {
+  let t = convs.value[conv]?.createdAt ?? 0;
+  for (const b of Object.values(buckets.value)) {
+    if (b.conv !== conv) continue;
+    for (const m of Object.values(b.msgs)) if (m.st > t) t = m.st;
+  }
+  return t;
+}
+
+export function messagesOf(conv: string): ViewMsg[] {
+  const out: ViewMsg[] = [];
+  const seen = new Set<string>();
+  for (const b of Object.values(buckets.value)) {
+    if (b.conv !== conv) continue;
+    for (const [id, m] of Object.entries(b.msgs)) {
+      seen.add(id);
+      out.push(opened(id, { ...m, id, wk: b.wk, n: b.n }));
+    }
+  }
+  const uid = me.value?.uid;
+  for (const l of Object.values(live.value)) {
+    if (l.conv !== conv || seen.has(l.id)) continue;
+    out.push(opened(l.id, {
+      id: l.id,
+      by: l.by,
+      t: l.t,
+      st: l.t,
+      text: l.text,
+      thr: l.thr,
+      enc: l.enc,
+      ...(l.ai ? { ai: true as const } : {}),
+      wk: "",
+      n: 0,
+      pending: true,
+    }));
+    seen.add(l.id);
+  }
+  for (const r of outbox.value) {
+    if (r.type !== "post" || r.conv !== conv || seen.has(r.id) || !uid)
+      continue;
+    out.push(opened(r.id, {
+      id: r.id,
+      by: uid,
+      t: r.t,
+      st: r.t,
+      text: r.text,
+      thr: r.thr,
+      card: r.card,
+      enc: r.enc,
+      ...(r.ai ? { ai: true as const } : {}),
+      wk: "",
+      n: 0,
+      pending: true,
+      failed: failures.value[r.id],
+    }));
+  }
+  return out.sort((a, b) => a.t - b.t || a.id.localeCompare(b.id));
+}
+
+/** `@[uid]` tokens in message text; `@[all]` is everyone in a group. */
+export const MENTION_RE = /@\[([A-Za-z0-9_\-]{1,64})\]/g;
+
+export function mentioned(text: string): string[] {
+  return [...new Set([...text.matchAll(MENTION_RE)].map((m) => m[1]!))];
+}
+
+/** Does this message mention me (directly, or everyone in a group)? */
+export function mentionsMe(m: Msg, conv: string): boolean {
+  const uid = me.value?.uid;
+  if (!uid || m.del || m.by === uid) return false;
+  const who = mentioned(m.text);
+  return who.includes(uid) || (who.includes("all") && convs.value[conv]?.kind === "group");
+}
+
+/** Text with mention tokens turned into names, for notifications. */
+export function plainText(text: string): string {
+  return text.replace(MENTION_RE, (_, u: string) => (u === "all" ? "@everyone" : `@${nameOf(u)}`));
+}
+
+/** Unread messages that mention me. */
+export function mentionsOf(conv: string): number {
+  const since = lastRead.value[conv] ?? 0;
+  let n = 0;
+  for (const b of Object.values(buckets.value)) {
+    if (b.conv !== conv) continue;
+    for (const m of Object.values(b.msgs)) if (m.st > since && mentionsMe(m, conv)) n++;
+  }
+  return n;
+}
+
+/** A call's join or end note: never unread (the call shows as one line). */
+function quietCallEvent(id: string, m: Msg): boolean {
+  const text = m.enc ? plainOf(id, m.enc, m.ed)?.text : m.text;
+  return !!text && /^📞call:(join|end)/.test(text);
+}
+
+export function unreadOf(conv: string): number {
+  const uid = me.value?.uid;
+  const since = lastRead.value[conv] ?? 0;
+  let n = 0;
+  for (const b of Object.values(buckets.value)) {
+    if (b.conv !== conv) continue;
+    for (const [id, m] of Object.entries(b.msgs))
+      if (m.by !== uid && !m.del && m.st > since && !quietCallEvent(id, m)) n++;
+  }
+  return n;
+}
+
+export const totalUnread = computed(() =>
+  myConvs.value.reduce((s, c) => s + unreadOf(c.id), 0),
+);
+/** Unread outside muted chats: the tray badge. */
+export const badgeUnread = computed(() =>
+  myConvs.value.reduce((s, c) => s + (modeOf(notifyPrefs.value, c.id, c.kind) === "mute" ? 0 : unreadOf(c.id)), 0),
+);
+
+export function nameOf(uid: string | null | undefined): string {
+  if (!uid) return "Someone";
+  const p = people.value[uid];
+  return p?.nick || names.value[uid]?.name || p?.self || "Someone";
+}
+/** The name Claude (or the person's own page) gives, without a name set in Messenger. */
+export function givenName(uid: string): string {
+  return names.value[uid]?.name || people.value[uid]?.self || "";
+}
+
+export function convTitle(c: Conv): string {
+  if (c.kind === "group") return c.name;
+  const other = c.members.find((u) => u !== me.value?.uid) ?? me.value?.uid;
+  return nameOf(other);
+}
+
+// ---- local storage (per-person conveniences only) --------------------------
+
+function lsGet<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function lsSet(key: string, v: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    /* storage blocked */
+  }
+}
+const k = (name: string) => `cm.${me.value?.uid ?? "anon"}.${name}`;
+
+function setOutbox(next: Req[]) {
+  const head = outbox.value[0]?.id;
+  outbox.value = next;
+  lsSet(k("outbox"), next);
+  if (canSend.value === false && next[0]?.id !== head) setPresence();
+}
+
+export function chatMode(conv: string): NotifyMode {
+  const c = convs.value[conv];
+  return modeOf(notifyPrefs.value, conv, c?.kind ?? "group");
+}
+export function setChatMode(conv: string, mode: NotifyMode) {
+  const chats = { ...notifyPrefs.value.chats, [conv]: mode };
+  notifyPrefs.value = { ...notifyPrefs.value, chats };
+  lsSet(k("notify"), notifyPrefs.value);
+  queueMicrotask(updateTray);
+}
+export function setQuiet(q: Quiet) {
+  notifyPrefs.value = cleanPrefs({ ...notifyPrefs.value, quiet: q });
+  lsSet(k("notify"), notifyPrefs.value);
+}
+
+export function markRead(conv: string) {
+  const latest = lastActivity(conv);
+  if ((lastRead.value[conv] ?? 0) >= latest) return;
+  lastRead.value = { ...lastRead.value, [conv]: latest };
+  lsSet(k("lastRead"), lastRead.value);
+}
+
+export function openConv(conv: string | null) {
+  current.value = conv;
+  if (conv) {
+    markRead(conv);
+    lsSet(k("current"), conv);
+  }
+  setPresence();
+}
+
+// ---- boot ----------------------------------------------------------------
+
+export async function start(p: Platform) {
+  P = p;
+  DBX = p.caps.db;
+  ROOM = p.caps.room;
+  const user = p.caps.user;
+  const uid = await p.identity.me();
+  if (!uid || !user) {
+    ready.value = "no-identity";
+    return;
+  }
+  const [owner, edit] = await Promise.all([user.isOwner(), user.canEdit()]);
+  me.value = { uid, canStore: owner || edit, isOwner: owner };
+  outbox.value = lsGet<Req[]>(k("outbox"), []);
+  lastRead.value = lsGet<Record<string, number>>(k("lastRead"), {});
+  notifyPrefs.value = cleanPrefs(lsGet<unknown>(k("notify"), {}));
+  current.value = lsGet<string | null>(k("current"), null);
+  void loadNames([uid]);
+  void loadIdentity(uid).then(publishKey);
+  // Lets Claude (the share menu) learn whose it is: data/users/me/whoami.
+  if ((owner || edit) && DBX) void DBX.doc(`data/users/${uid}/whoami`).set({ uid, at: Date.now() }).catch(() => {});
+
+  if (DBX) subscribe(DBX);
+  if (ROOM) connectRoom(ROOM);
+  void initNotifications();
+  ready.value = "ok";
+
+  // Tell the store page we're here (adds us to people/ on first visit).
+  submit({ type: "hello", id: ulid() });
+  setInterval(flushOutbox, 4000);
+}
+
+/** This build's version. The store page records it in meta/app; older pages then offer a reload. */
+export const APP_VERSION = 45;
+/** A newer version someone has opened, or 0. */
+export const newerVersion = signal(0);
+
+function watchVersion(db: DB) {
+  const ref = db.doc("meta/app");
+  const take = (v: unknown) => {
+    const n = Number((v as { v?: unknown } | undefined)?.v ?? 0) || 0;
+    if (n > APP_VERSION) newerVersion.value = n;
+    else if (n < APP_VERSION && me.value?.canStore) void ref.set({ v: APP_VERSION, at: Date.now() }).catch(() => {});
+  };
+  ref.onSnapshot((s) => take(s.data()), () => {});
+  // Live updates may not reach outside guests; look again now and then.
+  setInterval(() => void ref.get().then((s) => take(s.data()), () => {}), 60_000);
+}
+
+function subscribe(db: DB) {
+  watchVersion(db);
+  db.collection("conv").onSnapshot(
+    applyConvs,
+    (e) => (notice.value = `Couldn't read conversations (${e.code}).`),
+  );
+  db.collection("people").onSnapshot(applyPeople, () => {});
+  db.collection("pk").onSnapshot(applyKeys, () => {});
+  if (me.value?.canStore) db.collection("inbox").onSnapshot((s) => takeInbox(db, s), () => {});
+  db.collection("b")
+    .where("wk", ">=", weekMinus(isoWeek(), 1))
+    .onSnapshot(
+      applyBuckets,
+      (e) => (notice.value = `Couldn't read messages (${e.code}).`),
+    );
+  // Live updates may not reach every viewer (outside guests in particular), so
+  // also re-read on a change hint from the store page, on focus, and every 15 s.
+  setInterval(() => void refresh(), 15_000);
+  addEventListener("focus", () => void refresh());
+  document.addEventListener(
+    "visibilitychange",
+    () => !document.hidden && void refresh(),
+  );
+}
+
+let refreshing: Promise<void> | null = null;
+let refreshAgain = false;
+/** Re-read conversations and recent messages without waiting for a live update. */
+export function refresh(): Promise<void> {
+  if (refreshing) {
+    refreshAgain = true;
+    return refreshing;
+  }
+  refreshing = (async () => {
+    const db = DBX;
+    if (!db) return;
+    try {
+      const [c, b, k, pp] = await Promise.all([
+        db.collection("conv").get(),
+        db.collection("b").where("wk", ">=", weekMinus(isoWeek(), 1)).get(),
+        db.collection("pk").get().catch(() => null),
+        db.collection("people").get().catch(() => null),
+      ]);
+      if (pp) applyPeople(pp);
+      applyConvs(c);
+      if (k) applyKeys(k);
+      applyBuckets(b);
+      if (me.value?.canStore && isLeader.value) void db.collection("inbox").get().then((s) => takeInbox(db, s), () => {});
+      if (notice.value?.startsWith("Couldn't read")) notice.value = "";
+    } catch (e) {
+      notice.value = `Couldn't read messages (${(e as { code?: string })?.code ?? "error"}).`;
+    }
+  })().finally(() => {
+    refreshing = null;
+    if (refreshAgain) {
+      refreshAgain = false;
+      void refresh();
+    }
+  });
+  return refreshing;
+}
+
+let keysLoaded = false;
+function applyKeys(s: QuerySnap) {
+  readPubKeys(s.docs);
+  keysLoaded = true;
+  publishKey();
+  settleOutbox();
+}
+
+/** Publish this device's public key once, if it isn't listed yet. */
+function publishKey() {
+  const k = myKey.value;
+  const uid = me.value?.uid;
+  if (!k || !uid || !keysLoaded || pubKeys.value[uid]?.[k.kid]) return;
+  if (outbox.value.some((r) => r.type === "key" && r.kid === k.kid)) return;
+  submit({ type: "key", id: ulid(), kid: k.kid, pub: k.pub });
+}
+
+function applyConvs(s: QuerySnap) {
+  const next: Record<string, Conv> = {};
+  for (const d of s.docs) {
+    const v = d.data() as Partial<Conv> | undefined;
+    if (!v || !Array.isArray(v.members)) continue;
+    next[d.id] = {
+      id: d.id,
+      kind: v.kind === "dm" ? "dm" : "group",
+      name: String(v.name ?? ""),
+      members: v.members.map(String),
+      createdBy: String(v.createdBy ?? ""),
+      createdAt: Number(v.createdAt ?? 0),
+    };
+  }
+  const gone = Object.keys(convs.value).filter((id) => !next[id]);
+  convs.value = next;
+  if (gone.length) {
+    // A deleted group takes its messages with it, here too.
+    buckets.value = Object.fromEntries(Object.entries(buckets.value).filter(([, b]) => !gone.includes(b.conv)));
+    if (current.value && gone.includes(current.value)) current.value = null;
+  }
+  void loadNames(Object.values(next).flatMap((c) => c.members));
+  settleOutbox();
+}
+
+function applyPeople(s: QuerySnap) {
+  const next: Record<string, Person> = {};
+  for (const d of s.docs) {
+    const v = (d.data() ?? {}) as Record<string, unknown>;
+    next[d.id] = {
+      uid: d.id,
+      joinedAt: Number(v.joinedAt ?? 0),
+      lastSeenAt: Number(v.lastSeenAt ?? 0),
+      role: isRole(v.role) ? v.role : undefined,
+      owner: v.owner === true,
+      nick: cleanNick(v.nick) || undefined,
+      self: cleanNick(v.self) || undefined,
+    };
+  }
+  people.value = next;
+  void loadNames(Object.keys(next));
+  settleOutbox();
+  tellMyName();
+}
+
+/**
+ * Claude gives some people's names to nobody but themselves (a guest from
+ * outside, for one). Their own page knows it, so it tells the store page once.
+ */
+let toldName = "";
+function tellMyName() {
+  const uid = me.value?.uid;
+  if (!uid) return;
+  const mine = cleanNick(names.value[uid]?.name);
+  const p = people.value[uid];
+  if (!mine || !p || p.self === mine || toldName === mine) return;
+  toldName = mine;
+  submit({ type: "hello", id: ulid(), name: mine });
+}
+
+function applyBuckets(s: QuerySnap) {
+  const prev = buckets.value;
+  const next = { ...prev };
+  for (const d of s.docs) {
+    const v = d.data() as Bucket | undefined;
+    if (v && typeof v.conv === "string" && v.msgs)
+      next[d.id] = {
+        conv: v.conv,
+        wk: String(v.wk),
+        n: Number(v.n ?? 1),
+        msgs: v.msgs,
+      };
+  }
+  announceNew(prev, next);
+  buckets.value = next;
+  // Drop live copies that are now stored.
+  const stored = new Set(
+    Object.values(next).flatMap((b) => Object.keys(b.msgs)),
+  );
+  if (Object.keys(live.value).some((id) => stored.has(id)))
+    live.value = Object.fromEntries(
+      Object.entries(live.value).filter(([id]) => !stored.has(id)),
+    );
+  settleOutbox();
+  if (current.value && !document.hidden && document.hasFocus())
+    markRead(current.value);
+}
+
+/** What the search box holds, and a message to show once its chat opens. */
+export const searchQ = signal("");
+export const focusMsg = signal<string | null>(null);
+
+/** Every conversation's full history (for "Search all history"). */
+export async function loadAllHistory(): Promise<number> {
+  let n = 0;
+  for (const c of myConvs.value) n += await loadHistory(c.id);
+  return n;
+}
+
+/** Older history of one conversation, on demand. */
+export async function loadHistory(conv: string): Promise<number> {
+  if (!DBX) return 0;
+  const s = await DBX.collection("b").where("conv", "==", conv).get();
+  const next = { ...buckets.value };
+  let added = 0;
+  for (const d of s.docs) {
+    if (next[d.id]) continue;
+    const v = d.data() as Bucket | undefined;
+    if (v?.msgs) {
+      next[d.id] = {
+        conv: v.conv,
+        wk: String(v.wk),
+        n: Number(v.n ?? 1),
+        msgs: v.msgs,
+      };
+      added++;
+    }
+  }
+  buckets.value = next;
+  return added;
+}
+
+const asked = new Set<string>();
+async function loadNames(ids: string[]) {
+  if (!P) return;
+  const todo = [...new Set(ids)].filter((id) => id && !asked.has(id));
+  if (todo.length === 0) return;
+  todo.forEach((id) => asked.add(id));
+  const user = P.caps.user;
+  if (!user) return;
+  for (let i = 0; i < todo.length; i += 64) {
+    const ps = await user
+      .profiles(todo.slice(i, i + 64))
+      .catch(() => ({}) as Record<string, never>);
+    const add: Record<
+      string,
+      { name: string; guest: boolean; color?: string }
+    > = {};
+    for (const [id, pr] of Object.entries(ps))
+      add[id] = { name: pr.name, guest: pr.guest, color: pr.color };
+    names.value = { ...names.value, ...add };
+  }
+  tellMyName();
+}
+
+// ---- room ----------------------------------------------------------------
+
+function toPeer(p: Peer): PeerInfo {
+  const pr = p.presence as Record<string, unknown>;
+  return {
+    peer: p.peer,
+    uid: p.by,
+    isMe: p.isMe,
+    sameTab: p.sameTab,
+    guest: p.guest,
+    relay: pr.relay === true,
+    conv: typeof pr.conv === "string" ? pr.conv : null,
+    typing: typeof pr.typing === "string" ? pr.typing : null,
+    out: Array.isArray(pr.out) ? pr.out.slice(0, 1) : [],
+  };
+}
+
+let typingIn: string | null = null;
+let typingTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function setPresence() {
+  const out = canSend.value === false ? outbox.value.filter((r) => !failures.value[r.id]).slice(0, 1) : [];
+  const extra = { ...presenceExtra.value };
+  // Presence holds 4 KiB: a pending request goes before a file chunk.
+  if (out.length) extra.up = null;
+  ROOM?.presence({
+    ...extra,
+    relay: me.value?.canStore ?? false,
+    conv: current.value,
+    typing: typingIn,
+    ts: Date.now(),
+    // A viewer below "Can interact" can't send room messages but can set
+    // presence, so it carries its oldest pending request there instead.
+    out,
+  }).catch(() => {});
+}
+
+export function typing(conv: string) {
+  if (typingIn !== conv) {
+    typingIn = conv;
+    setPresence();
+  }
+  if (typingTimer) clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => {
+    typingIn = null;
+    setPresence();
+  }, 3500);
+}
+
+export function stopTyping() {
+  if (typingTimer) clearTimeout(typingTimer);
+  if (typingIn) {
+    typingIn = null;
+    setPresence();
+  }
+}
+
+/** A refused room send: switch to carrying requests in presence. */
+function sendFailed(e: unknown) {
+  const code = (e as { code?: string })?.code ?? String(e);
+  if (
+    /not_granted|not_permitted|forbidden|permission|denied|level|unauthori/i.test(
+      code,
+    )
+  ) {
+    if (canSend.value !== false) {
+      canSend.value = false;
+      setPresence();
+    }
+  } else notice.value = `Couldn't send (${code}).`;
+}
+
+function connectRoom(room: RoomCap) {
+  setPresence();
+  // Check once that this viewer may send: Commenters and Viewers can't.
+  void room
+    .emit("probe", { hi: Date.now() })
+    .then(() => (canSend.value = true))
+    .catch(() => {
+      // Any refusal here means room sends won't work for this viewer.
+      canSend.value = false;
+      setPresence();
+    });
+  const sync = () => {
+    const raw = room.peers();
+    rawPeers.value = raw;
+    peers.value = raw.map(toPeer);
+    for (const h of peerHooks) h(raw);
+    // Store page: take requests that view-level participants carry in presence.
+    if (isLeader.value)
+      for (const p of peers.value) {
+        if (p.sameTab || !p.uid) continue;
+        for (const raw of p.out) {
+          const req = parseReq(raw);
+          if (req) void handle(req, p.uid, p.guest);
+        }
+      }
+    void loadNames(
+      peers.value.map((p) => p.uid).filter((x): x is string => !!x),
+    );
+  };
+  sync();
+  room.onPeers(sync);
+  room.on("req", (m: RoomMessage) => {
+    const req = parseReq(m.data);
+    if (!req || !m.by) return;
+    if (req.type === "post" && !m.sameTab) {
+      const conv = convs.value[req.conv];
+      if (conv?.members.includes(me.value?.uid ?? ""))
+        live.value = {
+          ...live.value,
+          [req.id]: {
+            id: req.id,
+            conv: req.conv,
+            by: m.by,
+            text: req.text,
+            t: req.t,
+            thr: req.thr,
+            enc: req.enc,
+            ...(req.ai ? { ai: true as const } : {}),
+          },
+        };
+    }
+    if (!m.sameTab && isLeader.value) void handle(req, m.by, m.guest);
+  });
+  room.on("post", (m: RoomMessage) => {
+    const d = m.data as { chg?: unknown } | undefined;
+    if (!m.sameTab && d && typeof d.chg === "string") void refresh();
+    for (const h of roomHooks) h(m.by, m.sameTab, m.data);
+  });
+  room.on("ack", (m: RoomMessage) => {
+    const d = m.data as { id?: string; to?: string; err?: string } | undefined;
+    if (!d?.id || d.to !== me.value?.uid) return;
+    ack(d.id, d.err);
+  });
+  setInterval(setPresence, 60_000); // keep presence fresh
+}
+
+function ack(id: string, err?: string) {
+  if (err) {
+    failures.value = { ...failures.value, [id]: err };
+    if (outbox.value.some((r) => r.id === id))
+      setOutbox(outbox.value.filter((r) => r.id !== id || r.type === "post"));
+    return;
+  }
+  if (outbox.value.some((r) => r.id === id))
+    setOutbox(outbox.value.filter((r) => r.id !== id));
+}
+
+/** Remove outbox entries whose result is already visible in the database. */
+function settleOutbox() {
+  const uid = me.value?.uid;
+  if (!uid || outbox.value.length === 0) return;
+  const stored = new Set(
+    Object.values(buckets.value).flatMap((b) => Object.keys(b.msgs)),
+  );
+  const keep = outbox.value.filter((r) => {
+    if (r.type === "post") return !stored.has(r.id);
+    if (r.type === "conv")
+      return !convs.value[
+        r.kind === "dm" ? dmId(r.members[0] ?? "", r.members[1] ?? "") : r.id
+      ];
+    if (r.type === "hello") return r.name ? people.value[uid]?.self !== cleanNick(r.name) : !people.value[uid];
+    if (r.type === "nick") return (people.value[r.uid]?.nick ?? "") !== cleanNick(r.name);
+    if (r.type === "delconv") return !!convs.value[r.conv];
+    if (r.type === "renconv") return !!convs.value[r.conv] && convs.value[r.conv]?.name !== r.name.trim();
+    if (r.type === "key") return !pubKeys.value[uid]?.[r.kid];
+    if (r.type === "role") return (people.value[r.uid]?.role ?? "member") !== r.role;
+    if (r.type === "react") {
+      const m = buckets.value[bucketDocId(r.conv, r.wk, r.n)]?.msgs[r.msg];
+      if (!m) return true;
+      return (m.rx?.[r.emoji] ?? []).includes(uid) !== r.on;
+    }
+    if (r.type === "edit" || r.type === "del") {
+      const m = buckets.value[bucketDocId(r.conv, r.wk, r.n)]?.msgs[r.msg];
+      if (!m) return true;
+      return r.type === "del" ? !m.del : !(m.ed && (r.enc ? m.enc?.ct === r.enc.ct : m.text === r.text));
+    }
+    const c = convs.value[r.conv];
+    if (r.type === "addm")
+      return !c || !r.members.every((u) => c.members.includes(u));
+    if (r.type === "leave") return !!c && c.members.includes(uid);
+    return true;
+  });
+  if (keep.length !== outbox.value.length) setOutbox(keep);
+}
+
+function flushOutbox() {
+  if (!ROOM || outbox.value.length === 0) return;
+  const uid = me.value?.uid;
+  if (isLeader.value && uid) {
+    for (const r of outbox.value) void handle(r, uid, false);
+    return;
+  }
+  if (!relayOnline.value) return;
+  if (canSend.value === false) return setPresence();
+  for (const r of outbox.value)
+    if (!failures.value[r.id]) void ROOM.emit("req", r).catch(sendFailed);
+}
+
+/** Send a request: kept in the outbox until the store page confirms it. */
+export function submit(req: Req) {
+  const uid = me.value?.uid;
+  if (!uid) return;
+  if (req.type !== "hello" || req.name || !people.value[uid])
+    setOutbox([...outbox.value.filter((r) => r.id !== req.id), req]);
+  if (isLeader.value) void handle(req, uid, false);
+  else if (canSend.value === false) setPresence();
+  else if (ROOM && relayOnline.value)
+    void ROOM.emit("req", req).catch(sendFailed);
+}
+
+export function retry(id: string) {
+  const { [id]: _drop, ...rest } = failures.value;
+  failures.value = rest;
+  flushOutbox();
+}
+
+export function discard(id: string) {
+  setOutbox(outbox.value.filter((r) => r.id !== id));
+  const { [id]: _drop, ...rest } = failures.value;
+  failures.value = rest;
+}
+
+// ---- user actions ----------------------------------------------------------
+
+/** Is a new message in this conversation encrypted? (Direct messages, once both people have a key.) */
+export function encrypts(conv: string): boolean {
+  const c = convs.value[conv];
+  return c?.kind === "dm" && !!myKey.value && missingKeys(c.members).length === 0;
+}
+
+export function post(conv: string, text: string, thr?: string, card?: LinkCard, ai?: boolean) {
+  const t = text.trim();
+  if (!t) return;
+  // "@Claude" asks Claude once, with only the last few messages. Read before
+  // posting, so the context is what the sender saw.
+  const askCtx = !ai && callsClaude(plainText(t)) ? recentItems(conv, thr) : null;
+  if (askCtx) void askRecent(conv, t, thr, askCtx);
+  if (encrypts(conv)) {
+    stopTyping();
+    void postSealed(conv, t, thr, card, ai);
+    return;
+  }
+  // Presence is small, so a view-level sender's long message goes in parts.
+  const size = canSend.value === false ? 1000 : MAX_TEXT;
+  const now = Date.now();
+  for (let i = 0, n = 0; i < t.length; i += size, n++)
+    submit({
+      type: "post",
+      id: ulid(),
+      conv,
+      text: t.slice(i, i + size),
+      t: now + n,
+      ...(thr ? { thr } : {}),
+      ...(card && n === 0 ? { card } : {}),
+      ...(ai ? { ai: true as const } : {}),
+    });
+  stopTyping();
+}
+
+async function postSealed(conv: string, t: string, thr?: string, card?: LinkCard, ai?: boolean) {
+  const members = convs.value[conv]!.members;
+  const cardBytes = card ? new TextEncoder().encode(JSON.stringify(card)).length : 0;
+  const parts = splitForSeal(t, SEALED_BYTES - cardBytes);
+  const now = Date.now();
+  for (let n = 0; n < parts.length; n++) {
+    const p: Plain = { text: parts[n]!, ...(card && n === 0 ? { card } : {}) };
+    const id = ulid();
+    const enc = await sealFor(members, p).catch(() => null);
+    if (!enc) {
+      notice.value = "Couldn't encrypt that message; it wasn't sent.";
+      return;
+    }
+    remember(id, undefined, p);
+    submit({ type: "post", id, conv, text: "", t: now + n, enc, ...(thr ? { thr } : {}), ...(ai ? { ai: true as const } : {}) });
+  }
+}
+
+// ---- Claude in the chat ----------------------------------------------------
+// Claude reads nothing unless someone asks: the sparkle button sends one
+// message, "@Claude" the last few, "Catch me up" a capped summary shown only
+// to the asker. Each runs on the asker's page and uses the asker's Claude usage.
+
+/** Conversations with an ask in flight, for "Claude is thinking...". */
+export const asking = signal<Record<string, number>>({});
+function busy(conv: string, d: number) {
+  const n = (asking.value[conv] ?? 0) + d;
+  const { [conv]: _drop, ...rest } = asking.value;
+  asking.value = n > 0 ? { ...rest, [conv]: n } : rest;
+}
+
+function itemOf(m: ViewMsg): AskItem | null {
+  if (m.del || m.sealed) return null;
+  return {
+    name: m.ai ? "Claude" : nameOf(m.by),
+    text: plainText(m.text),
+    ...(m.card ? { link: { kind: m.card.kind, title: m.card.title, url: m.card.url, desc: m.card.desc } } : {}),
+    ...(m.file ? { file: { name: m.file.name, mime: m.file.mime, size: m.file.size } } : {}),
+  };
+}
+
+/** The visible messages where a mention was typed: the thread, or the main timeline. */
+function recentItems(conv: string, thr?: string): AskItem[] {
+  const all = messagesOf(conv).filter((m) => (thr ? m.id === thr || m.thr === thr : !m.thr));
+  return all.map(itemOf).filter((x): x is AskItem => !!x);
+}
+
+function askFailed(e: unknown): string {
+  const code = (e as { code?: string })?.code;
+  if (code === "not_granted") return "Claude wasn't asked: this page isn't allowed to use Claude for you. You can allow it in the page's Permissions menu.";
+  if (code === "rate_limited") return "Claude can't answer for you right now (usage limit). Try again in a little while.";
+  return `Couldn't ask Claude (${code ?? "error"}).`;
+}
+
+async function runAsk(prompt: string): Promise<string | null> {
+  const sample = P?.caps.sample;
+  if (!sample) {
+    notice.value = "Asking Claude isn't available in this view.";
+    return null;
+  }
+  try {
+    const r = await sample(prompt, { modelTier: "default", cache: false });
+    return r.text.trim() || null;
+  } catch (e) {
+    notice.value = askFailed(e);
+    return null;
+  }
+}
+
+/** Can this view ask Claude at all? */
+export const canAsk = () => !!P?.caps.sample;
+
+async function askWith(conv: string, question: string, items: AskItem[], mode: "message" | "recent", thr: string | undefined) {
+  const c = convs.value[conv];
+  const uid = me.value?.uid;
+  if (!c || !uid || items.length === 0) return;
+  busy(conv, 1);
+  try {
+    const prompt = buildPrompt({ chat: c.kind === "group" ? c.name : "a direct message", asker: nameOf(uid), question, items, mode });
+    const answer = await runAsk(prompt);
+    if (answer) post(conv, answerText(question, answer), thr, undefined, true);
+  } finally {
+    busy(conv, -1);
+  }
+}
+
+/** Ask Claude about one message; the answer goes in that message's thread. */
+export function askAboutMsg(conv: string, m: ViewMsg, question: string) {
+  const it = itemOf(m);
+  if (!it || !question.trim()) return;
+  return askWith(conv, question.trim(), [it], "message", m.thr ?? m.id);
+}
+
+/** "@Claude ...": one reply, from the messages before it plus this one. */
+async function askRecent(conv: string, text: string, thr: string | undefined, before: AskItem[]) {
+  const uid = me.value?.uid;
+  if (!uid) return;
+  const mine: AskItem = { name: nameOf(uid), text: plainText(text) };
+  const q = plainText(text).replace(/(^|[\s(])@claude\b[,:]?/gi, "$1").trim() || "What do you think?";
+  return askWith(conv, q, [...before, mine], "recent", thr);
+}
+
+export interface CatchUp {
+  text: string;
+  count: number;
+  since: "unread" | "recent";
+}
+
+/** Catch me up: a private summary of unread messages (or the latest ones). Nothing is posted. */
+export async function catchUp(conv: string): Promise<CatchUp | null> {
+  const c = convs.value[conv];
+  const uid = me.value?.uid;
+  if (!c || !uid) return null;
+  const read = lastRead.value[conv] ?? 0;
+  const all = messagesOf(conv).filter((m) => !m.pending);
+  const unread = all.filter((m) => m.st > read && m.by !== uid);
+  const since = unread.length >= 3 ? "unread" : "recent";
+  const pick = since === "unread" ? all.filter((m) => m.st > read) : all;
+  const items = pick.map(itemOf).filter((x): x is AskItem => !!x);
+  if (items.length === 0) return { text: "Nothing to catch up on yet.", count: 0, since };
+  const built = buildCatchUp({ chat: c.kind === "group" ? c.name : "a direct message", asker: nameOf(uid), items, since });
+  busy(conv, 1);
+  try {
+    const text = await runAsk(built.prompt);
+    return text ? { text: text.slice(0, 3000), count: built.count, since } : null;
+  } finally {
+    busy(conv, -1);
+  }
+}
+
+export function editMsg(conv: string, m: ViewMsg, text: string) {
+  if (!text.trim() || !m.wk) return;
+  if (m.enc) {
+    const p: Plain = { text: text.trim(), ...(m.card ? { card: m.card } : {}) };
+    if (new TextEncoder().encode(JSON.stringify(p)).length > SEALED_BYTES + 100) {
+      notice.value = "That edit is too long for one encrypted message. Send the rest as a new message.";
+      return;
+    }
+    void sealFor(convs.value[conv]?.members ?? [], p)
+      .catch(() => null)
+      .then((enc) => {
+        if (!enc) return void (notice.value = "Couldn't encrypt the edit; nothing was changed.");
+        submit({ type: "edit", id: ulid(), conv, msg: m.id, wk: m.wk, n: m.n, text: "", enc });
+      });
+    return;
+  }
+  submit({
+    type: "edit",
+    id: ulid(),
+    conv,
+    msg: m.id,
+    wk: m.wk,
+    n: m.n,
+    text: text.trim(),
+  });
+}
+
+/** Add or take back your reaction on a stored message. */
+export function toggleReact(conv: string, m: ViewMsg, emoji: string) {
+  const uid = me.value?.uid;
+  if (!uid || !m.wk) return;
+  const on = !(m.rx?.[emoji] ?? []).includes(uid);
+  // Drop an earlier pending toggle of the same reaction, so only the last counts.
+  const rest = outbox.value.filter((r) => !(r.type === "react" && r.msg === m.id && r.emoji === emoji));
+  if (rest.length !== outbox.value.length) setOutbox(rest);
+  submit({ type: "react", id: ulid(), conv, msg: m.id, wk: m.wk, n: m.n, emoji, on });
+}
+
+/** The reaction state to show: stored, with your own pending toggles applied. */
+export function reactionsOf(m: ViewMsg): [string, string[]][] {
+  const uid = me.value?.uid;
+  const rx: Record<string, string[]> = { ...(m.rx ?? {}) };
+  if (uid)
+    for (const r of outbox.value)
+      if (r.type === "react" && r.msg === m.id) {
+        const cur = (rx[r.emoji] ?? []).filter((u) => u !== uid);
+        rx[r.emoji] = r.on ? [...cur, uid] : cur;
+      }
+  return Object.entries(rx).filter(([, us]) => us.length > 0);
+}
+
+/** The database, for the admin tools. */
+export const adminDb = () => DBX;
+
+/** Build an export of these chats between two times, opening encrypted messages this device can read. */
+export async function exportChats(ids: string[], from: number, to: number): Promise<ExportFile> {
+  const all = (await allBuckets(DBX!)).map((d) => d.b);
+  const opened = new Map<string, { text: string; card?: { url: string; title: string } } | null>();
+  for (const b of all) {
+    if (!ids.includes(b.conv)) continue;
+    for (const [id, m] of Object.entries(b.msgs ?? {})) {
+      if (!m.enc || m.del || m.st < from || m.st >= to) continue;
+      const p = myKey.value ? await openNow(id, m.enc, m.ed).catch(() => null) : null;
+      opened.set(id, p ? { text: p.text, ...(p.card ? { card: { url: p.card.url, title: p.card.title } } : {}) } : null);
+    }
+  }
+  const chats = ids.map((id) => convs.value[id]).filter((c): c is Conv => !!c);
+  return buildExport(chats, all, from, to, nameOf, convTitle, (id) => opened.get(id) ?? null, Date.now());
+}
+
+export function deleteMsg(conv: string, m: ViewMsg) {
+  if (!m.wk) return discard(m.id);
+  submit({ type: "del", id: ulid(), conv, msg: m.id, wk: m.wk, n: m.n });
+}
+
+export function createGroup(name: string, members: string[]): string {
+  const uid = me.value!.uid;
+  const id = shortId("g", 10);
+  submit({
+    type: "conv",
+    id,
+    kind: "group",
+    name: name.trim().slice(0, MAX_NAME),
+    members: [...new Set([uid, ...members])],
+  });
+  return id;
+}
+
+export function openDm(other: string): string {
+  const uid = me.value!.uid;
+  const id = dmId(uid, other);
+  if (!convs.value[id])
+    submit({
+      type: "conv",
+      id: ulid(),
+      kind: "dm",
+      name: "",
+      members: [uid, other],
+    });
+  return id;
+}
+
+export function addMembers(conv: string, members: string[]) {
+  submit({ type: "addm", id: ulid(), conv, members });
+}
+
+export function leave(conv: string) {
+  submit({ type: "leave", id: ulid(), conv });
+}
+
+/** Whether you may delete this group with everything in it: an admin, or whoever made it. */
+export function canDeleteGroup(c: Conv): boolean {
+  const uid = me.value?.uid;
+  return c.kind === "group" && !!uid && (myRole.value === "admin" || (c.createdBy === uid && myRole.value !== "reader"));
+}
+export function deleteGroup(conv: string) {
+  submit({ type: "delconv", id: ulid(), conv });
+}
+
+/** Whether you may rename this group: anyone in it who can send, or an admin. */
+export function canRenameGroup(c: Conv): boolean {
+  const uid = me.value?.uid;
+  return c.kind === "group" && !!uid && (myRole.value === "admin" || (c.members.includes(uid) && myRole.value !== "reader"));
+}
+export function renameGroup(conv: string, name: string) {
+  const n = name.replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
+  if (n && convs.value[conv] && convs.value[conv].name !== n) submit({ type: "renconv", id: ulid(), conv, name: n });
+}
+
+/** Set the name Messenger shows for someone (your own, or anyone's as an admin); empty goes back to Claude's. */
+export function setNick(uid: string, name: string) {
+  submit({ type: "nick", id: ulid(), uid, name: cleanNick(name) });
+}
+
+// ---- the store page --------------------------------------------------------
+
+const seenReq = new Map<string, number>();
+const posting = new Set<string>();
+
+async function handle(req: Req, by: string, guest: boolean): Promise<string | undefined> {
+  const db = DBX;
+  if (!db) return;
+  // Requests are resent until acknowledged; handle each id once a minute at most.
+  const last = seenReq.get(req.id);
+  if (last && Date.now() - last < 60_000 && req.type !== "post")
+    return void reply(req.id, by);
+  seenReq.set(req.id, Date.now());
+  try {
+    await touchPerson(db, by);
+    const role = roleOf(by);
+    if (role === "reader" && (req.type === "post" || req.type === "edit" || req.type === "react" || req.type === "conv" || req.type === "addm"))
+      throw "you're read-only here; ask an admin to make you a member";
+    switch (req.type) {
+      case "role": {
+        if (role !== "admin") throw "only an admin can change levels";
+        if (isOwnerUid(req.uid)) throw "the owner is always an admin";
+        if (req.uid === by) throw "you can't change your own level";
+        const ref = db.doc(`people/${req.uid}`);
+        await queue.run(ref.path, async () => {
+          if (!(await ref.get()).exists) throw "no such person";
+          await ref.update({ role: req.role });
+        });
+        void appendAudit(db, { t: Date.now(), by, what: "role", of: req.uid, detail: req.role }).catch(() => {});
+        break;
+      }
+      case "hello": {
+        const self = cleanNick(req.name);
+        if (!self) break;
+        const ref = db.doc(`people/${by}`);
+        await queue.run(ref.path, async () => {
+          const s = await ref.get();
+          if (s.exists && s.data()?.self !== self) await ref.update({ self });
+        });
+        break;
+      }
+      case "nick": {
+        if (req.uid !== by && role !== "admin") throw "only an admin can rename other people";
+        const nick = cleanNick(req.name);
+        const ref = db.doc(`people/${req.uid}`);
+        await queue.run(ref.path, async () => {
+          if (!(await ref.get()).exists) throw "no such person";
+          await ref.update({ nick });
+        });
+        if (req.uid !== by) void appendAudit(db, { t: Date.now(), by, what: "name", of: req.uid, detail: nick }).catch(() => {});
+        break;
+      }
+      case "renconv": {
+        const ref = db.doc(`conv/${req.conv}`);
+        await queue.run(ref.path, async () => {
+          const c = (await ref.get()).data() as Conv | undefined;
+          if (!c) throw "no such chat";
+          if (c.kind !== "group") throw "only a group can be renamed";
+          if (role !== "admin" && (!c.members.includes(by) || role === "reader")) throw "only someone in the group, or an admin, can rename it";
+          const name = req.name.replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
+          if (!name || name === c.name) return;
+          await ref.update({ name });
+          void appendAudit(db, { t: Date.now(), by, what: "rename", conv: req.conv, detail: `${c.name.slice(0, 80)} to ${name}` }).catch(() => {});
+        });
+        break;
+      }
+      case "delconv": {
+        const ref = db.doc(`conv/${req.conv}`);
+        const c = (await ref.get()).data() as Conv | undefined;
+        if (!c) break; // already gone
+        if (c.kind !== "group") throw "only a group can be deleted";
+        if (role !== "admin" && (c.createdBy !== by || role === "reader")) throw "only an admin, or whoever made the group, can delete it";
+        let done = { buckets: 0, files: 0 };
+        await queue.run(ref.path, async () => {
+          done = await deleteGroupData(db, req.conv);
+        });
+        void appendAudit(db, { t: Date.now(), by, what: "group", conv: req.conv, detail: `${c.name.slice(0, 80)} (${done.buckets} message sets, ${done.files} files)` }).catch(() => {});
+        break;
+      }
+      case "key": {
+        const ref = db.doc(`pk/${by}`);
+        await queue.run(ref.path, async () => {
+          const cur = ((await ref.get()).data()?.keys ?? {}) as Record<string, { pub: JsonWebKey; t: number }>;
+          if (cur[req.kid]) return;
+          const pub = { kty: "EC", crv: "P-256", x: req.pub.x, y: req.pub.y };
+          // Newest devices first; the oldest drops off past the limit.
+          const all = Object.entries({ ...cur, [req.kid]: { pub, t: Date.now() } })
+            .sort((a, b) => b[1].t - a[1].t)
+            .slice(0, MAX_DEVICES);
+          await ref.set({ keys: Object.fromEntries(all) });
+        });
+        break;
+      }
+      case "conv": {
+        if (!req.members.includes(by)) throw "you must be a member";
+        if (req.kind === "dm") {
+          const others = [...new Set(req.members)];
+          if (others.length !== 2) throw "a direct message has two people";
+          const id = dmId(others[0]!, others[1]!);
+          const ref = db.doc(`conv/${id}`);
+          await queue.run(ref.path, async () => {
+            if ((await ref.get()).exists) return;
+            await ref.set({
+              kind: "dm",
+              name: "",
+              members: others.sort(),
+              createdBy: by,
+              createdAt: Date.now(),
+            });
+          });
+        } else {
+          if (!req.name.trim()) throw "a group needs a name";
+          if (!/^g_[a-z0-9]{6,20}$/.test(req.id)) throw "bad group id";
+          const ref = db.doc(`conv/${req.id}`);
+          await queue.run(ref.path, async () => {
+            if ((await ref.get()).exists) return;
+            await ref.set({
+              kind: "group",
+              name: req.name.trim(),
+              members: [...new Set(req.members)],
+              createdBy: by,
+              createdAt: Date.now(),
+            });
+          });
+        }
+        break;
+      }
+      case "addm":
+      case "leave": {
+        const ref = db.doc(`conv/${req.conv}`);
+        await queue.run(ref.path, async () => {
+          const s = await ref.get();
+          const c = s.data() as Conv | undefined;
+          if (!c || c.kind !== "group") throw "no such group";
+          if (!c.members.includes(by)) throw "you're not in this group";
+          const members =
+            req.type === "addm"
+              ? [...new Set([...c.members, ...req.members])]
+              : c.members.filter((u) => u !== by);
+          await ref.update({ members });
+        });
+        break;
+      }
+      case "post": {
+        const c = (await db.doc(`conv/${req.conv}`).get()).data() as
+          Conv | undefined;
+        if (!c) throw "no such conversation";
+        if (!c.members.includes(by)) throw "you're not in this conversation";
+        if (req.enc && c.kind !== "dm") throw "only direct messages are encrypted";
+        if (mentioned(req.text).some((u) => (u === "all" ? c.kind !== "group" : !c.members.includes(u))))
+          throw "you mentioned someone who isn't in this conversation";
+        if (
+          Object.values(buckets.value).some(
+            (b) => b.conv === req.conv && b.msgs[req.id],
+          )
+        )
+          break; // already stored
+        const msg: Msg = { by, t: req.t, st: Date.now(), text: req.text };
+        if (req.enc) msg.enc = req.enc;
+        if (req.thr) msg.thr = req.thr;
+        if (req.ai) msg.ai = true;
+        const card = req.card ? cleanCard(req.card) : null;
+        if (card) msg.card = card;
+        if (req.file) {
+          // Only the stored file record is trusted, and only its uploader may post it.
+          const f = (await db.doc(`f/${req.file.id}`).get()).data() as (FileRef & { by: string; conv: string }) | undefined;
+          if (!f || f.by !== by || f.conv !== req.conv) throw "file not found";
+          msg.file = { id: req.file.id, name: f.name, mime: f.mime, size: f.size, parts: f.parts };
+        }
+        if (posting.has(req.id)) return;
+        posting.add(req.id);
+        try {
+          await appendMsg(db, req.conv, req.id, msg);
+        } finally {
+          setTimeout(() => posting.delete(req.id), 30_000);
+        }
+        break;
+      }
+      case "react": {
+        const c = (await db.doc(`conv/${req.conv}`).get()).data() as Conv | undefined;
+        if (!c || !c.members.includes(by)) throw "you're not in this conversation";
+        const ref = db.doc(`b/${bucketDocId(req.conv, req.wk, req.n)}`);
+        await queue.run(ref.path, async () => {
+          const b = (await ref.get()).data() as Bucket | undefined;
+          const m = b?.msgs[req.msg];
+          if (!b || !m || m.del) throw "message not found";
+          const cur = (m.rx?.[req.emoji] ?? []).filter((u) => u !== by);
+          const list = req.on ? [...cur, by] : cur;
+          const rx = { ...(m.rx ?? {}) };
+          if (list.length) rx[req.emoji] = list;
+          else delete rx[req.emoji];
+          await ref.set({
+            ...b,
+            msgs: { ...b.msgs, [req.msg]: { ...m, rx } },
+          } as unknown as Record<string, unknown>);
+        });
+        break;
+      }
+      case "edit":
+      case "del": {
+        const ref = db.doc(`b/${bucketDocId(req.conv, req.wk, req.n)}`);
+        await queue.run(ref.path, async () => {
+          const b = (await ref.get()).data() as Bucket | undefined;
+          const m = b?.msgs[req.msg];
+          if (!b || !m) throw "message not found";
+          const moderating = m.by !== by && req.type === "del" && roleOf(by) === "admin";
+          if (m.by !== by && !moderating) throw "you can only change your own messages";
+          if (req.type === "edit" && !!m.enc !== !!req.enc) throw "an encrypted message can only be edited encrypted";
+          let next: Msg;
+          if (req.type === "del") {
+            next = { ...m, text: "", del: true };
+            delete next.enc;
+            delete next.card;
+            delete next.file;
+            if (moderating) next.mod = by;
+          } else next = req.enc ? { ...m, text: "", enc: req.enc, ed: Date.now() } : { ...m, text: req.text, ed: Date.now() };
+          await ref.set({
+            ...b,
+            msgs: { ...b.msgs, [req.msg]: next },
+          } as unknown as Record<string, unknown>);
+          if (moderating) void appendAudit(db, { t: Date.now(), by, what: "delete", conv: req.conv, msg: req.msg, of: m.by }).catch(() => {});
+        });
+        break;
+      }
+    }
+    reply(req.id, by);
+    if (req.type !== "hello")
+      void ROOM?.emit("post", { chg: req.type }).catch(() => {});
+  } catch (e) {
+    const err =
+      typeof e === "string"
+        ? e
+        : ((e as { code?: string })?.code ?? "could not save");
+    reply(req.id, by, err);
+    return err;
+  }
+  void guest;
+  return undefined;
+}
+
+/** Run a request as `by` on this store page; throws the refusal, if any. */
+export async function handleAs(req: Req, by: string): Promise<void> {
+  const err = await handle(req, by, false);
+  if (err) throw err;
+}
+
+function reply(id: string, to: string, err?: string) {
+  if (to === me.value?.uid) return ack(id, err);
+  void ROOM?.emit("ack", err ? { id, to, err } : { id, to }).catch(() => {});
+}
+
+const touched = new Map<string, number>();
+async function touchPerson(db: DB, uid: string) {
+  const last = touched.get(uid) ?? 0;
+  if (Date.now() - last < 10 * 60_000 && people.value[uid]) return;
+  touched.set(uid, Date.now());
+  const ref = db.doc(`people/${uid}`);
+  await queue.run(ref.path, async () => {
+    const s = await ref.get();
+    const prev = s.data() as Partial<Person> | undefined;
+    const next: Record<string, unknown> = {
+      joinedAt: prev?.joinedAt ?? Date.now(),
+      lastSeenAt: Date.now(),
+    };
+    if (isRole(prev?.role)) next.role = prev.role;
+    if (cleanNick(prev?.nick)) next.nick = cleanNick(prev?.nick);
+    if (cleanNick(prev?.self)) next.self = cleanNick(prev?.self);
+    if (prev?.owner || (uid === me.value?.uid && me.value?.isOwner)) next.owner = true;
+    await ref.set(next);
+  });
+}
+
+async function appendMsg(db: DB, conv: string, id: string, msg: Msg) {
+  const wk = isoWeek(msg.st);
+  for (let n = 1; n < 50; n++) {
+    const path = `b/${bucketDocId(conv, wk, n)}`;
+    let done = false;
+    await queue.run(path, async () => {
+      const ref = db.doc(path);
+      const s = await ref.get();
+      const b = (s.data() as Bucket | undefined) ?? { conv, wk, n, msgs: {} };
+      if (b.msgs[id]) {
+        done = true;
+        return;
+      }
+      const next = { ...b, msgs: { ...b.msgs, [id]: msg } };
+      if (new TextEncoder().encode(JSON.stringify(next)).length > OVERFLOW_AT)
+        return;
+      await ref.set(next as unknown as Record<string, unknown>);
+      done = true;
+    });
+    if (done) return;
+  }
+  throw "conversation is full this week";
+}
+
+// ---- posts from Claude (inbox) ----------------------------------------------
+
+const inboxBusy = new Set<string>();
+
+/**
+ * The store page turns `inbox/<id>` documents, written from Claude with the
+ * artifact database tool, into ordinary messages marked "via Claude". Only
+ * owners and Editors can write there; the poster must be an app admin and a
+ * member of the conversation.
+ */
+function takeInbox(db: DB, s: QuerySnap) {
+  if (!isLeader.value) return;
+  for (const d of s.docs) {
+    if (inboxBusy.has(d.id)) continue;
+    inboxBusy.add(d.id);
+    void takeOne(db, d.id, d.data() ?? {}).finally(() => setTimeout(() => inboxBusy.delete(d.id), 30_000));
+  }
+}
+
+async function takeOne(db: DB, docId: string, v: Record<string, unknown>) {
+  const ref = db.doc(`inbox/${docId}`);
+  const drop = () => ref.delete().catch(() => {});
+  const by = typeof v.by === "string" ? v.by : "";
+  const convId = typeof v.conv === "string" ? v.conv : "";
+  const conv = convs.value[convId];
+  const at0 = typeof v.at === "number" ? v.at : 0;
+  // A chat created together with the share may not have reached this page yet: wait for it a while.
+  if (!conv && convId && Date.now() - at0 < 10 * 60_000) {
+    setTimeout(() => void takeOne(db, docId, v), 5000);
+    return;
+  }
+  if (!by || roleOf(by) !== "admin" || !conv?.members.includes(by)) return drop();
+  const card = v.url ? cleanCard({ url: v.url, kind: v.kind, title: v.title ?? "", desc: v.desc ?? "" }) : null;
+  const text = typeof v.note === "string" ? v.note.trim().slice(0, 1000) : "";
+  if (!card && !text) return drop();
+  const id = `ib-${docId}`.slice(0, 120);
+  if (!/^[A-Za-z0-9_\-.:@+~]{1,120}$/.test(id)) return drop();
+  const at = typeof v.at === "number" && v.at > 0 ? v.at : Date.now();
+  const msg: Msg = { by, t: Math.min(at, Date.now()), st: Date.now(), text, via: "claude" };
+  const enc = conv.kind === "dm" && missingKeys(conv.members).length === 0 ? await sealFor(conv.members, { text, ...(card ? { card } : {}) }).catch(() => null) : null;
+  if (enc) {
+    msg.text = "";
+    msg.enc = enc;
+  } else if (card) msg.card = card;
+  try {
+    await appendMsg(db, conv.id, id, msg);
+    await drop();
+    void ROOM?.emit("post", { chg: "inbox" }).catch(() => {});
+  } catch {
+    /* try again on the next snapshot */
+  }
+}
+
+// ---- notifications ---------------------------------------------------------
+
+async function initNotifications() {
+  const d = P?.caps.desktop;
+  if (!d?.notification) return;
+  const s = await d.permissions?.state("notifications").catch(() => "prompt");
+  notifyState.value =
+    s === "granted" ? "granted" : s === "denied" ? "denied" : "ask";
+}
+
+export async function enableNotifications() {
+  const d = P?.caps.desktop;
+  if (!d?.notification) return;
+  try {
+    await d.notification.show({
+      body: "Notifications are on for RoomTalk.",
+    });
+    notifyState.value = "granted";
+  } catch {
+    notifyState.value = "denied";
+  }
+}
+
+/** Called for each new message from someone else, with its text opened; true: handled, skip the usual notification. */
+export const newMsgHooks: ((conv: string, m: Msg, text: string) => boolean)[] = [];
+
+/** Called when a new message notifies (passed mute, mentions-only and quiet hours): message sounds. */
+export const notifiedHooks: ((conv: string, mention: boolean) => void)[] = [];
+
+/** Whether this page is away (hidden or not focused). */
+export function isAway(): boolean {
+  return document.hidden || !document.hasFocus();
+}
+
+/** Show a system notification (Claude desktop app only). False when there is none. */
+export async function systemNotify(body: string): Promise<boolean> {
+  const d = P?.caps.desktop;
+  if (!d?.notification || notifyState.value !== "granted") return false;
+  try {
+    await d.notification.show({ body: body.slice(0, 300) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+let trayCall: { label: string; href: string } | null = null;
+/** Put a "join the call" item on the tray icon (desktop app only); null takes it off. */
+export function setTrayCall(item: { label: string; href: string } | null) {
+  trayCall = item;
+  updateTray();
+}
+
+let trayIconUrl = "";
+function trayIcon(): string {
+  if (trayIconUrl) return trayIconUrl;
+  try {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 32;
+    const g = cv.getContext("2d")!;
+    g.fillStyle = "#2f6f8f";
+    g.beginPath();
+    g.arc(16, 16, 14, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#ffffff";
+    g.beginPath();
+    g.moveTo(16, 7);
+    g.lineTo(25, 16);
+    g.lineTo(16, 25);
+    g.lineTo(7, 16);
+    g.closePath();
+    g.fill();
+    trayIconUrl = cv.toDataURL("image/png");
+  } catch {
+    trayIconUrl = "";
+  }
+  return trayIconUrl;
+}
+
+function announceNew(
+  prev: Record<string, Bucket>,
+  next: Record<string, Bucket>,
+) {
+  const uid = me.value?.uid;
+  if (!uid) return;
+  const fresh: { conv: string; id: string; m: Msg }[] = [];
+  for (const [id, b] of Object.entries(next)) {
+    const old = prev[id]?.msgs ?? {};
+    for (const [mid, m] of Object.entries(b.msgs)) {
+      if (old[mid] || m.by === uid || m.del || m.st < bootAt) continue;
+      if (!convs.value[b.conv]?.members.includes(uid)) continue;
+      fresh.push({ conv: b.conv, id: mid, m });
+    }
+  }
+  if (fresh.length === 0) return;
+  const away = document.hidden || !document.hasFocus();
+  const d = P?.caps.desktop;
+  queueMicrotask(updateTray);
+  const system = !!d?.notification && notifyState.value === "granted";
+  const now = new Date();
+  for (const f of fresh.slice(-5)) {
+    void (async () => {
+      const text = f.m.enc ? ((await openNow(f.id, f.m.enc, f.m.ed))?.text ?? "") : f.m.text;
+      // A hook (incoming calls) may take the message over and notify in its own way.
+      if (newMsgHooks.some((h) => h(f.conv, f.m, text))) return;
+      if (!away && f.conv === current.value) return;
+      const c = convs.value[f.conv];
+      const mention = mentionsMe(f.m, f.conv);
+      if (!c || !shouldNotify(notifyPrefs.value, f.conv, c.kind, mention, now)) return;
+      const where = c.kind === "group" ? ` in ${c.name}` : "";
+      const what = mention ? " mentioned you" : "";
+      const body = text ? plainText(text).slice(0, 200) : f.m.enc ? "New encrypted message" : f.m.file ? f.m.file.name : "";
+      const line = `${nameOf(f.m.by)}${what}${where}: ${body}`;
+      for (const h of notifiedHooks) h(f.conv, mention);
+      if (system && away) await d!.notification!.show({ body: line });
+      else if (!away) toast.value = { conv: f.conv, text: line, at: Date.now() };
+    })().catch(() => {});
+  }
+}
+
+export function updateTray() {
+  const d = P?.caps.desktop;
+  if (!d?.tray) return;
+  const n = badgeUnread.value;
+  const icon = trayIcon();
+  const call = trayCall;
+  const show = () => void d.window?.show().catch(() => {});
+  void d.tray
+    .set({
+      ...(icon ? { icon, iconIsTemplate: false } : {}),
+      title: n > 0 ? String(n) : "",
+      toolTip: call ? call.label : n > 0 ? `RoomTalk: ${n} unread` : "RoomTalk",
+      ...(call ? { menu: [{ label: call.label, href: call.href }, { label: "Open RoomTalk", click: show }] } : { click: show }),
+    })
+    .catch(() => {});
+}
+
+export function dictation() {
+  return P?.caps.dictation ?? null;
+}
+
+export function installState() {
+  return P?.caps.desktop?.install.state() ?? Promise.resolve("unavailable");
+}
+export function install() {
+  return P?.caps.desktop?.install.request() ?? Promise.resolve("unavailable");
+}
+
+export function dmIdWith(other: string): string {
+  return dmId(me.value?.uid ?? "", other);
+}
