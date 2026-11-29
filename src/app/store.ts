@@ -414,7 +414,7 @@ export async function start(p: Platform) {
 }
 
 /** This build's version. The store page records it in meta/app; older pages then offer a reload. */
-export const APP_VERSION = 47;
+export const APP_VERSION = 48;
 /** A newer version someone has opened, or 0. */
 export const newerVersion = signal(0);
 

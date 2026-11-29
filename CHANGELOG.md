@@ -45,6 +45,7 @@
 - Version 45: the person calling hears the ordinary telephone ringing tone on the call page until someone answers (the Call link carries "o=1"). A group call closes 5 seconds after the last person is left unheard (was 20). The status list reads Online, Away, Busy.
 - Version 46: the message box has an emoji menu. The 😊 button beside the paperclip opens a small set of faces, hands and signs, and the one you pick goes in where the cursor is.
 - Version 47: an offline person now has a plain gray status circle. Before, the offline circle was filled green and looked the same as Online.
+- Version 48: three layout fixes. The round picture beside a message keeps its size and no longer stretches into a tall oval beside a long message. The message box stays in place while you type an @Claude mention; the note about Claude now sits on its own line above it. On a phone the message buttons sit under the text instead of squeezing it into a narrow column.
 
 ## M0 spikes (2026-11-28)
 

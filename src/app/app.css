@@ -1272,3 +1272,25 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
   cursor: pointer;
 }
 .emoji-grid > button:hover, .emoji-grid > button:focus-visible { background: var(--hover); }
+
+/* ---- version 48: layout fixes ---- */
+/* The avatar keeps its own size instead of stretching to the height of a long message. */
+.msg > .avatar,
+.msg > .ai-avatar {
+  align-self: start;
+  justify-self: start;
+}
+/* The note about Claude takes its own line, so the message box stays where it is. */
+.composer > .ask-hint {
+  flex: 1 0 100%;
+}
+/* On a narrow screen the message buttons go under the text instead of squeezing it. */
+@media (max-width: 720px) {
+  .msg {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .msg-tools {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+}

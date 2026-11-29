@@ -101,7 +101,7 @@ function Avatar({ uid, size = 28 }: { uid: string | null; size?: number }) {
   const n = S.names.value[uid ?? ""];
   const label = (n?.name || "?").trim().slice(0, 1).toUpperCase();
   return (
-    <span class="avatar" style={{ width: size, height: size, background: n?.color || "var(--avatar)" }} aria-hidden="true">
+    <span class="avatar" style={{ width: `${size}px`, height: `${size}px`, background: n?.color || "var(--avatar)" }} aria-hidden="true">
       {label}
     </span>
   );

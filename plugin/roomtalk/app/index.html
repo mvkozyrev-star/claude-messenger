@@ -5,11 +5,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" />
     <script type="application/json" id="cm-config">{"url": ""}</script>
     <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications", "menu-bar"]}</script>
-    <link rel="modulepreload" crossorigin href="./assets/app-core-D9qeTd16.js">
-    <link rel="modulepreload" crossorigin href="./assets/app-features-DGVlTeak.js">
-    <link rel="modulepreload" crossorigin href="./assets/app-ui-D84wmMwG.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-core-KqkWDh31.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-features-DeY4aM1q.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-ui-B-slHU4j.js">
     <link rel="modulepreload" crossorigin href="./assets/platform-BxDNVfYQ.js">
-    <link rel="modulepreload" crossorigin href="./assets/spike-DhnX15b0.js">
+    <link rel="modulepreload" crossorigin href="./assets/spike-Djxb-v5L.js">
     <style>
 /* Messenger layout. Colour tokens and base controls come from styles.css. */
 :root {
@@ -1285,6 +1285,28 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
   cursor: pointer;
 }
 .emoji-grid > button:hover, .emoji-grid > button:focus-visible { background: var(--hover); }
+
+/* ---- version 48: layout fixes ---- */
+/* The avatar keeps its own size instead of stretching to the height of a long message. */
+.msg > .avatar,
+.msg > .ai-avatar {
+  align-self: start;
+  justify-self: start;
+}
+/* The note about Claude takes its own line, so the message box stays where it is. */
+.composer > .ask-hint {
+  flex: 1 0 100%;
+}
+/* On a narrow screen the message buttons go under the text instead of squeezing it. */
+@media (max-width: 720px) {
+  .msg {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .msg-tools {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+}
 /* Layout: one readable column of check rows, then live panels; a
    test sheet more than a dashboard. */
 :root {
@@ -1465,4 +1487,4 @@ a { color: var(--accent); }
 /*$vite$:1*/
 </style>
 <div id="app"></div>
-<script type="module" src="./assets/index-RCnO1zMy.js"></script>
+<script type="module" src="./assets/index-TvMsh4bR.js"></script>
