@@ -6,13 +6,16 @@
 // store page (and the platform) only ever hold ciphertext.
 
 import { signal } from "@preact/signals";
-import { generateIdentity, open, seal, type Sealed } from "../domain/dmcrypto";
+import { generateIdentity, generateSigner, open, seal, sign, type Sealed } from "../domain/dmcrypto";
 import { cleanCard, isKid, isPubJwk, type LinkCard } from "./model";
 
 export interface Ident {
   kid: string;
   pub: JsonWebKey;
   priv: JsonWebKey;
+  /** Signing key (ECDSA P-256), so others can pass this device's messages on. */
+  spub?: JsonWebKey;
+  spriv?: JsonWebKey;
 }
 export interface Plain {
   text: string;
@@ -24,19 +27,29 @@ export const SEALED_BYTES = 1000;
 
 /** uid -> device key id -> public key. */
 export const pubKeys = signal<Record<string, Record<string, JsonWebKey>>>({});
+/** uid -> device key id -> public signing key. */
+export const sigKeys = signal<Record<string, Record<string, JsonWebKey>>>({});
 /** This device's key, once loaded. */
 export const myKey = signal<Ident | null>(null);
 let myUid = "";
 
 export function readPubKeys(docs: { id: string; data(): Record<string, unknown> | undefined }[]) {
   const next: Record<string, Record<string, JsonWebKey>> = {};
+  const sig: Record<string, Record<string, JsonWebKey>> = {};
   for (const d of docs) {
-    const keys = (d.data()?.keys ?? {}) as Record<string, { pub?: unknown }>;
+    const keys = (d.data()?.keys ?? {}) as Record<string, { pub?: unknown; spub?: unknown }>;
     const mine: Record<string, JsonWebKey> = {};
-    for (const [kid, v] of Object.entries(keys)) if (isKid(kid) && isPubJwk(v?.pub)) mine[kid] = v.pub;
+    const signs: Record<string, JsonWebKey> = {};
+    for (const [kid, v] of Object.entries(keys)) {
+      if (!isKid(kid) || !isPubJwk(v?.pub)) continue;
+      mine[kid] = v.pub;
+      if (isPubJwk(v.spub)) signs[kid] = v.spub;
+    }
     next[d.id] = mine;
+    sig[d.id] = signs;
   }
   pubKeys.value = next;
+  sigKeys.value = sig;
 }
 
 /** This device's key from browser storage, or a new one. */
@@ -45,19 +58,50 @@ export async function loadIdentity(uid: string): Promise<Ident> {
   const key = `cm.key.${uid}`;
   try {
     const v = JSON.parse(localStorage.getItem(key) ?? "null") as Ident | null;
-    if (v && isKid(v.kid) && v.priv && isPubJwk(v.pub)) return (myKey.value = v);
+    if (v && isKid(v.kid) && v.priv && isPubJwk(v.pub)) {
+      if (!v.spriv || !isPubJwk(v.spub)) {
+        // A key from before signatures: add a signing key to it.
+        const s = await generateSigner();
+        v.spub = { kty: "EC", crv: "P-256", x: s.pub.x, y: s.pub.y };
+        v.spriv = s.priv;
+        try {
+          localStorage.setItem(key, JSON.stringify(v));
+        } catch {
+          /* kept for this visit only */
+        }
+      }
+      return (myKey.value = v);
+    }
   } catch {
     /* make a new one */
   }
   const kp = await generateIdentity();
   const kid = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(36).padStart(2, "0")).join("");
-  const id: Ident = { kid, pub: { kty: "EC", crv: "P-256", x: kp.pub.x, y: kp.pub.y }, priv: kp.priv };
+  const sp = await generateSigner();
+  const id: Ident = {
+    kid,
+    pub: { kty: "EC", crv: "P-256", x: kp.pub.x, y: kp.pub.y },
+    priv: kp.priv,
+    spub: { kty: "EC", crv: "P-256", x: sp.pub.x, y: sp.pub.y },
+    spriv: sp.priv,
+  };
   try {
     localStorage.setItem(key, JSON.stringify(id));
   } catch {
     /* this browser can't keep it: a new key next visit */
   }
   return (myKey.value = id);
+}
+
+/** Sign text with this device's signing key, or null if it has none. */
+export async function signHere(text: string): Promise<{ kid: string; s: string } | null> {
+  const k = myKey.value;
+  if (!k?.spriv) return null;
+  try {
+    return { kid: k.kid, s: await sign(text, k.spriv) };
+  } catch {
+    return null;
+  }
 }
 
 /** People in `members` with no published key yet. */
@@ -74,7 +118,7 @@ export async function sealFor(members: string[], payload: Plain): Promise<Sealed
 }
 
 /** Split text into parts whose sealed payload stays under SEALED_BYTES. */
-export function splitForSeal(text: string, first: number = SEALED_BYTES): string[] {
+export function splitForSeal(text: string, first: number = SEALED_BYTES, rest: number = SEALED_BYTES): string[] {
   const enc = new TextEncoder();
   const out: string[] = [];
   let cur = "";
@@ -86,7 +130,7 @@ export function splitForSeal(text: string, first: number = SEALED_BYTES): string
       out.push(cur);
       cur = "";
       bytes = 0;
-      budget = SEALED_BYTES;
+      budget = rest;
     }
     cur += ch;
     bytes += b;

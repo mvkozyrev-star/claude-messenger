@@ -31,3 +31,10 @@ button[aria-pressed="false"] { opacity: 0.7; }
 .tile .state { position: absolute; inset: 0; display: grid; place-items: center; color: #e3eaed; text-align: center; padding: 16px; font-size: 14px; }
 .tile .state:empty { display: none; }
 .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.notice { margin: 8px max(8px, env(safe-area-inset-left)) 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--surface); }
+.bar .install { margin-left: auto; padding: 4px 10px; font-size: 13px; }
+/* Installed app with a title bar overlay: the header becomes the window's title bar. */
+@media (display-mode: window-controls-overlay) {
+  .bar { position: sticky; top: 0; left: env(titlebar-area-x, 0); width: env(titlebar-area-width, 100%); height: env(titlebar-area-height, auto); box-sizing: border-box; padding-top: 0; padding-bottom: 0; align-items: center; -webkit-app-region: drag; app-region: drag; }
+  .bar button { -webkit-app-region: no-drag; app-region: no-drag; }
+}

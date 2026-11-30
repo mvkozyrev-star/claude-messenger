@@ -34,8 +34,12 @@ import {
   cleanCard,
   type LinkCard,
   MAX_DEVICES,
+  isPubJwk,
+  signedText,
+  UID_RE,
 } from "./model";
-import type { Sealed } from "../domain/dmcrypto";
+import { verify, type GroupSealed, type Sealed } from "../domain/dmcrypto";
+import { groupPlainOf, groupReady, openGroupNow, readGroupKeys, recipientsOf, groupKeys, rememberGroup, sealGroup, sendKey, setGroupUid } from "./gkeys";
 import {
   SEALED_BYTES,
   loadIdentity,
@@ -47,6 +51,8 @@ import {
   readPubKeys,
   remember,
   sealFor,
+  sigKeys,
+  signHere,
   splitForSeal,
   type Plain,
 } from "./e2e";
@@ -78,6 +84,7 @@ export interface LiveMsg {
   t: number;
   thr?: string;
   enc?: Sealed;
+  genc?: GroupSealed;
   ai?: true;
 }
 
@@ -92,9 +99,9 @@ export interface ViewMsg extends Msg {
 }
 
 /** A stored or pending message with its encrypted payload opened, when it has one. */
-function opened<T extends Msg>(id: string, m: T): T & { sealed?: "opening" | "locked" } {
-  if (!m.enc || m.del) return m;
-  const p = plainOf(id, m.enc, m.ed);
+function opened<T extends Msg>(conv: string, id: string, m: T): T & { sealed?: "opening" | "locked" } {
+  if ((!m.enc && !m.genc) || m.del) return m;
+  const p = m.genc ? groupPlainOf(conv, id, m.genc, m.ed) : plainOf(id, m.enc!, m.ed);
   if (p) return { ...m, text: p.text, card: p.card };
   return { ...m, text: "", sealed: p === null ? "locked" : "opening" };
 }
@@ -207,13 +214,13 @@ export function messagesOf(conv: string): ViewMsg[] {
     if (b.conv !== conv) continue;
     for (const [id, m] of Object.entries(b.msgs)) {
       seen.add(id);
-      out.push(opened(id, { ...m, id, wk: b.wk, n: b.n }));
+      out.push(opened(conv, id, { ...m, id, wk: b.wk, n: b.n }));
     }
   }
   const uid = me.value?.uid;
   for (const l of Object.values(live.value)) {
     if (l.conv !== conv || seen.has(l.id)) continue;
-    out.push(opened(l.id, {
+    out.push(opened(conv, l.id, {
       id: l.id,
       by: l.by,
       t: l.t,
@@ -221,6 +228,7 @@ export function messagesOf(conv: string): ViewMsg[] {
       text: l.text,
       thr: l.thr,
       enc: l.enc,
+      genc: l.genc,
       ...(l.ai ? { ai: true as const } : {}),
       wk: "",
       n: 0,
@@ -231,7 +239,7 @@ export function messagesOf(conv: string): ViewMsg[] {
   for (const r of outbox.value) {
     if (r.type !== "post" || r.conv !== conv || seen.has(r.id) || !uid)
       continue;
-    out.push(opened(r.id, {
+    out.push(opened(conv, r.id, {
       id: r.id,
       by: uid,
       t: r.t,
@@ -240,6 +248,7 @@ export function messagesOf(conv: string): ViewMsg[] {
       thr: r.thr,
       card: r.card,
       enc: r.enc,
+      genc: r.genc,
       ...(r.ai ? { ai: true as const } : {}),
       wk: "",
       n: 0,
@@ -282,8 +291,8 @@ export function mentionsOf(conv: string): number {
 }
 
 /** A call's join or end note: never unread (the call shows as one line). */
-function quietCallEvent(id: string, m: Msg): boolean {
-  const text = m.enc ? plainOf(id, m.enc, m.ed)?.text : m.text;
+function quietCallEvent(conv: string, id: string, m: Msg): boolean {
+  const text = m.genc ? groupPlainOf(conv, id, m.genc, m.ed)?.text : m.enc ? plainOf(id, m.enc, m.ed)?.text : m.text;
   return !!text && /^📞call:(join|end)/.test(text);
 }
 
@@ -294,7 +303,7 @@ export function unreadOf(conv: string): number {
   for (const b of Object.values(buckets.value)) {
     if (b.conv !== conv) continue;
     for (const [id, m] of Object.entries(b.msgs))
-      if (m.by !== uid && !m.del && m.st > since && !quietCallEvent(id, m)) n++;
+      if (m.by !== uid && !m.del && m.st > since && !quietCallEvent(conv, id, m)) n++;
   }
   return n;
 }
@@ -392,13 +401,22 @@ export async function start(p: Platform) {
     ready.value = "no-identity";
     return;
   }
-  const [owner, edit] = await Promise.all([user.isOwner(), user.canEdit()]);
-  me.value = { uid, canStore: owner || edit, isOwner: owner };
+  const [owner, edit, write] = await Promise.all([
+    user.isOwner(),
+    user.canEdit(),
+    // Anyone the database lets write (an Editor, or a level that includes data writes) can store.
+    user.can("data.write").catch(() => null),
+  ]);
+  me.value = { uid, canStore: owner || edit || write === true, isOwner: owner };
+  carry.value = lsGet<Record<string, Carried>>(k("carry"), {});
   outbox.value = lsGet<Req[]>(k("outbox"), []);
+  for (const [id, v] of Object.entries(lsGet<Record<string, { conv: string; p: Plain; thr?: string; ai?: true; t: number }>>(k("gpend"), {})))
+    if (v && typeof v.conv === "string" && v.p && typeof v.p.text === "string") pendingPlain.set(id, v);
   lastRead.value = lsGet<Record<string, number>>(k("lastRead"), {});
   notifyPrefs.value = cleanPrefs(lsGet<unknown>(k("notify"), {}));
   current.value = lsGet<string | null>(k("current"), null);
   void loadNames([uid]);
+  setGroupUid(uid);
   void loadIdentity(uid).then(publishKey);
   // Lets Claude (the share menu) learn whose it is: data/users/me/whoami.
   if ((owner || edit) && DBX) void DBX.doc(`data/users/${uid}/whoami`).set({ uid, at: Date.now() }).catch(() => {});
@@ -414,7 +432,7 @@ export async function start(p: Platform) {
 }
 
 /** This build's version. The store page records it in meta/app; older pages then offer a reload. */
-export const APP_VERSION = 48;
+export const APP_VERSION = 53;
 /** A newer version someone has opened, or 0. */
 export const newerVersion = signal(0);
 
@@ -438,6 +456,7 @@ function subscribe(db: DB) {
   );
   db.collection("people").onSnapshot(applyPeople, () => {});
   db.collection("pk").onSnapshot(applyKeys, () => {});
+  db.collection("gk").onSnapshot(applyGroupKeys, () => {});
   if (me.value?.canStore) db.collection("inbox").onSnapshot((s) => takeInbox(db, s), () => {});
   db.collection("b")
     .where("wk", ">=", weekMinus(isoWeek(), 1))
@@ -467,13 +486,15 @@ export function refresh(): Promise<void> {
     const db = DBX;
     if (!db) return;
     try {
-      const [c, b, k, pp] = await Promise.all([
+      const [c, b, k, pp, g] = await Promise.all([
         db.collection("conv").get(),
         db.collection("b").where("wk", ">=", weekMinus(isoWeek(), 1)).get(),
         db.collection("pk").get().catch(() => null),
         db.collection("people").get().catch(() => null),
+        db.collection("gk").get().catch(() => null),
       ]);
       if (pp) applyPeople(pp);
+      if (g) applyGroupKeys(g);
       applyConvs(c);
       if (k) applyKeys(k);
       applyBuckets(b);
@@ -492,6 +513,11 @@ export function refresh(): Promise<void> {
   return refreshing;
 }
 
+function applyGroupKeys(s: QuerySnap) {
+  readGroupKeys(s.docs);
+  settleOutbox();
+}
+
 let keysLoaded = false;
 function applyKeys(s: QuerySnap) {
   readPubKeys(s.docs);
@@ -504,9 +530,11 @@ function applyKeys(s: QuerySnap) {
 function publishKey() {
   const k = myKey.value;
   const uid = me.value?.uid;
-  if (!k || !uid || !keysLoaded || pubKeys.value[uid]?.[k.kid]) return;
+  if (!k || !uid || !keysLoaded) return;
+  // Listed already, with its signing key (or this device has none to add).
+  if (pubKeys.value[uid]?.[k.kid] && (!k.spub || sigKeys.value[uid]?.[k.kid])) return;
   if (outbox.value.some((r) => r.type === "key" && r.kid === k.kid)) return;
-  submit({ type: "key", id: ulid(), kid: k.kid, pub: k.pub });
+  submit({ type: "key", id: ulid(), kid: k.kid, pub: k.pub, ...(k.spub ? { spub: k.spub } : {}) });
 }
 
 function applyConvs(s: QuerySnap) {
@@ -521,6 +549,7 @@ function applyConvs(s: QuerySnap) {
       members: v.members.map(String),
       createdBy: String(v.createdBy ?? ""),
       createdAt: Number(v.createdAt ?? 0),
+      ...(v.claude === true ? { claude: true } : {}),
     };
   }
   const gone = Object.keys(convs.value).filter((id) => !next[id]);
@@ -592,6 +621,8 @@ function applyBuckets(s: QuerySnap) {
     live.value = Object.fromEntries(
       Object.entries(live.value).filter(([id]) => !stored.has(id)),
     );
+  if (Object.keys(carry.value).some((id) => stored.has(id)))
+    setCarry(Object.fromEntries(Object.entries(carry.value).filter(([id]) => !stored.has(id))));
   settleOutbox();
   if (current.value && !document.hidden && document.hasFocus())
     markRead(current.value);
@@ -751,6 +782,15 @@ function connectRoom(room: RoomCap) {
           if (req) void handle(req, p.uid, p.guest);
         }
       }
+    // Everyone else: keep signed posts that view-level people carry, to pass on later.
+    else
+      for (const p of peers.value) {
+        if (p.sameTab || !p.uid) continue;
+        for (const raw of p.out) {
+          const req = parseReq(raw);
+          if (req?.type === "post") keepCarried(p.uid, req);
+        }
+      }
     void loadNames(
       peers.value.map((p) => p.uid).filter((x): x is string => !!x),
     );
@@ -758,10 +798,18 @@ function connectRoom(room: RoomCap) {
   sync();
   room.onPeers(sync);
   room.on("req", (m: RoomMessage) => {
+    const fwd = (m.data as { fwd?: { by?: unknown; req?: unknown } } | undefined)?.fwd;
+    if (fwd && typeof fwd === "object") {
+      if (!m.sameTab && isLeader.value && typeof fwd.by === "string") void handleForwarded(fwd.by, fwd.req);
+      return;
+    }
     const req = parseReq(m.data);
     if (!req || !m.by) return;
     if (req.type === "post" && !m.sameTab) {
       const conv = convs.value[req.conv];
+      keepCarried(m.by, req);
+      if (conv?.members.includes(me.value?.uid ?? "") && !live.value[req.id] && !isStored(req.id))
+        queueMicrotask(() => announceLive(req.id));
       if (conv?.members.includes(me.value?.uid ?? ""))
         live.value = {
           ...live.value,
@@ -773,6 +821,7 @@ function connectRoom(room: RoomCap) {
             t: req.t,
             thr: req.thr,
             enc: req.enc,
+            genc: req.genc,
             ...(req.ai ? { ai: true as const } : {}),
           },
         };
@@ -793,6 +842,9 @@ function connectRoom(room: RoomCap) {
 }
 
 function ack(id: string, err?: string) {
+  // Not yet: the store page waits for something sent just before (a group's new key); it goes again.
+  if (err?.startsWith("wait:")) return;
+  if (err === "rekey") return void reseal(id);
   if (err) {
     failures.value = { ...failures.value, [id]: err };
     if (outbox.value.some((r) => r.id === id))
@@ -810,8 +862,21 @@ function settleOutbox() {
   const stored = new Set(
     Object.values(buckets.value).flatMap((b) => Object.keys(b.msgs)),
   );
+  for (const id of [...pendingPlain.keys()])
+    if (stored.has(id) || !outbox.value.some((r) => r.id === id)) {
+      pendingPlain.delete(id);
+      keepPending();
+    }
   const keep = outbox.value.filter((r) => {
     if (r.type === "post") return !stored.has(r.id);
+    if (r.type === "gkey") {
+      const d = groupKeys.value[r.conv]?.[r.v];
+      if (!d) return true;
+      if (d.fp !== r.fp) return false; // lost to another version: its posts are resealed
+      const rec = recipientsOf(d);
+      return !Object.keys(r.part.keys).every((n) => rec.has(n));
+    }
+    if (r.type === "rmm") return !!convs.value[r.conv]?.members.includes(r.uid);
     if (r.type === "conv")
       return !convs.value[
         r.kind === "dm" ? dmId(r.members[0] ?? "", r.members[1] ?? "") : r.id
@@ -819,8 +884,9 @@ function settleOutbox() {
     if (r.type === "hello") return r.name ? people.value[uid]?.self !== cleanNick(r.name) : !people.value[uid];
     if (r.type === "nick") return (people.value[r.uid]?.nick ?? "") !== cleanNick(r.name);
     if (r.type === "delconv") return !!convs.value[r.conv];
+    if (r.type === "claude") return !!convs.value[r.conv] && !!convs.value[r.conv]?.claude !== r.on;
     if (r.type === "renconv") return !!convs.value[r.conv] && convs.value[r.conv]?.name !== r.name.trim();
-    if (r.type === "key") return !pubKeys.value[uid]?.[r.kid];
+    if (r.type === "key") return !pubKeys.value[uid]?.[r.kid] || (!!r.spub && !sigKeys.value[uid]?.[r.kid]);
     if (r.type === "role") return (people.value[r.uid]?.role ?? "member") !== r.role;
     if (r.type === "react") {
       const m = buckets.value[bucketDocId(r.conv, r.wk, r.n)]?.msgs[r.msg];
@@ -830,7 +896,7 @@ function settleOutbox() {
     if (r.type === "edit" || r.type === "del") {
       const m = buckets.value[bucketDocId(r.conv, r.wk, r.n)]?.msgs[r.msg];
       if (!m) return true;
-      return r.type === "del" ? !m.del : !(m.ed && (r.enc ? m.enc?.ct === r.enc.ct : m.text === r.text));
+      return r.type === "del" ? !m.del : !(m.ed && (r.genc ? m.genc?.ct === r.genc.ct : r.enc ? m.enc?.ct === r.enc.ct : m.text === r.text));
     }
     const c = convs.value[r.conv];
     if (r.type === "addm")
@@ -842,6 +908,7 @@ function settleOutbox() {
 }
 
 function flushOutbox() {
+  passOnCarried();
   if (!ROOM || outbox.value.length === 0) return;
   const uid = me.value?.uid;
   if (isLeader.value && uid) {
@@ -852,6 +919,18 @@ function flushOutbox() {
   if (canSend.value === false) return setPresence();
   for (const r of outbox.value)
     if (!failures.value[r.id]) void ROOM.emit("req", r).catch(sendFailed);
+}
+
+/** Sign a post with this device's key, so others may pass it on to a store page later. */
+async function signed(req: Req): Promise<Req> {
+  const uid = me.value?.uid;
+  if (req.type !== "post" || req.file || !uid) return req;
+  const sig = await signHere(signedText(uid, req));
+  return sig ? { ...req, sig } : req;
+}
+/** Submit a post once signed. */
+export function submitPost(req: Req) {
+  void signed(req).then(submit, () => submit(req));
 }
 
 /** Send a request: kept in the outbox until the store page confirms it. */
@@ -878,12 +957,88 @@ export function discard(id: string) {
   failures.value = rest;
 }
 
+// ---- store and forward -------------------------------------------------------
+// Only an Owner or Editor page can write, and none may be open. So every page
+// keeps the signed posts it hears that aren't stored yet (in this browser, for
+// a week) and passes them on when a store page is next online. The author's
+// device signature lets the store page check who wrote each one, since the
+// platform's sender id then names the page that carried it.
+
+export interface Carried {
+  by: string;
+  req: Req;
+  at: number;
+}
+/** Posts heard from others, signed and not stored yet. */
+export const carry = signal<Record<string, Carried>>({});
+const CARRY_MAX = 300;
+const CARRY_DAYS = 7;
+/** A post's author gets this long to deliver it themselves before others pass it on. */
+const CARRY_WAIT = 8000;
+
+function setCarry(next: Record<string, Carried>) {
+  carry.value = next;
+  lsSet(k("carry"), next);
+}
+
+function isStored(id: string): boolean {
+  return Object.values(buckets.value).some((b) => !!b.msgs[id]);
+}
+
+function keepCarried(by: string, req: Req) {
+  if (req.type !== "post" || !req.sig || req.file || by === me.value?.uid) return;
+  if (carry.value[req.id] || isStored(req.id)) return;
+  const c = convs.value[req.conv];
+  // Kept only by people in the chat: the message is theirs to see anyway.
+  if (!c || !c.members.includes(me.value?.uid ?? "") || !c.members.includes(by)) return;
+  const all = Object.entries({ ...carry.value, [req.id]: { by, req, at: Date.now() } })
+    .filter(([, v]) => Date.now() - v.at < CARRY_DAYS * 86400_000)
+    .sort((a, b) => b[1].at - a[1].at)
+    .slice(0, CARRY_MAX);
+  setCarry(Object.fromEntries(all));
+}
+
+/** How many posts this page is holding for a store page, and how many of them are someone else's. */
+export const carried = computed(() => Object.keys(carry.value).length);
+
+let passing = 0;
+function passOnCarried() {
+  const list = Object.values(carry.value).filter((c) => Date.now() - c.at > CARRY_WAIT && !isStored(c.req.id));
+  if (!list.length || Date.now() - passing < 5000) return;
+  if (isLeader.value) {
+    passing = Date.now();
+    for (const c of list.slice(0, 20)) void handleForwarded(c.by, c.req);
+    return;
+  }
+  if (!ROOM || !relayOnline.value || canSend.value === false) return;
+  passing = Date.now();
+  // A few at a time: the room takes a few messages a second.
+  const here = new Set(peers.value.map((p) => p.uid));
+  const due = list.filter((c) => !here.has(c.by) || Date.now() - c.at > 60_000).slice(0, 3);
+  for (const c of due) void ROOM.emit("req", { fwd: { by: c.by, req: c.req } }).catch(() => {});
+}
+
+/** Store page: a post someone else carried. Stored only if its author's device signed it. */
+async function handleForwarded(by: string, raw: unknown) {
+  if (!UID_RE.test(by)) return;
+  const req = parseReq(raw);
+  if (!req || req.type !== "post" || !req.sig || req.file || isStored(req.id)) return;
+  const pub = sigKeys.value[by]?.[req.sig.kid];
+  if (!pub || !(await verify(signedText(by, req), req.sig.s, pub))) return;
+  await handle(req, by, false);
+  if (carry.value[req.id]) {
+    const { [req.id]: _done, ...rest } = carry.value;
+    setCarry(rest);
+  }
+}
+
 // ---- user actions ----------------------------------------------------------
 
 /** Is a new message in this conversation encrypted? (Direct messages, once both people have a key.) */
 export function encrypts(conv: string): boolean {
   const c = convs.value[conv];
-  return c?.kind === "dm" && !!myKey.value && missingKeys(c.members).length === 0;
+  if (!c || !myKey.value) return false;
+  return c.kind === "dm" ? missingKeys(c.members).length === 0 : groupReady(c.members);
 }
 
 export function post(conv: string, text: string, thr?: string, card?: LinkCard, ai?: boolean) {
@@ -891,18 +1046,20 @@ export function post(conv: string, text: string, thr?: string, card?: LinkCard, 
   if (!t) return;
   // "@Claude" asks Claude once, with only the last few messages. Read before
   // posting, so the context is what the sender saw.
-  const askCtx = !ai && callsClaude(plainText(t)) ? recentItems(conv, thr) : null;
+  // With Claude in the chat, every message asks it the same way.
+  const askCtx = !ai && (callsClaude(plainText(t)) || !!convs.value[conv]?.claude) ? recentItems(conv, thr) : null;
   if (askCtx) void askRecent(conv, t, thr, askCtx);
   if (encrypts(conv)) {
     stopTyping();
-    void postSealed(conv, t, thr, card, ai);
+    if (convs.value[conv]?.kind === "group") void postGroupSealed(conv, t, thr, card, ai);
+    else void postSealed(conv, t, thr, card, ai);
     return;
   }
   // Presence is small, so a view-level sender's long message goes in parts.
   const size = canSend.value === false ? 1000 : MAX_TEXT;
   const now = Date.now();
   for (let i = 0, n = 0; i < t.length; i += size, n++)
-    submit({
+    submitPost({
       type: "post",
       id: ulid(),
       conv,
@@ -929,8 +1086,57 @@ async function postSealed(conv: string, t: string, thr?: string, card?: LinkCard
       return;
     }
     remember(id, undefined, p);
-    submit({ type: "post", id, conv, text: "", t: now + n, enc, ...(thr ? { thr } : {}), ...(ai ? { ai: true as const } : {}) });
+    submitPost({ type: "post", id, conv, text: "", t: now + n, enc, ...(thr ? { thr } : {}), ...(ai ? { ai: true as const } : {}) });
   }
+}
+
+/** Room-sized parts of a group message: a request carries at most MAX_GENC base64 characters. */
+const GROUP_BYTES = 2000;
+
+/** Plaintext of group posts not stored yet (this browser only), to encrypt again if their key version lost a race. */
+const pendingPlain = new Map<string, { conv: string; p: Plain; thr?: string; ai?: true; t: number }>();
+function keepPending() {
+  lsSet(k("gpend"), Object.fromEntries(pendingPlain));
+}
+
+async function postGroupSealed(conv: string, t: string, thr?: string, card?: LinkCard, ai?: boolean) {
+  const members = convs.value[conv]!.members;
+  const key = await sendKey(conv, members, ulid).catch(() => null);
+  if (!key) {
+    notice.value = "Couldn't encrypt that message; it wasn't sent.";
+    return;
+  }
+  for (const r of key.reqs) submit(r);
+  const cardBytes = card ? new TextEncoder().encode(JSON.stringify(card)).length : 0;
+  const parts = splitForSeal(t, GROUP_BYTES - cardBytes, GROUP_BYTES);
+  const now = Date.now();
+  for (let n = 0; n < parts.length; n++) {
+    const p: Plain = { text: parts[n]!, ...(card && n === 0 ? { card } : {}) };
+    const id = ulid();
+    const genc = await sealGroup(conv, id, key, p).catch(() => null);
+    if (!genc) {
+      notice.value = "Couldn't encrypt that message; it wasn't sent.";
+      return;
+    }
+    rememberGroup(id, undefined, p);
+    pendingPlain.set(id, { conv, p, t: now + n, ...(thr ? { thr } : {}), ...(ai ? { ai: true as const } : {}) });
+    keepPending();
+    submitPost({ type: "post", id, conv, text: "", t: now + n, genc, ...(thr ? { thr } : {}), ...(ai ? { ai: true as const } : {}) });
+  }
+}
+
+/** A group post whose key version lost to someone else's: encrypt it again with the stored one and resend. */
+async function reseal(id: string) {
+  const pp = pendingPlain.get(id);
+  const c = pp && convs.value[pp.conv];
+  if (!pp || !c) return;
+  const key = await sendKey(pp.conv, c.members, ulid).catch(() => null);
+  if (!key) return;
+  for (const r of key.reqs) submit(r);
+  const genc = await sealGroup(pp.conv, id, key, pp.p).catch(() => null);
+  if (!genc) return;
+  setOutbox(outbox.value.filter((r) => r.id !== id));
+  submitPost({ type: "post", id, conv: pp.conv, text: "", t: pp.t, genc, ...(pp.thr ? { thr: pp.thr } : {}), ...(pp.ai ? { ai: true as const } : {}) });
 }
 
 // ---- Claude in the chat ----------------------------------------------------
@@ -1047,6 +1253,22 @@ export async function catchUp(conv: string): Promise<CatchUp | null> {
 
 export function editMsg(conv: string, m: ViewMsg, text: string) {
   if (!text.trim() || !m.wk) return;
+  if (m.genc) {
+    const p: Plain = { text: text.trim(), ...(m.card ? { card: m.card } : {}) };
+    if (new TextEncoder().encode(JSON.stringify(p)).length > GROUP_BYTES + 100) {
+      notice.value = "That edit is too long for one encrypted message. Send the rest as a new message.";
+      return;
+    }
+    const c = convs.value[conv];
+    void (async () => {
+      const key = c ? await sendKey(conv, c.members, ulid).catch(() => null) : null;
+      const genc = key ? await sealGroup(conv, m.id, key, p).catch(() => null) : null;
+      if (!key || !genc) return void (notice.value = "Couldn't encrypt the edit; nothing was changed.");
+      for (const r of key.reqs) submit(r);
+      submit({ type: "edit", id: ulid(), conv, msg: m.id, wk: m.wk, n: m.n, text: "", genc });
+    })();
+    return;
+  }
   if (m.enc) {
     const p: Plain = { text: text.trim(), ...(m.card ? { card: m.card } : {}) };
     if (new TextEncoder().encode(JSON.stringify(p)).length > SEALED_BYTES + 100) {
@@ -1106,8 +1328,8 @@ export async function exportChats(ids: string[], from: number, to: number): Prom
   for (const b of all) {
     if (!ids.includes(b.conv)) continue;
     for (const [id, m] of Object.entries(b.msgs ?? {})) {
-      if (!m.enc || m.del || m.st < from || m.st >= to) continue;
-      const p = myKey.value ? await openNow(id, m.enc, m.ed).catch(() => null) : null;
+      if ((!m.enc && !m.genc) || m.del || m.st < from || m.st >= to) continue;
+      const p = !myKey.value ? null : m.genc ? await openGroupNow(b.conv, id, m.genc, m.ed).catch(() => null) : await openNow(id, m.enc!, m.ed).catch(() => null);
       opened.set(id, p ? { text: p.text, ...(p.card ? { card: { url: p.card.url, title: p.card.title } } : {}) } : null);
     }
   }
@@ -1147,8 +1369,43 @@ export function openDm(other: string): string {
   return id;
 }
 
+/** Your own chat with Claude: a group with only you in it, with Claude in it. */
+export const claudeChat = computed(() => {
+  const uid = me.value?.uid;
+  return myConvs.value.find((c) => c.kind === "group" && c.claude && c.createdBy === uid && c.members.length === 1 && c.members[0] === uid) ?? null;
+});
+let claudeChatAsked = "";
+/** Open your chat with Claude, making it the first time. */
+export function openClaudeChat(): string {
+  const have = claudeChat.value;
+  if (have) return have.id;
+  const uid = me.value!.uid;
+  if (!claudeChatAsked) {
+    claudeChatAsked = shortId("g", 10);
+    submit({ type: "conv", id: claudeChatAsked, kind: "group", name: "Claude", members: [uid], claude: true });
+  }
+  return claudeChatAsked;
+}
+/** Add Claude to a chat, or take it out. */
+export function setClaude(conv: string, on: boolean) {
+  submit({ type: "claude", id: ulid(), conv, on });
+}
+
 export function addMembers(conv: string, members: string[]) {
   submit({ type: "addm", id: ulid(), conv, members });
+}
+
+/** Take someone out of a group (an admin, or whoever made the group). The next message gets a new group key. */
+export function removeMember(conv: string, uid: string) {
+  submit({ type: "rmm", id: ulid(), conv, uid });
+}
+
+/** May I take people out of this group? */
+export function canRemove(conv: string): boolean {
+  const c = convs.value[conv];
+  const uid = me.value?.uid;
+  if (!c || c.kind !== "group" || !uid || !c.members.includes(uid)) return false;
+  return myRole.value === "admin" || (c.createdBy === uid && myRole.value !== "reader");
 }
 
 export function leave(conv: string) {
@@ -1195,7 +1452,7 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
   try {
     await touchPerson(db, by);
     const role = roleOf(by);
-    if (role === "reader" && (req.type === "post" || req.type === "edit" || req.type === "react" || req.type === "conv" || req.type === "addm"))
+    if (role === "reader" && (req.type === "post" || req.type === "edit" || req.type === "react" || req.type === "conv" || req.type === "addm" || req.type === "claude"))
       throw "you're read-only here; ask an admin to make you a member";
     switch (req.type) {
       case "role": {
@@ -1253,7 +1510,7 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
         if (role !== "admin" && (c.createdBy !== by || role === "reader")) throw "only an admin, or whoever made the group, can delete it";
         let done = { buckets: 0, files: 0 };
         await queue.run(ref.path, async () => {
-          done = await deleteGroupData(db, req.conv);
+          done = await deleteGroupData(db, req.conv, P?.caps.assets);
         });
         void appendAudit(db, { t: Date.now(), by, what: "group", conv: req.conv, detail: `${c.name.slice(0, 80)} (${done.buckets} message sets, ${done.files} files)` }).catch(() => {});
         break;
@@ -1261,11 +1518,18 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
       case "key": {
         const ref = db.doc(`pk/${by}`);
         await queue.run(ref.path, async () => {
-          const cur = ((await ref.get()).data()?.keys ?? {}) as Record<string, { pub: JsonWebKey; t: number }>;
-          if (cur[req.kid]) return;
+          const cur = ((await ref.get()).data()?.keys ?? {}) as Record<string, { pub: JsonWebKey; spub?: JsonWebKey; t: number }>;
+          const spub = req.spub && isPubJwk(req.spub) ? { kty: "EC", crv: "P-256", x: req.spub.x, y: req.spub.y } : undefined;
+          const had = cur[req.kid];
+          if (had) {
+            // A device from before signatures adds its signing key once; its encryption key stays.
+            if (had.spub || !spub || had.pub.x !== req.pub.x || had.pub.y !== req.pub.y) return;
+            await ref.set({ keys: { ...cur, [req.kid]: { ...had, spub } } });
+            return;
+          }
           const pub = { kty: "EC", crv: "P-256", x: req.pub.x, y: req.pub.y };
           // Newest devices first; the oldest drops off past the limit.
-          const all = Object.entries({ ...cur, [req.kid]: { pub, t: Date.now() } })
+          const all = Object.entries({ ...cur, [req.kid]: { pub, ...(spub ? { spub } : {}), t: Date.now() } })
             .sort((a, b) => b[1].t - a[1].t)
             .slice(0, MAX_DEVICES);
           await ref.set({ keys: Object.fromEntries(all) });
@@ -1301,9 +1565,60 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
               members: [...new Set(req.members)],
               createdBy: by,
               createdAt: Date.now(),
+              ...(req.claude ? { claude: true } : {}),
             });
           });
         }
+        break;
+      }
+      case "gkey": {
+        const c = (await db.doc(`conv/${req.conv}`).get()).data() as Conv | undefined;
+        if (!c) throw "wait:conv";
+        if (c.kind !== "group") throw "only a group has a group key";
+        if (!c.members.includes(by)) throw "you're not in this group";
+        // Sealed only for people in the group, so nobody who left can read new messages.
+        for (const n of Object.keys(req.part.keys)) if (!c.members.includes(n.slice(0, n.lastIndexOf(".")))) throw "a group key may only be sealed for its members";
+        const ref = db.doc(`gk/${req.conv}.${req.v}`);
+        await queue.run(`gk/${req.conv}`, async () => {
+          const cur = (await ref.get()).data() as { fp?: string; parts?: Sealed[] } | undefined;
+          if (cur) {
+            if (cur.fp !== req.fp) throw "stale-key";
+            const parts = cur.parts ?? [];
+            const have = new Set(parts.flatMap((p) => Object.keys(p.keys)));
+            if (Object.keys(req.part.keys).every((n) => have.has(n))) return;
+            if (parts.length >= 64) throw "this group key is sealed for too many devices; send a message to make a new one";
+            await ref.update({ parts: [...parts, req.part] });
+            return;
+          }
+          const all = await db.collection("gk").where("conv", "==", req.conv).get();
+          const top = Math.max(0, ...all.docs.map((d) => Number(d.data()?.v ?? 0)));
+          if (req.v !== top + 1) throw "stale-key";
+          await ref.set({ conv: req.conv, v: req.v, fp: req.fp, by, t: Date.now(), parts: [req.part] });
+        });
+        break;
+      }
+      case "claude": {
+        const ref = db.doc(`conv/${req.conv}`);
+        await queue.run(ref.path, async () => {
+          const c = (await ref.get()).data() as Conv | undefined;
+          if (!c) throw "no such chat";
+          if (!c.members.includes(by)) throw "only someone in this chat can add or remove Claude";
+          if (!!c.claude === req.on) return;
+          await ref.update({ claude: req.on });
+        });
+        break;
+      }
+      case "rmm": {
+        const ref = db.doc(`conv/${req.conv}`);
+        await queue.run(ref.path, async () => {
+          const c = (await ref.get()).data() as Conv | undefined;
+          if (!c || c.kind !== "group") throw "no such group";
+          if (role !== "admin" && (c.createdBy !== by || role === "reader")) throw "only an admin, or whoever made the group, can take people out";
+          if (req.uid === by) throw "use Leave to leave a group yourself";
+          if (!c.members.includes(req.uid)) return;
+          await ref.update({ members: c.members.filter((u) => u !== req.uid) });
+        });
+        void appendAudit(db, { t: Date.now(), by, what: "remove", conv: req.conv, of: req.uid }).catch(() => {});
         break;
       }
       case "addm":
@@ -1327,7 +1642,11 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
           Conv | undefined;
         if (!c) throw "no such conversation";
         if (!c.members.includes(by)) throw "you're not in this conversation";
-        if (req.enc && c.kind !== "dm") throw "only direct messages are encrypted";
+        if (req.enc && c.kind !== "dm") throw "only direct messages are encrypted this way";
+        if (req.genc) {
+          if (c.kind !== "group") throw "only group messages use a group key";
+          await checkGroupKey(db, req.conv, req.genc.v, req.genc.fp);
+        }
         if (mentioned(req.text).some((u) => (u === "all" ? c.kind !== "group" : !c.members.includes(u))))
           throw "you mentioned someone who isn't in this conversation";
         if (
@@ -1338,6 +1657,7 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
           break; // already stored
         const msg: Msg = { by, t: req.t, st: Date.now(), text: req.text };
         if (req.enc) msg.enc = req.enc;
+        if (req.genc) msg.genc = req.genc;
         if (req.thr) msg.thr = req.thr;
         if (req.ai) msg.ai = true;
         const card = req.card ? cleanCard(req.card) : null;
@@ -1346,7 +1666,7 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
           // Only the stored file record is trusted, and only its uploader may post it.
           const f = (await db.doc(`f/${req.file.id}`).get()).data() as (FileRef & { by: string; conv: string }) | undefined;
           if (!f || f.by !== by || f.conv !== req.conv) throw "file not found";
-          msg.file = { id: req.file.id, name: f.name, mime: f.mime, size: f.size, parts: f.parts };
+          msg.file = { id: req.file.id, name: f.name, mime: f.mime, size: f.size, parts: f.parts, ...(f.asset ? { asset: f.asset } : {}), ...(f.wrap === "b64" ? { wrap: "b64" as const } : {}) };
         }
         if (posting.has(req.id)) return;
         posting.add(req.id);
@@ -1386,15 +1706,22 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
           if (!b || !m) throw "message not found";
           const moderating = m.by !== by && req.type === "del" && roleOf(by) === "admin";
           if (m.by !== by && !moderating) throw "you can only change your own messages";
-          if (req.type === "edit" && !!m.enc !== !!req.enc) throw "an encrypted message can only be edited encrypted";
+          if (req.type === "edit" && (!!m.enc !== !!req.enc || !!m.genc !== !!req.genc)) throw "an encrypted message can only be edited encrypted";
+          if (req.type === "edit" && req.genc) await checkGroupKey(db, req.conv, req.genc.v, req.genc.fp);
           let next: Msg;
           if (req.type === "del") {
             next = { ...m, text: "", del: true };
             delete next.enc;
+            delete next.genc;
             delete next.card;
             delete next.file;
             if (moderating) next.mod = by;
-          } else next = req.enc ? { ...m, text: "", enc: req.enc, ed: Date.now() } : { ...m, text: req.text, ed: Date.now() };
+          } else
+            next = req.genc
+              ? { ...m, text: "", genc: req.genc, ed: Date.now() }
+              : req.enc
+                ? { ...m, text: "", enc: req.enc, ed: Date.now() }
+                : { ...m, text: req.text, ed: Date.now() };
           await ref.set({
             ...b,
             msgs: { ...b.msgs, [req.msg]: next },
@@ -1412,11 +1739,22 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
       typeof e === "string"
         ? e
         : ((e as { code?: string })?.code ?? "could not save");
+    // Not done: a resend must be looked at again, not answered as done.
+    seenReq.delete(req.id);
     reply(req.id, by, err);
     return err;
   }
   void guest;
   return undefined;
+}
+
+/** Store page: a group message must name a stored key version, with its fingerprint. */
+async function checkGroupKey(db: DB, conv: string, v: number, fp: string) {
+  const known = groupKeys.value[conv]?.[v];
+  if (known?.fp === fp) return;
+  const d = (await db.doc(`gk/${conv}.${v}`).get()).data() as { fp?: string } | undefined;
+  if (!d) throw "wait:key";
+  if (d.fp !== fp) throw "rekey";
 }
 
 /** Run a request as `by` on this store page; throws the refusal, if any. */
@@ -1530,9 +1868,21 @@ async function takeOne(db: DB, docId: string, v: Record<string, unknown>) {
 
 // ---- notifications ---------------------------------------------------------
 
+/** Browser notifications, where the page's frame allows them (the desktop app's own are used first). */
+function browserNotify(): boolean {
+  try {
+    return typeof Notification === "function" && window.isSecureContext && !P?.caps.desktop?.notification;
+  } catch {
+    return false;
+  }
+}
+
 async function initNotifications() {
   const d = P?.caps.desktop;
-  if (!d?.notification) return;
+  if (!d?.notification) {
+    if (browserNotify()) notifyState.value = Notification.permission === "granted" ? "granted" : Notification.permission === "denied" ? "denied" : "ask";
+    return;
+  }
   const s = await d.permissions?.state("notifications").catch(() => "prompt");
   notifyState.value =
     s === "granted" ? "granted" : s === "denied" ? "denied" : "ask";
@@ -1540,7 +1890,17 @@ async function initNotifications() {
 
 export async function enableNotifications() {
   const d = P?.caps.desktop;
-  if (!d?.notification) return;
+  if (!d?.notification) {
+    if (!browserNotify()) return;
+    try {
+      const r = await Notification.requestPermission();
+      notifyState.value = r === "granted" ? "granted" : r === "denied" ? "denied" : "ask";
+      if (r !== "granted") notice.value = "This browser didn't allow notifications here. The Claude desktop app shows them: install RoomTalk as an app.";
+    } catch {
+      notifyState.value = "denied";
+    }
+    return;
+  }
   try {
     await d.notification.show({
       body: "Notifications are on for RoomTalk.",
@@ -1565,13 +1925,24 @@ export function isAway(): boolean {
 /** Show a system notification (Claude desktop app only). False when there is none. */
 export async function systemNotify(body: string): Promise<boolean> {
   const d = P?.caps.desktop;
-  if (!d?.notification || notifyState.value !== "granted") return false;
+  if (notifyState.value !== "granted") return false;
+  if (d?.notification)
+    try {
+      await d.notification.show({ body: body.slice(0, 300) });
+      return true;
+    } catch {
+      return false;
+    }
+  // A browser tab that lets this page notify (most frames don't).
   try {
-    await d.notification.show({ body: body.slice(0, 300) });
-    return true;
+    if (typeof Notification === "function" && Notification.permission === "granted") {
+      new Notification("RoomTalk", { body: body.slice(0, 300), tag: "roomtalk" });
+      return true;
+    }
   } catch {
-    return false;
+    /* not allowed in this frame */
   }
+  return false;
 }
 
 let trayCall: { label: string; href: string } | null = null;
@@ -1607,6 +1978,9 @@ function trayIcon(): string {
   return trayIconUrl;
 }
 
+/** Messages already announced (heard live first, then stored): each notifies once. */
+const announced = new Set<string>();
+
 function announceNew(
   prev: Record<string, Bucket>,
   next: Record<string, Bucket>,
@@ -1623,29 +1997,40 @@ function announceNew(
     }
   }
   if (fresh.length === 0) return;
-  const away = document.hidden || !document.hasFocus();
-  const d = P?.caps.desktop;
   queueMicrotask(updateTray);
-  const system = !!d?.notification && notifyState.value === "granted";
+  for (const f of fresh.slice(-5)) announceOne(f.conv, f.id, f.m);
+}
+
+/** A message heard live from its sender, before (or without) a store page saving it. */
+function announceLive(id: string) {
+  const l = live.value[id];
+  if (!l || l.by === me.value?.uid) return;
+  const m: Msg = { by: l.by, t: l.t, st: Date.now(), text: l.text, ...(l.enc ? { enc: l.enc } : {}), ...(l.genc ? { genc: l.genc } : {}), ...(l.thr ? { thr: l.thr } : {}), ...(l.ai ? { ai: true as const } : {}) };
+  announceOne(l.conv, id, m);
+}
+
+function announceOne(conv: string, id: string, m: Msg) {
+  if (announced.has(id)) return;
+  announced.add(id);
+  if (announced.size > 2000) announced.delete(announced.values().next().value!);
+  const away = document.hidden || !document.hasFocus();
   const now = new Date();
-  for (const f of fresh.slice(-5)) {
-    void (async () => {
-      const text = f.m.enc ? ((await openNow(f.id, f.m.enc, f.m.ed))?.text ?? "") : f.m.text;
-      // A hook (incoming calls) may take the message over and notify in its own way.
-      if (newMsgHooks.some((h) => h(f.conv, f.m, text))) return;
-      if (!away && f.conv === current.value) return;
-      const c = convs.value[f.conv];
-      const mention = mentionsMe(f.m, f.conv);
-      if (!c || !shouldNotify(notifyPrefs.value, f.conv, c.kind, mention, now)) return;
-      const where = c.kind === "group" ? ` in ${c.name}` : "";
-      const what = mention ? " mentioned you" : "";
-      const body = text ? plainText(text).slice(0, 200) : f.m.enc ? "New encrypted message" : f.m.file ? f.m.file.name : "";
-      const line = `${nameOf(f.m.by)}${what}${where}: ${body}`;
-      for (const h of notifiedHooks) h(f.conv, mention);
-      if (system && away) await d!.notification!.show({ body: line });
-      else if (!away) toast.value = { conv: f.conv, text: line, at: Date.now() };
-    })().catch(() => {});
-  }
+  void (async () => {
+    const text = m.enc ? ((await openNow(id, m.enc, m.ed))?.text ?? "") : m.genc ? ((await openGroupNow(conv, id, m.genc))?.text ?? "") : m.text;
+    // A hook (incoming calls) may take the message over and notify in its own way.
+    if (newMsgHooks.some((h) => h(conv, m, text))) return;
+    if (!away && conv === current.value) return;
+    const c = convs.value[conv];
+    const mention = mentionsMe(m, conv);
+    if (!c || !shouldNotify(notifyPrefs.value, conv, c.kind, mention, now)) return;
+    const where = c.kind === "group" ? ` in ${c.name}` : "";
+    const what = mention ? " mentioned you" : "";
+    const body = text ? plainText(text).slice(0, 200) : m.enc || m.genc ? "New encrypted message" : m.file ? m.file.name : "";
+    const line = `${nameOf(m.by)}${what}${where}: ${body}`;
+    for (const h of notifiedHooks) h(conv, mention);
+    if (away && (await systemNotify(line))) return;
+    if (!away) toast.value = { conv, text: line, at: Date.now() };
+  })().catch(() => {});
 }
 
 export function updateTray() {

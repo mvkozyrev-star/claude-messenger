@@ -60,3 +60,18 @@ describe("renconv request", () => {
     expect(parseReq({ type: "renconv", id: "r1", conv: "g_abcdef", name: "x".repeat(81) })).toBeNull();
   });
 });
+
+describe("Claude in a chat", () => {
+  it("checks the add/remove Claude request", () => {
+    expect(parseReq({ type: "claude", id: "c1", conv: "g_abcdef", on: true })).not.toBeNull();
+    expect(parseReq({ type: "claude", id: "c1", conv: "g_abcdef", on: false })).not.toBeNull();
+    expect(parseReq({ type: "claude", id: "c1", conv: "g_abcdef", on: "yes" })).toBeNull();
+    expect(parseReq({ type: "claude", id: "c1", on: true })).toBeNull();
+  });
+  it("lets a new group start with Claude in it, not a direct message", () => {
+    const g = { type: "conv", id: "g_abcdefgh", kind: "group", name: "Claude", members: ["u_mila"] };
+    expect(parseReq({ ...g, claude: true })).not.toBeNull();
+    expect(parseReq({ ...g, claude: "yes" })).toBeNull();
+    expect(parseReq({ ...g, kind: "dm", name: "", members: ["u_mila", "u_ivan"], claude: true })).toBeNull();
+  });
+});

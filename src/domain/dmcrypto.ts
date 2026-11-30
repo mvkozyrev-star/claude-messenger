@@ -84,3 +84,71 @@ export async function open<T = unknown>(s: Sealed, uid: string, privJwk: JsonWeb
   const pt = await subtle().decrypt({ name: "AES-GCM", iv: unb64(s.iv) }, cek, unb64(s.ct));
   return JSON.parse(dec.decode(pt)) as T;
 }
+
+// ---- signatures ----------------------------------------------------------------
+// Each device also has an ECDSA P-256 key, so a message can be passed on by
+// someone else (store and forward) and the store page can still check who
+// wrote it: the platform's sender id then names the carrier, not the author.
+
+const ECDSA = { name: "ECDSA", namedCurve: "P-256" } as const;
+const SIGN = { name: "ECDSA", hash: "SHA-256" } as const;
+
+export async function generateSigner(): Promise<KeyPairJwk> {
+  const kp = (await subtle().generateKey(ECDSA, true, ["sign", "verify"])) as CryptoKeyPair;
+  return { pub: await subtle().exportKey("jwk", kp.publicKey), priv: await subtle().exportKey("jwk", kp.privateKey) };
+}
+
+export async function sign(text: string, privJwk: JsonWebKey): Promise<string> {
+  const k = await subtle().importKey("jwk", privJwk, ECDSA, false, ["sign"]);
+  return b64(await subtle().sign(SIGN, k, enc.encode(text)));
+}
+
+export async function verify(text: string, sig: string, pubJwk: JsonWebKey): Promise<boolean> {
+  try {
+    const k = await subtle().importKey("jwk", { kty: "EC", crv: "P-256", x: pubJwk.x, y: pubJwk.y }, ECDSA, false, ["verify"]);
+    return await subtle().verify(SIGN, k, unb64(sig), enc.encode(text));
+  } catch {
+    return false;
+  }
+}
+
+// ---- group keys ------------------------------------------------------------------
+// A group chat has a shared AES-GCM key per version. The key travels sealed
+// (as above) for each member's devices; messages carry only {v, fp, iv, ct}.
+
+export interface GroupSealed {
+  v: number;
+  fp: string;
+  iv: string;
+  ct: string;
+}
+
+export function newGroupKey(): Uint8Array<ArrayBuffer> {
+  return crypto.getRandomValues(new Uint8Array(32));
+}
+
+/** A short fingerprint of a group key, so the store page can tell versions apart without the key. */
+export async function fingerprint(raw: Uint8Array<ArrayBuffer>): Promise<string> {
+  const h = new Uint8Array(await subtle().digest("SHA-256", raw));
+  return b64(h.subarray(0, 12)).replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+const gkCache = new Map<string, Promise<CryptoKey>>();
+function gkImport(raw: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
+  const id = b64(raw);
+  let k = gkCache.get(id);
+  if (!k) gkCache.set(id, (k = subtle().importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"])));
+  return k;
+}
+
+/** Encrypt a payload with a group key; `aad` ties it to its chat and message. */
+export async function gseal(payload: unknown, raw: Uint8Array<ArrayBuffer>, v: number, fp: string, aad: string): Promise<GroupSealed> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await subtle().encrypt({ name: "AES-GCM", iv, additionalData: enc.encode(aad) }, await gkImport(raw), enc.encode(JSON.stringify(payload)));
+  return { v, fp, iv: b64(iv), ct: b64(ct) };
+}
+
+export async function gopen<T = unknown>(s: GroupSealed, raw: Uint8Array<ArrayBuffer>, aad: string): Promise<T> {
+  const pt = await subtle().decrypt({ name: "AES-GCM", iv: unb64(s.iv), additionalData: enc.encode(aad) }, await gkImport(raw), unb64(s.ct));
+  return JSON.parse(dec.decode(pt)) as T;
+}

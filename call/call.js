@@ -30,9 +30,117 @@ const ICE = Array.isArray(CONFIG.iceServers) ? CONFIG.iceServers : [];
 const wssList = (v) => (Array.isArray(v) ? v.filter((u) => typeof u === "string" && /^wss:\/\/[^\s]+$/.test(u)) : []);
 const RELAYS = wssList(CONFIG.relays);
 const BROKERS = wssList(CONFIG.mqtt);
-const MAX_PEERS = 5; // others, so 6 people in all
+const MAX_PEERS = 11; // others, so 12 people in all; above 6, cameras pause (see adaptVideo)
+const VIDEO_MAX_PEOPLE = 6;
 const MAX_SIGNAL = 3600; // Messenger's room takes up to 4 KiB a message
 const OFFER_TIMEOUT = 30_000;
+
+// ---- TURN relays ------------------------------------------------------------------
+// "turn" in call-config lists relay (TURN) servers, each either with fixed
+// credentials {name, urls, username, credential} or with an address that hands
+// out short-lived ones {name, credentialsUrl} (a JSON list of ICE servers, as
+// Metered's Open Relay gives). At start each relay is probed: how fast it hands
+// this browser a relay address. Connections use STUN plus the fastest relay;
+// when a connection's quality stays poor (round trip or packet loss), it moves
+// to the next relay, and after the last one back to STUN only.
+const TURN_LIST = Array.isArray(CONFIG.turn) ? CONFIG.turn.filter((t) => t && typeof t === "object").slice(0, 8) : [];
+const turnUrl = (u) => typeof u === "string" && /^turns?:[^\s]+$/.test(u);
+const cleanServer = (x) => {
+  if (!x || typeof x !== "object") return null;
+  const urls = (Array.isArray(x.urls) ? x.urls : [x.urls]).filter((u) => turnUrl(u));
+  if (!urls.length || typeof x.username !== "string" || typeof x.credential !== "string") return null;
+  return { urls, username: x.username, credential: x.credential };
+};
+/** Working relays, fastest first: {name, servers, ms}. */
+let turnRank = [];
+async function loadRelay(t) {
+  if (typeof t.credentialsUrl === "string" && /^https:\/\/[^\s]+$/.test(t.credentialsUrl)) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 4000);
+    try {
+      const r = await fetch(t.credentialsUrl, { signal: ctl.signal, credentials: "omit", referrerPolicy: "no-referrer" });
+      const j = await r.json();
+      const list = (Array.isArray(j) ? j : j && j.iceServers) || [];
+      return list.map(cleanServer).filter(Boolean);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  const one = cleanServer(t);
+  return one ? [one] : [];
+}
+/** How long the relay takes to give us a relay address, or Infinity. */
+async function probeRelay(servers) {
+  if (typeof RTCPeerConnection !== "function") return Infinity;
+  const pc = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: "relay" });
+  const t0 = performance.now();
+  try {
+    pc.createDataChannel("probe");
+    const got = new Promise((res) => {
+      pc.onicecandidate = (e) => {
+        if (e.candidate && / typ relay /.test(e.candidate.candidate)) res(performance.now() - t0);
+        if (!e.candidate) res(Infinity);
+      };
+      setTimeout(() => res(Infinity), 5000);
+    });
+    await pc.setLocalDescription(await pc.createOffer());
+    return await got;
+  } catch {
+    return Infinity;
+  } finally {
+    pc.close();
+  }
+}
+const turnKey = (t) => JSON.stringify([t.urls || null, t.username || null, t.credentialsUrl || null]);
+const turnSeen = new Set();
+let turnReady = Promise.resolve();
+async function rankOne(t) {
+  try {
+    const servers = await loadRelay(t);
+    if (!servers.length) return null;
+    const ms = await probeRelay(servers);
+    return ms < Infinity ? { name: String(t.name || "relay").slice(0, 40), servers, ms } : null;
+  } catch {
+    return null;
+  }
+}
+/** Test relays we haven't seen yet and add the working ones to the ranking (8 at most in all). */
+function addRelays(list) {
+  const fresh = [];
+  for (const t of Array.isArray(list) ? list : []) {
+    if (!t || typeof t !== "object" || turnSeen.size >= 8 || turnSeen.has(turnKey(t))) continue;
+    turnSeen.add(turnKey(t));
+    fresh.push(t);
+  }
+  if (!fresh.length) return;
+  turnReady = Promise.all([turnReady, Promise.all(fresh.map(rankOne))]).then(([, rs]) => {
+    turnRank = [...turnRank, ...rs.filter(Boolean)].sort((a, b) => a.ms - b.ms);
+    console.info("TURN relays", turnRank.map((r) => `${r.name} ${Math.round(r.ms)} ms`));
+  });
+}
+// Relays come from three places: this page's own config, the call link ("&t=",
+// set in RoomTalk's Admin, Call relays), and Messenger's answer when it opened
+// this page. The link's copy is taken out of the address bar and kept for this
+// tab only, so a copied address doesn't carry them.
+addRelays(TURN_LIST);
+(() => {
+  const m = /&t=([A-Za-z0-9_-]{1,6000})(?=&|$)/.exec(location.hash);
+  let list = null;
+  try {
+    if (m) {
+      const b = m[1].replace(/-/g, "+").replace(/_/g, "/");
+      list = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b + "===".slice((b.length + 3) % 4)), (c) => c.charCodeAt(0))));
+      history.replaceState(null, "", location.href.replace(m[0], ""));
+      sessionStorage.setItem("rt-turn", JSON.stringify(list));
+    } else list = JSON.parse(sessionStorage.getItem("rt-turn") || "null");
+  } catch {
+    list = null;
+  }
+  addRelays(list);
+})();
+const turnSoon = () => Promise.race([turnReady, new Promise((r) => setTimeout(r, 2500))]);
+/** ICE servers for relay number i (past the last: STUN only). */
+const iceFor = (i) => [...ICE, ...(turnRank[i] ? turnRank[i].servers : [])];
 const $ = (id) => document.getElementById(id);
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -131,6 +239,8 @@ async function unseal(s) {
 // ---- state ------------------------------------------------------------------------
 
 const me = { id: randomId(12), name: "", stream: null, screen: null, joined: false };
+/** True while the call is too big for cameras: video stays off, sound goes on (see adaptVideo). */
+let camsPaused = false;
 /** peer id -> {pc, dc, name, tile, polite, makingOffer, ignoreOffer, open, send} */
 const peers = new Map();
 /** offer id -> {pc, dc, to, made} : our offers waiting for an answer */
@@ -141,6 +251,8 @@ function status(text) {
   $("status").textContent = text;
 }
 function countPeople() {
+  sharePeople();
+  void adaptVideo();
   const n = peers.size;
   if (n) return status(`In the call with ${n} other${n === 1 ? "" : "s"}`);
   const r = routes();
@@ -242,6 +354,7 @@ window.addEventListener("message", (e) => {
     MSG_ORIGIN = e.origin;
     // Messenger knows who you are; a name typed here earlier is only a fallback.
     if (typeof m.name === "string" && m.name && !me.joined) $("name").value = m.name.slice(0, 40);
+    addRelays(m.turn);
   } else if (m.mc === "error") {
     // Messenger can't carry it (for example at Commenter access); the relays still do.
     messengerFailed = true;
@@ -684,11 +797,14 @@ function gathered(pc, ms = 4000) {
 
 // Sound and video go in the first offer and answer, so they start with the
 // connection itself and need no second round over the data channel.
-const myTrack = (kind) => (kind === "video" ? (me.screen && me.screen.getVideoTracks()[0]) || (me.stream && me.stream.getVideoTracks()[0]) : me.stream && me.stream.getAudioTracks()[0]) || null;
+/** The track we send: video pauses while the call is too big for cameras (see adaptVideo). */
+const camTrack = () => (me.screen && me.screen.getVideoTracks()[0]) || (me.stream && me.stream.getVideoTracks()[0]) || null;
+const myTrack = (kind) => (kind === "video" ? (camsPaused ? null : camTrack()) : (me.stream && me.stream.getAudioTracks()[0]) || null);
 const transceiverOf = (pc, kind) => pc.getTransceivers().find((t) => t.receiver.track && t.receiver.track.kind === kind && t.currentDirection !== "stopped");
 
 async function makeOffer(to) {
-  const pc = new RTCPeerConnection({ iceServers: ICE });
+  await turnSoon();
+  const pc = new RTCPeerConnection(routeConfig(to));
   const dc = pc.createDataChannel("call");
   for (const kind of ["audio", "video"]) pc.addTransceiver(myTrack(kind) || kind, { direction: "sendrecv", streams: me.stream ? [me.stream] : [] });
   await pc.setLocalDescription(await pc.createOffer());
@@ -706,7 +822,8 @@ function dropPending(id) {
 }
 
 async function answerOffer(from, sdp) {
-  const pc = new RTCPeerConnection({ iceServers: ICE });
+  await turnSoon();
+  const pc = new RTCPeerConnection(routeConfig(from));
   const got = new Promise((res) => (pc.ondatachannel = (e) => res(e.channel)));
   await pc.setRemoteDescription({ type: "offer", sdp });
   for (const kind of ["audio", "video"]) {
@@ -733,7 +850,7 @@ async function takeAnswer(offerId, from, sdp) {
 
 function adopt(id, pc, dc) {
   if (peers.has(id) || peers.size >= MAX_PEERS) return void pc.close();
-  const p = { pc, dc: null, name: "…", tile: tile(id, "…", false), polite: me.id > id, makingOffer: false, ignoreOffer: false, open: false, send: () => {} };
+  const p = { pc, dc: null, name: "…", tile: tile(id, "…", false), polite: me.id > id, makingOffer: false, ignoreOffer: false, open: false, send: () => {}, turnAt: (route.get(id) || {}).turnAt || 0, relayOnly: !!(route.get(id) || {}).relayOnly, lastSwitch: 0, bad: 0, people: 0, q: null };
   peers.set(id, p);
   p.tile.state.textContent = "Connecting…";
   // Every track they send goes into one stream for their tile, whatever stream they sent it in.
@@ -755,6 +872,8 @@ function adopt(id, pc, dc) {
   };
   pc.onconnectionstatechange = () => {
     const s = pc.connectionState;
+    // A failed connection can't carry a restart, so the next try with this person uses the next relay.
+    if (s === "failed" && p.open && nextRoute(p)) route.set(id, { turnAt: p.turnAt, relayOnly: p.relayOnly });
     if (s === "failed") {
       p.tile.state.textContent = "Couldn't connect directly. A firewall may be blocking it; that network needs a relay (TURN) server.";
     }
@@ -816,6 +935,11 @@ function attachChannel(id, pc, dc) {
 
 async function onDirect(id, p, data) {
   const pc = p.pc;
+  if (typeof data.people === "number") {
+    // How many people they see in the call: everyone pauses cameras at the same size.
+    p.people = Math.max(0, Math.min(64, Math.floor(data.people)));
+    return void adaptVideo();
+  }
   if (typeof data.hello === "string") {
     p.name = data.hello.slice(0, 40) || "Guest";
     p.tile.label.textContent = p.name;
@@ -868,6 +992,158 @@ function dropPeer(id, quiet, saidBye) {
   if (me.joined) countPeople();
 }
 
+// ---- quality: relay switching and video size ---------------------------------------
+
+/**
+ * Move a connection to the next relay: first force the fastest relay (when the
+ * direct path is poor), then each next relay, then back to STUN only. Returns
+ * whether it tried something.
+ */
+/** Per person: the route the next connection starts on, after one failed. */
+const route = new Map();
+const routeConfig = (id) => {
+  const r = route.get(id) || { turnAt: 0, relayOnly: false };
+  return { iceServers: iceFor(r.turnAt), iceTransportPolicy: r.relayOnly && r.turnAt < turnRank.length ? "relay" : "all" };
+};
+/** Step p to its next route. Order: STUN plus the fastest relay, the fastest relay only, each next relay only, then STUN only. */
+function nextRoute(p) {
+  if (!turnRank.length || p.turnAt >= turnRank.length) return false;
+  if (!p.relayOnly) p.relayOnly = true;
+  else p.turnAt++;
+  if (p.turnAt >= turnRank.length) p.relayOnly = false; // every relay tried: STUN only
+  return true;
+}
+function switchRelay(p) {
+  if (Date.now() - p.lastSwitch < 15_000 || !nextRoute(p)) return false;
+  p.lastSwitch = Date.now();
+  const via = p.turnAt < turnRank.length ? `relay ${turnRank[p.turnAt].name}` : "STUN only";
+  console.info(`poor connection to ${p.name}: trying ${via}`);
+  try {
+    p.pc.setConfiguration({ ...p.pc.getConfiguration(), iceServers: iceFor(p.turnAt), iceTransportPolicy: p.relayOnly ? "relay" : "all" });
+    p.pc.restartIce();
+  } catch (err) {
+    console.warn("relay switch failed", err);
+    return false;
+  }
+  return true;
+}
+
+let sharedPeople = 0;
+function sharePeople() {
+  const n = peers.size + 1;
+  if (n === sharedPeople) return;
+  sharedPeople = n;
+  for (const p of peers.values()) if (p.open) p.send({ people: n });
+}
+/** The size of the call: what we see, or more if someone else sees more people. */
+function peopleCount() {
+  let n = peers.size + 1;
+  for (const p of peers.values()) if (p.open && p.people > n) n = p.people;
+  return n;
+}
+
+// Each person sends their video to every other person, so the bigger the call,
+// the less each copy may use. Above VIDEO_MAX_PEOPLE cameras pause and sound stays.
+const TIERS = [
+  { upTo: 2, bitrate: 1_200_000, scale: 1, fps: 30 },
+  { upTo: 4, bitrate: 600_000, scale: 1, fps: 24 },
+  { upTo: VIDEO_MAX_PEOPLE, bitrate: 300_000, scale: 1.5, fps: 15 },
+];
+let adapting = false;
+const videoSender = (pc) => {
+  const t = transceiverOf(pc, "video");
+  return (t && t.sender) || pc.getSenders().find((x) => x.track && x.track.kind === "video") || null;
+};
+async function adaptVideo() {
+  if (!me.joined || adapting) return;
+  adapting = true;
+  try {
+    const n = peopleCount();
+    const pause = n > VIDEO_MAX_PEOPLE;
+    if (pause !== camsPaused) {
+      camsPaused = pause;
+      await swapVideo(myTrack("video"));
+      const mine = document.querySelector(".tile.me .state");
+      if (mine) mine.textContent = pause ? "Camera paused" : me.stream ? "" : "No camera or microphone";
+    }
+    const tier = TIERS.find((t) => n <= t.upTo) || TIERS[TIERS.length - 1];
+    let slow = false;
+    for (const p of peers.values()) {
+      if (!p.open) continue;
+      const s = videoSender(p.pc);
+      if (!s || !s.track) continue;
+      const cap = p.q && p.q.avail ? Math.max(120_000, Math.floor(p.q.avail * 0.85)) : tier.bitrate;
+      if (cap < tier.bitrate) slow = true;
+      const bitrate = Math.min(tier.bitrate, cap);
+      const params = s.getParameters();
+      if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+      const e = params.encodings[0];
+      // Change only on a real difference (bitrate by more than a tenth), so the encoder isn't reset every few seconds.
+      if (Math.abs((e.maxBitrate || 0) - bitrate) < bitrate * 0.1 && e.scaleResolutionDownBy === tier.scale && e.maxFramerate === tier.fps) continue;
+      e.maxBitrate = bitrate;
+      e.scaleResolutionDownBy = tier.scale;
+      e.maxFramerate = tier.fps;
+      await s.setParameters(params).catch(() => {});
+    }
+    notice(
+      pause
+        ? `${n} people are in the call, more than ${VIDEO_MAX_PEOPLE}, so everyone's camera is paused to keep the sound clear. Cameras come back when ${VIDEO_MAX_PEOPLE} or fewer are left.`
+        : slow
+          ? "Your connection is slow, so your video goes out at lower quality."
+          : n > 2
+            ? `Video quality is lowered for a call of ${n} people, so it stays smooth.`
+            : "",
+    );
+  } finally {
+    adapting = false;
+  }
+}
+function notice(text) {
+  const el = $("notice");
+  if (!el || el.textContent === text) return;
+  el.textContent = text;
+  el.hidden = !text;
+}
+
+// Every few seconds: how each connection is doing, and whether to change relay or video size.
+setInterval(async () => {
+  if (!me.joined) return;
+  for (const p of peers.values()) {
+    if (!p.open) continue;
+    let st;
+    try {
+      st = await p.pc.getStats();
+    } catch {
+      continue;
+    }
+    let pair = null;
+    let lost = 0;
+    let got = 0;
+    st.forEach((r) => {
+      if (r.type === "transport" && r.selectedCandidatePairId) pair = st.get(r.selectedCandidatePairId);
+      if (r.type === "inbound-rtp") {
+        lost += r.packetsLost || 0;
+        got += r.packetsReceived || 0;
+      }
+    });
+    if (!pair) st.forEach((r) => r.type === "candidate-pair" && r.nominated && r.state === "succeeded" && (pair = r));
+    const prev = p.q || { lost: 0, got: 0 };
+    const dl = Math.max(0, lost - prev.lost);
+    const dg = Math.max(0, got - prev.got);
+    const loss = dl + dg > 50 ? dl / (dl + dg) : 0;
+    const rtt = (pair && pair.currentRoundTripTime) || 0;
+    const local = pair && st.get(pair.localCandidateId);
+    p.q = { lost, got, rtt, loss, avail: (pair && pair.availableOutgoingBitrate) || 0, relay: !!(local && local.candidateType === "relay") };
+    p.bad = rtt > 0.4 || loss > 0.08 ? p.bad + 1 : 0;
+    // One side changes the route, so the two don't both restart at once.
+    if (p.bad >= 3 && !p.polite) {
+      p.bad = 0;
+      switchRelay(p);
+    }
+  }
+  void adaptVideo();
+}, 4000);
+
 // ---- media ------------------------------------------------------------------------
 
 async function getMedia(video, audio) {
@@ -918,14 +1194,14 @@ $("screen").onclick = async () => {
   }
   const track = me.screen.getVideoTracks()[0];
   track.onended = stopScreen;
-  await swapVideo(track);
+  await swapVideo(myTrack("video"));
   $("screen").textContent = "🖥 Stop sharing";
 };
 async function stopScreen() {
   if (!me.screen) return;
   me.screen.getTracks().forEach((t) => t.stop());
   me.screen = null;
-  await swapVideo(me.stream ? me.stream.getVideoTracks()[0] || null : null);
+  await swapVideo(myTrack("video"));
   $("screen").textContent = "🖥 Share screen";
 }
 async function swapVideo(track) {
@@ -1004,6 +1280,8 @@ window.__call = {
   get me() {
     return me.id;
   },
+  turn: () => turnRank.map((r) => ({ name: r.name, ms: Math.round(r.ms) })),
+  video: () => ({ people: peopleCount(), paused: camsPaused }),
   relay: () => ({
     up: relay.up,
     started: relay.started,
@@ -1019,6 +1297,7 @@ window.__call = {
       state: p.pc.connectionState,
       open: p.open,
       tx: p.pc.getTransceivers().map((t) => `${t.receiver.track.kind}:${t.currentDirection}:${t.sender.track ? "sends" : "-"}`),
+      route: p.q ? { relay: p.q.relay, rtt: p.q.rtt, loss: p.q.loss, turn: p.turnAt < turnRank.length ? turnRank[p.turnAt].name : "stun", relayOnly: p.relayOnly } : null,
       tracks: p.tile.video.srcObject ? p.tile.video.srcObject.getTracks().map((t) => `${t.kind}:${t.readyState}`) : [],
     })),
   paths: async () => {
@@ -1036,3 +1315,28 @@ window.__call = {
     return out;
   },
 };
+
+// ---- installed app ----------------------------------------------------------------
+// The page can be installed as its own app window (no tabs, no address bar). The
+// service worker only keeps the page's files; it never sees a call.
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js").catch((err) => console.warn("service worker", err));
+}
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  $("install").hidden = false;
+});
+$("install").onclick = async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  const { outcome } = await installPrompt.userChoice.catch(() => ({ outcome: "dismissed" }));
+  installPrompt = null;
+  $("install").hidden = true;
+  if (outcome === "accepted") $("installNote").hidden = false;
+};
+window.addEventListener("appinstalled", () => {
+  $("install").hidden = true;
+  $("installNote").hidden = false;
+});

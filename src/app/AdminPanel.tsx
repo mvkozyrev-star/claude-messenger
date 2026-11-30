@@ -3,7 +3,7 @@
 import { useEffect, useState } from "preact/hooks";
 import * as S from "./store";
 import { DOC_LIMIT, auditMonth, dayStart, exportMarkdown, measure, readAudit, runRetention, staleBuckets, allBuckets, appendAudit, type AuditEntry, type Storage } from "./admin";
-import { fmtSize } from "./files";
+import { assetUsage, fileMode, fmtSize, setFileMode, type FileMode } from "./files";
 
 const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -11,6 +11,7 @@ export function AdminPanel() {
   return (
     <div class="admin">
       <StorageMeter />
+      <FileStorage />
       <Export />
       {S.me.value?.canStore && <Retention />}
       <AuditLog />
@@ -153,6 +154,48 @@ function Export() {
   );
 }
 
+function FileStorage() {
+  const [use, setUse] = useState<{ files: number; bytes: number; maxFiles: number; maxBytes: number } | null>(null);
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    void assetUsage().then(setUse);
+  }, []);
+  const can = !!S.me.value?.canStore;
+  const pick = (m: FileMode) => void setFileMode(m).then(setMsg);
+  return (
+    <section>
+      <h3>Files</h3>
+      <p class="muted small">
+        New files go to Claude&apos;s file storage for this artifact, not its database, where Claude allows it. Claude may not serve those files to guests
+        from outside your organization, so by default a chat with such a guest keeps its files in the database. Files already shared stay where they are.
+      </p>
+      <div class="row">
+        {(
+          [
+            ["auto", "File storage, database for chats with outside guests"],
+            ["assets", "Always file storage"],
+            ["db", "Always the database"],
+          ] as [FileMode, string][]
+        ).map(([m, label]) => (
+          <label key={m} class="small">
+            <input type="radio" name="filemode" checked={fileMode.value === m} disabled={!can} onChange={() => pick(m)} /> {label}
+          </label>
+        ))}
+      </div>
+      {fileMode.value === "assets" && (
+        <p class="small warn-text">Check with one guest that they can open a new file. If they can&apos;t, switch back.</p>
+      )}
+      {!can && <p class="muted small">Only the owner or an Editor can change this.</p>}
+      {use && (
+        <p class="muted small">
+          File storage: {use.files} of {use.maxFiles} files, {fmtSize(use.bytes)} of {fmtSize(use.maxBytes)}.
+        </p>
+      )}
+      {msg && <p class="small">{msg}</p>}
+    </section>
+  );
+}
+
 function Retention() {
   const [days, setDays] = useState(180);
   const [preview, setPreview] = useState<number | null>(null);
@@ -184,7 +227,7 @@ function Retention() {
     if (!db || typed.trim() !== phrase) return;
     setBusy(true);
     try {
-      const r = await runRetention(db, days, Date.now());
+      const r = await runRetention(db, days, Date.now(), S.platform()?.caps.assets);
       await appendAudit(db, { t: Date.now(), by: S.me.value!.uid, what: "retention", detail: `${days} days: ${r.buckets} message pages, ${r.files} files` }).catch(() => {});
       setMsg(`Done: removed ${r.buckets} message page${r.buckets === 1 ? "" : "s"} and ${r.files} file${r.files === 1 ? "" : "s"}.`);
       setTyped("");
@@ -257,6 +300,8 @@ function AuditLog() {
                   ? `set ${S.nameOf(e.of ?? "")} to ${String(e.detail ?? "")}`
                   : e.what === "group"
                     ? `deleted the group ${String(e.detail ?? "")}`
+                    : e.what === "remove"
+                      ? `took ${S.nameOf(e.of ?? "")} out of ${e.conv && S.convs.value[e.conv] ? S.convTitle(S.convs.value[e.conv]!) : "a group"}`
                     : e.what === "rename"
                       ? `renamed the group ${String(e.detail ?? "")}`
                     : e.what === "name"

@@ -6,20 +6,28 @@
 <meta name="referrer" content="no-referrer">
 <title>Messenger Call</title>
 <link rel="stylesheet" href="call.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6a8a">
 <!-- Network helpers for connecting across the internet. STUN servers only tell
      each browser its public address; they see addresses, never audio or video.
-     For networks that block direct connections, add a TURN relay:
-     {"urls":"turn:turn.example.org:3478","username":"u","credential":"p"}.
+     For networks that block direct connections, add TURN relays to "turn" (up to 8).
+     Each is either fixed {"name":"x","urls":"turn:turn.example.org:3478","username":"u","credential":"p"}
+     or fetched {"name":"x","credentialsUrl":"https://<app>.metered.live/api/v1/turn/credentials?apiKey=<key>"}.
+     The page tests each relay when it opens, uses the fastest, moves a connection to the
+     next one when it gets slow or fails, and falls back to STUN only after the last.
      "relays" (public WebTorrent trackers) and "mqtt" (public MQTT brokers over
      WebSocket) carry the encrypted setup when the page has no Messenger tab
      behind it (for example from the desktop app). Any one that works is enough.
-     They are empty here on purpose: add only relays you run or control. With none,
-     a call connects only when it is opened from an open RoomTalk tab. -->
-<script type="application/json" id="call-config">{"iceServers": [{"urls": ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"]}], "relays": [], "mqtt": []}</script>
+     They are on in this fork so a call also connects from the installed call app or the
+     desktop app. They see a hashed id, network addresses and ciphertext, never the call. -->
+<script type="application/json" id="call-config">{"iceServers": [{"urls": ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"]}], "relays": ["wss://tracker.openwebtorrent.com"], "mqtt": ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"], "turn": []}</script>
 </head>
 <body>
 <header class="bar">
   <strong>📞 RoomTalk call</strong>
+  <button id="install" class="install" hidden title="Optional. Calls work in a tab without it.">Open calls in their own window</button>
   <span id="status" class="muted" aria-live="polite">Not joined</span>
 </header>
 
@@ -34,10 +42,13 @@
   <button id="join" class="primary">Join</button>
   <p id="lobbyNote" class="muted"></p>
   <p id="lobbyErr" class="err" role="alert"></p>
-  <p class="muted small">Up to 6 people. People who join later reach you through Messenger or the relay.</p>
+  <p class="muted small">Up to 12 people. With more than 6, cameras pause and sound stays. People who join later reach you through Messenger or the relay.</p>
+  <p id="tabNote" class="muted small" hidden>Click Use app in the address bar to move this call into its own window. To skip that step: chrome://apps, right-click RoomTalk call, App settings, turn on Open supported links.</p>
+  <p id="installNote" class="muted small" hidden>Done. One more step so calls open there by themselves: chrome://apps, right-click RoomTalk call, App settings, turn on Open supported links.</p>
 </section>
 
 <main id="stage" class="stage" hidden>
+  <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
   <div id="tiles" class="tiles"></div>
   <nav class="controls" aria-label="Call controls">
     <button id="mic" aria-pressed="true">🎙 Mute</button>
@@ -47,5 +58,7 @@
   </nav>
 </main>
 <script src="call.js"></script>
+<script src="relays.js"></script>
+<script src="tabhint.js"></script>
 </body>
 </html>

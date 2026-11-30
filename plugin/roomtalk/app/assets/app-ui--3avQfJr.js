@@ -1,5 +1,5 @@
-import { An as ROLES, At as renameGroup, B as dictation, Bn as T, Cn as isEmpty, Ct as plainText, D as canAsk, Dt as reactionsOf, E as badgeUnread, En as CARD_KINDS, F as createGroup, Ft as setChatMode, G as encrypts, Gt as toggleReact, H as dmIdWith, Hn as w, I as current, It as setNick, J as givenName, Jt as updateTray, Kt as typing, M as chatMode, Mn as classifyLink, Mt as roleOf, N as convTitle, Nn as findLinks, O as canDeleteGroup, On as MAX_TEXT, Ot as ready, P as convs, Pn as createPlatform, Pt as searchQ, R as deleteGroup, Rt as setQuiet, S as addMembers, Sn as fold, St as people, T as asking, Tn as parseQuery, Tt as post, U as editMsg, Un as $, V as discard, Vn as d, Vt as start, W as enableNotifications, Wt as toast, X as install, Yt as missingKeys, Z as installState, _ as setMsgSound, _n as fromTokens, _t as openConv, a as myStatus, at as me, bn as mentionName, c as statusChoice, ct as myConvs, d as customName, dt as names, et as isOwnerUid, f as msgSound, g as setCustomRingtone, gn as activeQuery, gt as notifyState, h as ringChoice, ht as notifyPrefs, i as STATUS_LABEL, in as callsClaude, it as markRead, j as catchUp, jt as retry, k as canRenameGroup, kn as REACTIONS, kt as relayOnline, l as statusOf, lt as myRole, m as previewRingtone, mt as notice, n as contacts, nn as MODES, nt as loadAllHistory, ot as mentionsOf, p as playChime, pt as newerVersion, q as focusMsg, qt as unreadOf, r as removeContact, rt as loadHistory, s as setStatusChoice, st as messagesOf, t as addContact, tt as leave, u as clearCustomRingtone, ut as nameOf, v as setRingChoice, vn as toTokens, vt as openDm, w as askAboutMsg, wn as matches, wt as platform, xn as a, xt as peers, y as soundBlocked, yn as Markdown, yt as outbox, z as deleteMsg, zn as A, zt as setRole } from "./app-core-KqkWDh31.js";
-import { A as callsIn, C as CALL_URL, D as callLine, E as callEvent, F as personCallClicked, I as popCall, L as ringing, M as endLink, N as inCall, O as callLinked, P as joinLink, R as stopRinging, S as startAction, T as callClicked, _ as listConnectors, a as isPreviewable, b as runTool, c as uploads, d as actionOpen, f as addEvent, g as inputOf, h as hasConnectors, i as fmtSize, j as endCall, k as callTarget, l as CALENDAR, m as describe, n as dismissUpload, o as loadFile, p as addresses, r as download, s as sendFile, t as AdminPanel, u as MAIL, v as plain, w as answerRing, x as sendMail, y as prefill } from "./app-features-DeY4aM1q.js";
+import { $ as addMembers, $n as findLinks, $t as post, A as personCallClicked, At as leave, B as customName, Bn as toTokens, Bt as names, C as callLinked, Ct as encrypts, D as endLink, Dn as callsClaude, Dt as install, E as endCall, En as MODES, Et as givenName, F as myStatus, Ft as mentionsOf, G as setCustomRingtone, Gn as isEmpty, Gt as openClaudeChat, H as playChime, Hn as mentionName, Ht as notice, I as setStatusChoice, It as messagesOf, J as soundBlocked, Jn as CARD_KINDS, Jt as outbox, K as setMsgSound, Kn as matches, Kt as openConv, L as statusChoice, Lt as myConvs, M as ringing, Mt as loadHistory, N as stopRinging, Nt as markRead, O as inCall, Ot as installState, P as STATUS_LABEL, Pt as me, Q as setInAppOff, Qn as classifyLink, Qt as platform, R as statusOf, Rn as activeQuery, Rt as myRole, S as callLine, St as enableNotifications, T as callsIn, Tt as focusMsg, U as previewRingtone, Un as a, Ut as notifyPrefs, V as msgSound, Vn as Markdown, Vt as newerVersion, W as ringChoice, Wn as fold, Wt as notifyState, X as inAppOff, Xn as REACTIONS, Xt as people, Y as inAppCalls, Yn as MAX_TEXT, Yt as peers, Z as inAppPossible, Zn as ROLES, Zt as plainText, _ as Phone, _n as unreadOf, _t as deleteMsg, a as openPicture, an as retry, ar as y, at as canDeleteGroup, b as callClicked, bt as dmIdWith, c as download, cn as setChatMode, cr as d, ct as carried, d as isPreviewable, dn as setQuiet, dt as claudeChat, en as reactionsOf, er as createPlatform, f as loadFile, fn as setRole, ft as convTitle, g as InCall, gn as typing, gt as deleteGroup, h as uploads, hn as toggleReact, ht as current, i as Viewer, in as renameGroup, it as canAsk, j as popCall, jt as loadAllHistory, k as joinLink, kt as isOwnerUid, ln as setClaude, lr as w, lt as catchUp, mn as toast, mt as createGroup, n as contacts, nn as relayOnline, nt as asking, on as roleOf, or as A, ot as canRemove, p as sendFile, pn as start, pt as convs, q as setRingChoice, qn as parseQuery, qt as openDm, r as removeContact, rn as removeMember, rt as badgeUnread, s as dismissUpload, sn as searchQ, sr as T, st as canRenameGroup, t as addContact, tn as ready, tt as askAboutMsg, u as fmtSize, un as setNick, ur as $, ut as chatMode, v as CALL_URL, vn as updateTray, vt as dictation, w as callTarget, x as callEvent, xt as editMsg, y as answerRing, yn as missingKeys, yt as discard, z as clearCustomRingtone, zn as fromTokens, zt as nameOf } from "./app-core-1JSASVOQ.js";
+import { a as addEvent, c as hasConnectors, d as plain, f as prefill, h as startAction, i as actionOpen, l as inputOf, m as sendMail, n as CALENDAR, o as addresses, p as runTool, r as MAIL, s as describe, t as AdminPanel, u as listConnectors } from "./app-features-DqKpicnH.js";
 // src/platform/runtime.ts
 var CAP_NAMES = [
 	"db",
@@ -97,6 +97,8 @@ function App() {
 			searching ? /* @__PURE__ */ a(SearchView, {}) : cur ? /* @__PURE__ */ a(ConvView, { conv: cur }, cur.id) : /* @__PURE__ */ a(Welcome, {}),
 			/* @__PURE__ */ a(Toast, {}),
 			/* @__PURE__ */ a(Ring, {}),
+			/* @__PURE__ */ a(InCall, {}),
+			/* @__PURE__ */ a(Viewer, {}),
 			actionOpen.value?.kind === "any" && /* @__PURE__ */ a(ConnectorDialog, {}, `any${actionOpen.value.conv}${actionOpen.value.title}`),
 			actionOpen.value && actionOpen.value.kind !== "any" && /* @__PURE__ */ a(ActionDialog, {}, `${actionOpen.value.kind}${actionOpen.value.conv}${actionOpen.value.title}`)
 		]
@@ -174,8 +176,9 @@ function Sidebar() {
 		peers.value,
 		names.value
 	]);
-	const groups = myConvs.value.filter((c) => c.kind === "group");
-	const dms = myConvs.value.filter((c) => c.kind === "dm");
+	const find = nameFilter(searchQ.value);
+	const groups = myConvs.value.filter((c) => c.kind === "group" && c.id !== claudeChat.value?.id && nameHas(convTitle(c), find));
+	const dms = myConvs.value.filter((c) => c.kind === "dm" && nameHas(convTitle(c), find));
 	return /* @__PURE__ */ a("aside", {
 		class: "side",
 		"aria-label": "Conversations",
@@ -195,7 +198,7 @@ function Sidebar() {
 							/* @__PURE__ */ a("span", {
 								class: "version",
 								title: "This page's version of RoomTalk",
-								children: ["v", 48]
+								children: ["v", 53]
 							})
 						]
 					}),
@@ -229,8 +232,8 @@ function Sidebar() {
 				class: "search-box",
 				children: /* @__PURE__ */ a("input", {
 					type: "search",
-					placeholder: "Search messages",
-					"aria-label": "Search messages",
+					placeholder: "Search chats, people and messages",
+					"aria-label": "Search chats, people and messages",
 					value: searchQ.value,
 					onInput: (e) => searchQ.value = e.target.value,
 					onKeyDown: (e) => e.key === "Escape" && (searchQ.value = "")
@@ -252,18 +255,6 @@ function Sidebar() {
 					!reader && /* @__PURE__ */ a("button", {
 						onClick: () => setShareUrl(""),
 						children: "Share a Claude link"
-					}),
-					/* @__PURE__ */ a("button", {
-						onClick: () => setDialog("invite"),
-						children: "Invite"
-					}),
-					/* @__PURE__ */ a("button", {
-						onClick: () => setDialog("notify"),
-						children: "Notifications"
-					}),
-					myRole.value === "admin" && /* @__PURE__ */ a("button", {
-						onClick: () => setDialog("admin"),
-						children: "Admin"
 					})
 				]
 			}),
@@ -271,20 +262,30 @@ function Sidebar() {
 				class: "side-lists",
 				children: [
 					/* @__PURE__ */ a(ConvList, {
+						fold: "groups",
 						title: "Groups",
 						items: groups,
-						empty: "No groups yet."
+						empty: find ? "No group by that name." : "No groups yet.",
+						find
 					}),
 					/* @__PURE__ */ a(ConvList, {
+						fold: "dms",
 						title: "Direct messages",
 						items: dms,
-						empty: "No direct messages yet."
+						empty: find ? "No direct message by that name." : "No direct messages yet.",
+						find
 					}),
 					/* @__PURE__ */ a(PeopleLists, {
-						everyone,
-						reader
+						everyone: find ? everyone.filter((u) => nameHas(nameOf(u), find)) : everyone,
+						reader,
+						find,
+						onInvite: () => setDialog("invite")
 					})
 				]
+			}),
+			/* @__PURE__ */ a("footer", {
+				class: "side-foot",
+				children: /* @__PURE__ */ a(SettingsMenu, { onPick: setDialog })
 			}),
 			dialog === "group" && /* @__PURE__ */ a(NewGroup, {
 				people: everyone,
@@ -312,7 +313,7 @@ function Sidebar() {
 function MyStatus() {
 	const st = myStatus.value;
 	return /* @__PURE__ */ a("label", {
-		class: "my-status",
+		class: `my-status st-text st-${st}`,
 		title: "Your status",
 		children: [/* @__PURE__ */ a("span", {
 			class: `dot st-${st}`,
@@ -353,7 +354,7 @@ function PersonRow({ u, reader, children }) {
 					children: nameOf(u)
 				}),
 				statusOf(u) !== "offline" && statusOf(u) !== "online" && /* @__PURE__ */ a("span", {
-					class: "tag",
+					class: `tag st-text st-${statusOf(u)}`,
 					children: STATUS_LABEL[statusOf(u)]
 				}),
 				roleOf(u) !== "member" && /* @__PURE__ */ a("span", {
@@ -368,26 +369,67 @@ function PersonRow({ u, reader, children }) {
 		}), children]
 	});
 }
+/** @Claude, always the first contact: opens your own chat with Claude. */
+function ClaudeRow() {
+	const c = claudeChat.value;
+	const n = c ? unreadOf(c.id) : 0;
+	return /* @__PURE__ */ a("ul", {
+		class: "side-list",
+		children: /* @__PURE__ */ a("li", {
+			class: "side-row",
+			children: /* @__PURE__ */ a("button", {
+				class: `side-item ${c && current.value === c.id ? "active" : ""} ${n ? "unread" : ""}`,
+				title: "Your own chat with Claude. To bring Claude into another chat, use Add Claude there, or type @Claude.",
+				onClick: () => openConv(openClaudeChat()),
+				children: [
+					/* @__PURE__ */ a("span", {
+						class: "ai-dot",
+						"aria-hidden": "true",
+						children: "✨"
+					}),
+					/* @__PURE__ */ a("span", {
+						class: "grow",
+						children: "@Claude"
+					}),
+					n > 0 && /* @__PURE__ */ a("span", {
+						class: "badge",
+						children: n
+					})
+				]
+			})
+		})
+	});
+}
 /** Contacts (people you chat with, and people you added), then everyone else who has the page. */
-function PeopleLists({ everyone, reader }) {
+function PeopleLists({ everyone, reader, find, onInvite }) {
 	const [showRest, setShowRest] = d(false);
 	const mine = contacts.value;
 	const list = everyone.filter((u) => mine.has(u));
 	const rest = everyone.filter((u) => !mine.has(u));
-	return /* @__PURE__ */ a($, { children: [/* @__PURE__ */ a("section", { children: [/* @__PURE__ */ a("h2", {
-		class: "side-title",
-		children: "Contacts"
-	}), list.length === 0 ? /* @__PURE__ */ a("p", {
-		class: "side-empty",
-		children: everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."
-	}) : /* @__PURE__ */ a("ul", {
-		class: "side-list",
-		children: list.map((u) => /* @__PURE__ */ a(PersonRow, {
-			u,
-			reader,
-			children: [CALL_URL && !reader && /* @__PURE__ */ a(PersonCall, { uid: u }), /* @__PURE__ */ a(PersonMenu, { u })]
-		}, u))
-	})] }), rest.length > 0 && /* @__PURE__ */ a("section", { children: [/* @__PURE__ */ a("h2", {
+	return /* @__PURE__ */ a($, { children: [/* @__PURE__ */ a(Fold, {
+		id: "contacts",
+		title: "Contacts",
+		count: list.length,
+		unread: 0,
+		open: !!find,
+		extra: /* @__PURE__ */ a("button", {
+			class: "side-invite",
+			title: "Invite people to this RoomTalk",
+			onClick: onInvite,
+			children: "Invite"
+		}),
+		children: [canAsk() && !reader && /* @__PURE__ */ a(ClaudeRow, {}), list.length === 0 ? /* @__PURE__ */ a("p", {
+			class: "side-empty",
+			children: find ? "No contact by that name." : everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."
+		}) : /* @__PURE__ */ a("ul", {
+			class: "side-list",
+			children: list.map((u) => /* @__PURE__ */ a(PersonRow, {
+				u,
+				reader,
+				children: [CALL_URL && !reader && /* @__PURE__ */ a(PersonCall, { uid: u }), /* @__PURE__ */ a(PersonMenu, { u })]
+			}, u))
+		})]
+	}), rest.length > 0 && /* @__PURE__ */ a("section", { children: [/* @__PURE__ */ a("h2", {
 		class: "side-title",
 		children: /* @__PURE__ */ a("button", {
 			class: "link side-toggle",
@@ -400,7 +442,7 @@ function PeopleLists({ everyone, reader }) {
 				")"
 			]
 		})
-	}), showRest && /* @__PURE__ */ a("ul", {
+	}), (showRest || !!find) && /* @__PURE__ */ a("ul", {
 		class: "side-list",
 		children: rest.map((u) => /* @__PURE__ */ a(PersonRow, {
 			u,
@@ -468,7 +510,7 @@ function ConnectorDialog() {
 		...values,
 		[k]: v
 	});
-	const encrypted = convs.value[a$1.conv]?.kind === "dm" && encrypts(a$1.conv) && !!a$1.text;
+	const encrypted = encrypts(a$1.conv) && !!a$1.text;
 	return /* @__PURE__ */ a(Dialog, {
 		title: "Use a connector",
 		onClose: close,
@@ -661,7 +703,7 @@ function ActionDialog() {
 	const [out, setOut] = d(null);
 	const [sentAs, setSentAs] = d("event");
 	const val = (f) => (e) => f(e.target.value);
-	const encrypted = conv?.kind === "dm" && encrypts(a$2.conv) && !!a$2.text;
+	const encrypted = !!conv && encrypts(a$2.conv) && !!a$2.text;
 	const g = addresses(guests);
 	const t = addresses(to);
 	const c = addresses(cc);
@@ -1123,6 +1165,21 @@ function NotifySettings({ onClose }) {
 					})
 				] }),
 				/* @__PURE__ */ a(RingtoneSettings, {}),
+				inAppPossible() && /* @__PURE__ */ a("section", { children: [
+					/* @__PURE__ */ a("h3", { children: "Calls" }),
+					/* @__PURE__ */ a("label", {
+						class: "check",
+						children: [/* @__PURE__ */ a("input", {
+							type: "checkbox",
+							checked: !inAppOff.value,
+							onChange: (e) => setInAppOff(!e.target.checked)
+						}), "Run calls in this app window"]
+					}),
+					/* @__PURE__ */ a("p", {
+						class: "muted small",
+						children: "Turn this off to open calls in your browser instead."
+					})
+				] }),
 				/* @__PURE__ */ a("section", { children: [
 					/* @__PURE__ */ a("h3", { children: "Each chat" }),
 					/* @__PURE__ */ a("p", {
@@ -1513,6 +1570,9 @@ function snippet(text, terms) {
 /** Call in a chat: joins the call already running there, or starts one. */
 function CallButton({ conv }) {
 	const { secret, live: a$3 } = callTarget(conv);
+	const c = convs.value[conv];
+	const other = c?.kind === "dm" ? c.members.find((u) => u !== me.value?.uid) : void 0;
+	const off = !a$3 && !!other && statusOf(other) === "offline";
 	return /* @__PURE__ */ a("a", {
 		class: `btn ${a$3 ? "call-live" : ""}`,
 		href: joinLink(secret, convs.value[conv]?.kind === "dm", !a$3),
@@ -1523,7 +1583,11 @@ function CallButton({ conv }) {
 			minute: "2-digit"
 		})}` : "Start a voice or video call in this chat",
 		onClick: (e) => (popCall(e, secret), callClicked(conv, secret)),
-		children: a$3 ? "📞 Join call" : "📞 Call"
+		children: [
+			/* @__PURE__ */ a(Phone, { tone: off ? "off" : "ok" }),
+			" ",
+			a$3 ? "Join call" : "Call"
+		]
 	});
 }
 /** The small Call link beside a person's name. */
@@ -1531,6 +1595,7 @@ function PersonCall({ uid }) {
 	if (!uid) return null;
 	const { secret, live } = callTarget(dmIdWith(uid));
 	const label = live ? `Join the call with ${nameOf(uid)}` : `Call ${nameOf(uid)}`;
+	const off = !live && statusOf(uid) === "offline";
 	return /* @__PURE__ */ a("a", {
 		class: `side-call ${live ? "call-live" : ""}`,
 		href: joinLink(secret, true, !live),
@@ -1539,7 +1604,7 @@ function PersonCall({ uid }) {
 		title: label,
 		"aria-label": label,
 		onClick: (e) => (popCall(e, secret), personCallClicked(uid, secret)),
-		children: "📞"
+		children: /* @__PURE__ */ a(Phone, { tone: off ? "off" : "ok" })
 	});
 }
 /** An incoming call: who is calling, with Join. */
@@ -1556,7 +1621,7 @@ function Ring() {
 			/* @__PURE__ */ a("span", {
 				class: "ring-icon",
 				"aria-hidden": "true",
-				children: "📞"
+				children: /* @__PURE__ */ a(Phone, {})
 			}),
 			/* @__PURE__ */ a("div", {
 				class: "ring-text",
@@ -1566,7 +1631,7 @@ function Ring() {
 					where
 				] }), /* @__PURE__ */ a("span", {
 					class: "small",
-					children: [soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : "", "The call opens in its own window, or in your browser."]
+					children: [soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : "", inAppCalls() ? "The call opens right here." : "The call opens in its own window, or in your browser."]
 				})]
 			}),
 			/* @__PURE__ */ a("div", {
@@ -1750,64 +1815,187 @@ function GroupMenu({ c }) {
 		})
 	] });
 }
-function ConvList({ title, items, empty }) {
+function ConvList({ fold, title, items, empty, find }) {
+	const unread = items.reduce((t, c) => t + (chatMode(c.id) === "mute" ? 0 : unreadOf(c.id)), 0);
+	return /* @__PURE__ */ a(Fold, {
+		id: fold,
+		title,
+		count: items.length,
+		unread,
+		open: !!find,
+		children: items.length === 0 ? /* @__PURE__ */ a("p", {
+			class: "side-empty",
+			children: empty
+		}) : /* @__PURE__ */ a("ul", {
+			class: "side-list",
+			children: items.map((c) => {
+				const n = unreadOf(c.id);
+				const at = mentionsOf(c.id);
+				const typing = peers.value.some((p) => p.typing === c.id && !p.isMe);
+				return /* @__PURE__ */ a("li", {
+					class: "side-row",
+					children: [
+						/* @__PURE__ */ a("button", {
+							class: `side-item ${current.value === c.id ? "active" : ""} ${n ? "unread" : ""}`,
+							onClick: () => openConv(c.id),
+							children: [
+								c.kind === "group" ? /* @__PURE__ */ a("span", {
+									class: "hash",
+									"aria-hidden": "true",
+									children: "#"
+								}) : /* @__PURE__ */ a(StatusDot, { uid: c.members.find((u) => u !== me.value?.uid) ?? "" }),
+								/* @__PURE__ */ a("span", {
+									class: "grow",
+									children: convTitle(c)
+								}),
+								typing && /* @__PURE__ */ a("span", {
+									class: "typing-dot",
+									title: "typing",
+									children: "…"
+								}),
+								at > 0 && /* @__PURE__ */ a("span", {
+									class: "badge at",
+									title: `${at} mention${at === 1 ? "" : "s"}`,
+									children: "@"
+								}),
+								chatMode(c.id) === "mute" && /* @__PURE__ */ a("span", {
+									class: "muted-mark",
+									title: "Muted",
+									"aria-label": "muted",
+									children: "🔕"
+								}),
+								n > 0 && /* @__PURE__ */ a("span", {
+									class: `badge ${chatMode(c.id) === "mute" ? "quiet" : ""}`,
+									children: n
+								})
+							]
+						}),
+						CALL_URL && myRole.value !== "reader" && c.kind === "dm" && /* @__PURE__ */ a(PersonCall, { uid: c.members.find((u) => u !== me.value?.uid) ?? "" }),
+						c.kind === "group" && /* @__PURE__ */ a(GroupMenu, { c }),
+						c.kind === "dm" && c.members.some((u) => u !== me.value?.uid) && /* @__PURE__ */ a(PersonMenu, { u: c.members.find((u) => u !== me.value?.uid) })
+					]
+				}, c.id);
+			})
+		})
+	});
+}
+/** Which sidebar sections are folded, kept on this device. */
+var folded = y((() => {
+	try {
+		return JSON.parse(localStorage.getItem("cm.fold") ?? "{}") ?? {};
+	} catch {
+		return {};
+	}
+})());
+/** A sidebar section whose title folds and unfolds it; folded, it shows how many unread messages it holds. */
+function Fold({ id, title, count, unread, open, extra, children }) {
+	const shut = !open && !!folded.value[id];
+	const toggle = () => {
+		folded.value = {
+			...folded.value,
+			[id]: !shut
+		};
+		try {
+			localStorage.setItem("cm.fold", JSON.stringify(folded.value));
+		} catch {}
+	};
 	return /* @__PURE__ */ a("section", { children: [/* @__PURE__ */ a("h2", {
 		class: "side-title",
-		children: title
-	}), items.length === 0 ? /* @__PURE__ */ a("p", {
-		class: "side-empty",
-		children: empty
-	}) : /* @__PURE__ */ a("ul", {
-		class: "side-list",
-		children: items.map((c) => {
-			const n = unreadOf(c.id);
-			const at = mentionsOf(c.id);
-			const typing = peers.value.some((p) => p.typing === c.id && !p.isMe);
-			return /* @__PURE__ */ a("li", {
-				class: "side-row",
-				children: [
-					/* @__PURE__ */ a("button", {
-						class: `side-item ${current.value === c.id ? "active" : ""} ${n ? "unread" : ""}`,
-						onClick: () => openConv(c.id),
-						children: [
-							c.kind === "group" ? /* @__PURE__ */ a("span", {
-								class: "hash",
-								"aria-hidden": "true",
-								children: "#"
-							}) : /* @__PURE__ */ a(StatusDot, { uid: c.members.find((u) => u !== me.value?.uid) ?? "" }),
-							/* @__PURE__ */ a("span", {
-								class: "grow",
-								children: convTitle(c)
-							}),
-							typing && /* @__PURE__ */ a("span", {
-								class: "typing-dot",
-								title: "typing",
-								children: "…"
-							}),
-							at > 0 && /* @__PURE__ */ a("span", {
-								class: "badge at",
-								title: `${at} mention${at === 1 ? "" : "s"}`,
-								children: "@"
-							}),
-							chatMode(c.id) === "mute" && /* @__PURE__ */ a("span", {
-								class: "muted-mark",
-								title: "Muted",
-								"aria-label": "muted",
-								children: "🔕"
-							}),
-							n > 0 && /* @__PURE__ */ a("span", {
-								class: `badge ${chatMode(c.id) === "mute" ? "quiet" : ""}`,
-								children: n
-							})
-						]
-					}),
-					CALL_URL && myRole.value !== "reader" && c.kind === "dm" && /* @__PURE__ */ a(PersonCall, { uid: c.members.find((u) => u !== me.value?.uid) ?? "" }),
-					c.kind === "group" && /* @__PURE__ */ a(GroupMenu, { c }),
-					c.kind === "dm" && c.members.some((u) => u !== me.value?.uid) && /* @__PURE__ */ a(PersonMenu, { u: c.members.find((u) => u !== me.value?.uid) })
-				]
-			}, c.id);
-		})
+		children: [
+			/* @__PURE__ */ a("button", {
+				class: "link side-toggle side-fold",
+				"aria-expanded": !shut,
+				title: shut ? `Show ${title}${count ? ` (${count})` : ""}` : `Hide ${title}`,
+				onClick: toggle,
+				children: [title, /* @__PURE__ */ a("span", {
+					class: "fold-arrow",
+					"aria-hidden": "true",
+					children: shut ? "▸" : "▾"
+				})]
+			}),
+			extra,
+			shut && unread > 0 && /* @__PURE__ */ a("span", {
+				class: "badge",
+				children: unread
+			})
+		]
+	}), !shut && children] });
+}
+/** The gear at the bottom of the sidebar: Notifications, and Admin for admins. */
+function SettingsMenu({ onPick }) {
+	const [at, setAt] = d(null);
+	const btn = T(null);
+	const box = T(null);
+	const close = () => setAt(null);
+	A(() => {
+		if (!at) return;
+		const away = (e) => {
+			const t = e.target;
+			if (!box.current?.contains(t) && !btn.current?.contains(t)) close();
+		};
+		const key = (e) => e.key === "Escape" && (close(), btn.current?.focus());
+		document.addEventListener("pointerdown", away, true);
+		document.addEventListener("keydown", key);
+		window.addEventListener("resize", close);
+		return () => {
+			document.removeEventListener("pointerdown", away, true);
+			document.removeEventListener("keydown", key);
+			window.removeEventListener("resize", close);
+		};
+	}, [at]);
+	const open = () => {
+		if (at) return close();
+		const r = btn.current.getBoundingClientRect();
+		setAt({
+			bottom: window.innerHeight - r.top + 4,
+			left: Math.max(8, Math.min(r.left, window.innerWidth - 240))
+		});
+	};
+	const pick = (d) => (close(), onPick(d));
+	return /* @__PURE__ */ a($, { children: [/* @__PURE__ */ a("button", {
+		ref: btn,
+		class: "side-gear",
+		title: "Settings",
+		"aria-label": "Settings",
+		"aria-haspopup": "menu",
+		"aria-expanded": !!at,
+		onClick: open,
+		children: [/* @__PURE__ */ a("span", {
+			"aria-hidden": "true",
+			children: "⚙"
+		}), " Settings"]
+	}), at && /* @__PURE__ */ a("div", {
+		ref: box,
+		class: "menu",
+		role: "menu",
+		style: {
+			bottom: `${at.bottom}px`,
+			left: `${at.left}px`
+		},
+		children: [
+			/* @__PURE__ */ a("div", {
+				class: "menu-head",
+				children: "Settings"
+			}),
+			/* @__PURE__ */ a("button", {
+				role: "menuitem",
+				onClick: () => pick("notify"),
+				children: "Notifications"
+			}),
+			myRole.value === "admin" && /* @__PURE__ */ a("button", {
+				role: "menuitem",
+				onClick: () => pick("admin"),
+				children: "Admin"
+			})
+		]
 	})] });
+}
+/** The words of the search box that name a chat or a person (search operators like from: are left out). */
+function nameFilter(q) {
+	return q.split(/\s+/).filter((w) => w && !w.includes(":")).join(" ").toLowerCase();
+}
+function nameHas(name, find) {
+	return !find || name.toLowerCase().includes(find);
 }
 function SystemBar() {
 	const [inst, setInst] = d("");
@@ -1821,9 +2009,10 @@ function SystemBar() {
 			!relayOnline.value && /* @__PURE__ */ a("p", {
 				class: "warn",
 				children: [
-					"The owner's app isn't open, so new messages can't be saved yet. They stay on this device",
-					pending ? ` (${pending} waiting)` : "",
-					" and send themselves when it opens."
+					"Nobody who can save messages (the owner or an Editor) has RoomTalk open, so new messages can't be saved yet. People here now still see them live. They stay on this device",
+					pending ? ` (${pending} yours waiting)` : "",
+					carried.value ? `, with ${carried.value} from others you heard,` : "",
+					" and are saved as soon as one of them opens RoomTalk, even if the sender has left by then."
 				]
 			}),
 			notifyState.value === "ask" && /* @__PURE__ */ a("button", {
@@ -1973,28 +2162,40 @@ function Invite({ onClose }) {
 				class: "warn",
 				children: "This copy of Messenger doesn't know its own link yet. Open its page in Claude and copy the address from there, or finish the last step of the setup note."
 			}),
-			isOwner ? /* @__PURE__ */ a($, { children: [SHARE_PAGE && /* @__PURE__ */ a("p", { children: /* @__PURE__ */ a("a", {
-				class: "btn primary",
-				href: SHARE_PAGE,
-				target: "_blank",
-				rel: "noopener noreferrer",
-				children: "Open the sharing page"
-			}) }), /* @__PURE__ */ a("ol", {
-				class: "steps",
-				children: [
-					/* @__PURE__ */ a("li", { children: [
-						"On the page that opens in your browser, click ",
-						/* @__PURE__ */ a("strong", { children: "Share" }),
-						" (top right). If nothing opens, copy the link below into your browser."
-					] }),
-					/* @__PURE__ */ a("li", { children: [
-						"Type the person's email and choose ",
-						/* @__PURE__ */ a("strong", { children: "Can interact" }),
-						". A free Claude account is enough, no organization needed."
-					] }),
-					/* @__PURE__ */ a("li", { children: "Send them the link below. They only open it and sign in to Claude; then they appear in the sidebar under Everyone else." })
-				]
-			})] }) : /* @__PURE__ */ a("p", { children: "Only the owner can let new people in. Ask them to share the app with the person's email (\"Can interact\"), then send this link:" }),
+			isOwner ? /* @__PURE__ */ a($, { children: [
+				SHARE_PAGE && /* @__PURE__ */ a("p", { children: /* @__PURE__ */ a("a", {
+					class: "btn primary",
+					href: SHARE_PAGE,
+					target: "_blank",
+					rel: "noopener noreferrer",
+					children: "Open the sharing page"
+				}) }),
+				/* @__PURE__ */ a("ol", {
+					class: "steps",
+					children: [
+						/* @__PURE__ */ a("li", { children: [
+							"On the page that opens in your browser, click ",
+							/* @__PURE__ */ a("strong", { children: "Share" }),
+							" (top right). If nothing opens, copy the link below into your browser."
+						] }),
+						/* @__PURE__ */ a("li", { children: [
+							"Type the person's email and choose ",
+							/* @__PURE__ */ a("strong", { children: "Can interact" }),
+							". A free Claude account is enough, no organization needed."
+						] }),
+						/* @__PURE__ */ a("li", { children: "Send them the link below. They only open it and sign in to Claude; then they appear in the sidebar under Everyone else." })
+					]
+				}),
+				/* @__PURE__ */ a("p", {
+					class: "muted small",
+					children: [
+						"Messages are saved only while the owner or an Editor has RoomTalk open. To keep a room saving when you're away, choose ",
+						/* @__PURE__ */ a("strong", { children: "Can edit" }),
+						" ",
+						"for one or two people you trust instead. An Editor can also change or delete the app itself, and publish a new version of it."
+					]
+				})
+			] }) : /* @__PURE__ */ a("p", { children: "Only the owner can let new people in. Ask them to share the app with the person's email (\"Can interact\"), then send this link:" }),
 			ARTIFACT_URL && /* @__PURE__ */ a("div", {
 				class: "copy-row",
 				children: [/* @__PURE__ */ a("code", {
@@ -2060,7 +2261,36 @@ function ConvView({ conv }) {
 	const [aboutDm, setAboutDm] = d(false);
 	const [history, setHistory] = d("idle");
 	const [catching, setCatching] = d(false);
+	const [dropping, setDropping] = d(false);
 	const stick = T(true);
+	const canShare = myRole.value !== "reader";
+	const hasFiles = (e) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
+	const onDragOver = (e) => {
+		if (!canShare || !hasFiles(e)) return;
+		e.preventDefault();
+		if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+		if (!dropping) setDropping(true);
+	};
+	const onDragLeave = (e) => {
+		const to = e.relatedTarget;
+		if (!to || !e.currentTarget.contains(to)) setDropping(false);
+	};
+	const onDrop = (e) => {
+		setDropping(false);
+		if (!canShare || !hasFiles(e)) return;
+		e.preventDefault();
+		for (const f of Array.from(e.dataTransfer?.files ?? [])) sendFile(conv.id, f);
+	};
+	const onPaste = (e) => {
+		const files = Array.from(e.clipboardData?.files ?? []);
+		if (!canShare || files.length === 0) return;
+		e.preventDefault();
+		const stamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ").replace(":", ".");
+		for (const f of files) {
+			const named = /^image\.(png|jpe?g|gif|webp)$/i.test(f.name) ? new File([f], `Pasted image ${stamp}.${f.name.split(".").pop()}`, { type: f.type }) : f;
+			sendFile(conv.id, named);
+		}
+	};
 	A(() => {
 		const el = list.current;
 		if (el && stick.current) el.scrollTop = el.scrollHeight;
@@ -2103,9 +2333,18 @@ function ConvView({ conv }) {
 	let lastBy = "";
 	let lastT = 0;
 	return /* @__PURE__ */ a("main", {
-		class: "main",
+		class: `main ${dropping ? "dropping" : ""}`,
 		"aria-label": convTitle(conv),
+		onDragOver,
+		onDragLeave,
+		onDrop,
+		onPaste,
 		children: [
+			dropping && /* @__PURE__ */ a("div", {
+				class: "drop-zone",
+				"aria-hidden": "true",
+				children: /* @__PURE__ */ a("span", { children: ["Drop to share in ", convTitle(conv)] })
+			}),
 			/* @__PURE__ */ a("header", {
 				class: "conv-head",
 				children: [
@@ -2117,9 +2356,12 @@ function ConvView({ conv }) {
 					}),
 					/* @__PURE__ */ a("div", {
 						class: "grow",
-						children: [/* @__PURE__ */ a("h1", { children: conv.kind === "group" ? `# ${conv.name}` : convTitle(conv) }), /* @__PURE__ */ a("p", {
+						children: [/* @__PURE__ */ a("h1", { children: conv.id === claudeChat.value?.id ? "✨ @Claude" : conv.kind === "group" ? `# ${conv.name}` : convTitle(conv) }), /* @__PURE__ */ a("p", {
 							class: "muted small",
-							children: [conv.kind === "group" ? `${conv.members.length} member${conv.members.length === 1 ? "" : "s"}` : STATUS_LABEL[statusOf(others[0] ?? "")], conv.kind === "dm" && /* @__PURE__ */ a($, { children: [" · ", /* @__PURE__ */ a("button", {
+							children: [conv.id === claudeChat.value?.id ? "Only you and Claude. Each answer uses your Claude usage" : conv.kind === "group" ? `${conv.members.length} member${conv.members.length === 1 ? "" : "s"}${conv.claude ? " and Claude" : ""}` : /* @__PURE__ */ a($, { children: [/* @__PURE__ */ a("span", {
+								class: `st-text st-${statusOf(others[0] ?? "")}`,
+								children: STATUS_LABEL[statusOf(others[0] ?? "")]
+							}), conv.claude ? " · Claude is here" : ""] }), /* @__PURE__ */ a($, { children: [" · ", /* @__PURE__ */ a("button", {
 								class: "link small",
 								"aria-expanded": aboutDm,
 								onClick: () => setAboutDm(!aboutDm),
@@ -2128,36 +2370,25 @@ function ConvView({ conv }) {
 						})]
 					}),
 					CALL_URL && myRole.value !== "reader" && /* @__PURE__ */ a(CallButton, { conv: conv.id }),
-					hasConnectors() && /* @__PURE__ */ a($, { children: [
-						/* @__PURE__ */ a("button", {
-							class: "icon",
-							title: `Add an event to your Google Calendar`,
-							"aria-label": "Add to my calendar",
-							onClick: () => startAction("event", conv.id),
-							children: "📅"
-						}),
-						/* @__PURE__ */ a("button", {
-							class: "icon",
-							title: `Send an email from your Gmail`,
-							"aria-label": "Send an email",
-							onClick: () => startAction("mail", conv.id),
-							children: "✉️"
-						}),
-						/* @__PURE__ */ a("button", {
-							class: "icon",
-							title: "Use any of your connectors",
-							"aria-label": "Use a connector",
-							onClick: () => startAction("any", conv.id),
-							children: "🔌"
-						})
-					] }),
+					hasConnectors() && /* @__PURE__ */ a("button", {
+						class: "icon",
+						title: "Use connectors: pick one of your connectors and what to do",
+						"aria-label": "Use connectors",
+						onClick: () => startAction("any", conv.id),
+						children: "🔌"
+					}),
 					canAsk() && /* @__PURE__ */ a("button", {
 						title: "A summary of this chat, shown only to you",
 						onClick: () => setCatching(true),
 						children: "✨ Catch me up"
 					}),
+					canAsk() && myRole.value !== "reader" && conv.id !== claudeChat.value?.id && conv.members.includes(me.value?.uid ?? "") && /* @__PURE__ */ a("button", {
+						title: conv.claude ? "Claude answers every message here, using the sender's Claude usage. Take Claude out; @Claude still works." : "Claude will answer every message here, from each sender's device and Claude usage. For one question, type @Claude instead.",
+						onClick: () => setClaude(conv.id, !conv.claude),
+						children: conv.claude ? "✨ Remove Claude" : "✨ Add Claude"
+					}),
 					/* @__PURE__ */ a(BellSelect, { conv }),
-					conv.kind === "group" && /* @__PURE__ */ a("button", {
+					conv.kind === "group" && conv.id !== claudeChat.value?.id && /* @__PURE__ */ a("button", {
 						onClick: () => setShowMembers(true),
 						children: "Members"
 					})
@@ -2167,16 +2398,16 @@ function ConvView({ conv }) {
 				conv,
 				onClose: () => setCatching(false)
 			}),
-			aboutDm && conv.kind === "dm" && /* @__PURE__ */ a("div", {
+			aboutDm && /* @__PURE__ */ a("div", {
 				class: "about-dm small",
 				children: [
-					encrypts(conv.id) ? /* @__PURE__ */ a("p", { children: [
+					encrypts(conv.id) && conv.kind === "group" ? /* @__PURE__ */ a("p", { children: "New messages here are encrypted on your device with this group's key, which only the members' devices hold. The app's database, and the page that saves messages, only hold scrambled text. When someone leaves or is taken out, the next message makes a new key, so they can't read what comes after." }) : encrypts(conv.id) ? /* @__PURE__ */ a("p", { children: [
 						"New messages here are encrypted on your device for ",
 						convTitle(conv),
 						"'s devices and yours. The app's database, and the owner's page that saves messages, only hold scrambled text."
 					] }) : /* @__PURE__ */ a("p", { children: [
 						"Messages here are not encrypted yet: ",
-						missingKeys(conv.members).map((u) => nameOf(u)).join(" and "),
+						missingKeys(conv.members).map((u) => nameOf(u)).join(", ") || "you",
 						" needs to open the latest version of RoomTalk once. After that, new messages are encrypted."
 					] }),
 					/* @__PURE__ */ a("p", {
@@ -2186,7 +2417,7 @@ function ConvView({ conv }) {
 					/* @__PURE__ */ a("p", {
 						class: "muted",
 						children: [
-							"Limits: who talks to whom, and when, is still visible. Files and reactions are not encrypted. Each device has its own key kept in that browser; if the browser's site data is cleared, that device can't read older encrypted messages. Up to ",
+							"Limits: who talks to whom, and when, is still visible. Files, reactions and posts shared from Claude are not encrypted. Someone who leaves keeps what they could already read. Each device has its own key kept in that browser; if the browser's site data is cleared, that device can't read older encrypted messages. Up to ",
 							4,
 							" devices per person."
 						]
@@ -2298,10 +2529,7 @@ function CallNotice({ conv, id, secret }) {
 		class: `call-notice ${l.kind}`,
 		role: "note",
 		children: [
-			/* @__PURE__ */ a("span", {
-				"aria-hidden": "true",
-				children: l.kind === "missed" ? "📵" : "📞"
-			}),
+			/* @__PURE__ */ a(Phone, { tone: l.kind === "missed" ? "missed" : "ok" }),
 			/* @__PURE__ */ a("span", { children: l.text }),
 			/* @__PURE__ */ a("span", {
 				class: "muted",
@@ -2419,7 +2647,7 @@ function MsgBody({ conv, m, grouped = false, editing, setEditing, replies, onThr
 					}),
 					m.pending && !m.failed && /* @__PURE__ */ a("span", {
 						class: "muted small",
-						children: relayOnline.value ? "Sending…" : "Waiting for the owner's app to save it"
+						children: relayOnline.value ? "Sending…" : "Not saved yet: waiting for the owner or an Editor to open RoomTalk"
 					}),
 					m.failed && /* @__PURE__ */ a("span", {
 						class: "error small",
@@ -2530,29 +2758,13 @@ function MsgBody({ conv, m, grouped = false, editing, setEditing, replies, onThr
 						onClick: () => setPicking(!picking),
 						children: "☺"
 					}),
-					hasConnectors() && !m.del && !m.sealed && !!m.text && /* @__PURE__ */ a($, { children: [
-						/* @__PURE__ */ a("button", {
-							class: "icon",
-							title: `Add to my Google Calendar`,
-							"aria-label": "Add this to my calendar",
-							onClick: () => startAction("event", conv.id, m.text),
-							children: "📅"
-						}),
-						/* @__PURE__ */ a("button", {
-							class: "icon",
-							title: `Email this from my Gmail`,
-							"aria-label": "Email this message",
-							onClick: () => startAction("mail", conv.id, m.text),
-							children: "✉️"
-						}),
-						/* @__PURE__ */ a("button", {
-							class: "icon",
-							title: "Use this message with any of your connectors",
-							"aria-label": "Use this message with a connector",
-							onClick: () => startAction("any", conv.id, m.text),
-							children: "🔌"
-						})
-					] }),
+					hasConnectors() && !m.del && !m.sealed && !!m.text && /* @__PURE__ */ a("button", {
+						class: "icon",
+						title: "Use connectors with this message",
+						"aria-label": "Use connectors with this message",
+						onClick: () => startAction("any", conv.id, m.text),
+						children: "🔌"
+					}),
 					canAct && onThread && /* @__PURE__ */ a("button", {
 						class: "icon",
 						title: "Reply in thread",
@@ -3340,7 +3552,7 @@ function Attachment({ f }) {
 			if (!live) return;
 			url = URL.createObjectURL(b);
 			setSrc(url);
-		}, () => live && setMsg("Couldn't load the picture."));
+		}, () => live && setMsg(f.asset ? "Couldn't load the picture: Claude didn't serve it to you (it may keep its file storage for the owner's organization)." : "Couldn't load the picture."));
 		return () => {
 			live = false;
 			if (url) URL.revokeObjectURL(url);
@@ -3352,17 +3564,23 @@ function Attachment({ f }) {
 		try {
 			setMsg(await download(f));
 		} catch {
-			setMsg("Couldn't load the file.");
+			setMsg(f.asset ? "Couldn't load the file: Claude didn't serve it to you (it may keep its file storage for the owner's organization). Ask an admin to check Admin, Files." : "Couldn't load the file.");
 		}
 		setBusy(false);
 	};
 	return /* @__PURE__ */ a("div", {
 		class: "file",
 		children: [
-			preview && src && /* @__PURE__ */ a("img", {
-				class: "file-img",
-				src,
-				alt: f.name
+			preview && src && /* @__PURE__ */ a("button", {
+				class: "file-open",
+				title: "Open bigger",
+				"aria-label": `Open ${f.name} bigger`,
+				onClick: () => openPicture(f),
+				children: /* @__PURE__ */ a("img", {
+					class: "file-img",
+					src,
+					alt: f.name
+				})
 			}),
 			/* @__PURE__ */ a("div", {
 				class: "file-row",
@@ -3490,7 +3708,7 @@ function Members({ conv, onClose, startDeleting }) {
 		children: [
 			/* @__PURE__ */ a("ul", {
 				class: "side-list",
-				children: conv.members.map((u) => /* @__PURE__ */ a("li", {
+				children: [conv.members.map((u) => /* @__PURE__ */ a("li", {
 					class: "member-row",
 					children: [
 						/* @__PURE__ */ a(StatusDot, { uid: u }),
@@ -3501,9 +3719,52 @@ function Members({ conv, onClose, startDeleting }) {
 						names.value[u]?.guest && /* @__PURE__ */ a("span", {
 							class: "tag",
 							children: "guest"
+						}),
+						u !== uid && canRemove(conv.id) && /* @__PURE__ */ a("button", {
+							class: "link small",
+							title: "Takes them out of this group. New messages get a new key they don't have.",
+							onClick: () => removeMember(conv.id, u),
+							children: "Remove"
 						})
 					]
-				}, u))
+				}, u)), conv.claude && /* @__PURE__ */ a("li", {
+					class: "member-row",
+					children: [
+						/* @__PURE__ */ a("span", {
+							class: "ai-dot",
+							"aria-hidden": "true",
+							children: "✨"
+						}),
+						/* @__PURE__ */ a("span", {
+							class: "grow",
+							children: "@Claude"
+						}),
+						/* @__PURE__ */ a("span", {
+							class: "muted small",
+							children: "answers every message"
+						}),
+						myRole.value !== "reader" && /* @__PURE__ */ a("button", {
+							class: "link small",
+							onClick: () => setClaude(conv.id, false),
+							children: "Remove"
+						})
+					]
+				})]
+			}),
+			!conv.claude && canAsk() && myRole.value !== "reader" && /* @__PURE__ */ a("p", {
+				class: "small",
+				children: [
+					/* @__PURE__ */ a("button", {
+						class: "link",
+						onClick: () => setClaude(conv.id, true),
+						children: "✨ Add Claude to this group"
+					}),
+					" ",
+					/* @__PURE__ */ a("span", {
+						class: "muted",
+						children: "It answers every message, using the sender's Claude usage."
+					})
+				]
 			}),
 			candidates.length > 0 && /* @__PURE__ */ a($, { children: [/* @__PURE__ */ a("p", {
 				class: "label",

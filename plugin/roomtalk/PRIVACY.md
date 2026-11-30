@@ -14,7 +14,7 @@ RoomTalk is free, open-source software. The author runs no server that stores yo
 
 ## Calls
 
-- Calls open on a small web page hosted on Vercel at `messenger-call-eight.vercel.app`, run by the author. The page is static: it serves the call screen and stores nothing.
+- Calls open on a small web page hosted on Vercel at `parasite-call.vercel.app`, run by the author. The page is static: it serves the call screen and stores nothing.
 - Vercel, as host, sees normal web request data (your IP address and browser) when the page loads. See Vercel's privacy policy.
 - Audio and video go directly between the browsers in the call (WebRTC). They do not pass through the author's page.
 - To find a direct route, browsers ask public STUN servers (Google and Cloudflare) for their own public address. STUN servers see network addresses, never audio, video or messages.

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { signal } from "@preact/signals";
 import { boot } from "../platform/boot";
 import type { Conv } from "./model";
 import { CARD_KINDS, MAX_DEVICES, MAX_TEXT, REACTIONS, ROLES, type CardKind, type LinkCard, type Role } from "./model";
@@ -7,8 +8,12 @@ import { fold, isEmpty, matches, parseQuery } from "./search";
 import { Markdown, mentionName } from "./markdown";
 import { activeQuery, fromTokens, toTokens, type Who } from "./mentions";
 import * as S from "./store";
+import { InCall } from "./InCall";
+import { inAppCalls, inAppOff, inAppPossible, setInAppOff } from "./incall";
 import { CALL_URL, answerRing, callClicked, popCall, endCall, endLink, inCall, callEvent, callLine, callLinked, joinLink, callsIn, callTarget, personCallClicked, ringing, stopRinging } from "./call";
 import { clearCustomRingtone, customName, msgSound, playChime, previewRingtone, ringChoice, setCustomRingtone, setMsgSound, setRingChoice, soundBlocked } from "./ringtone";
+import { Phone } from "./Phone";
+import { Viewer, openPicture } from "./Viewer";
 import { STATUS_LABEL, myStatus, setStatusChoice, statusChoice, statusOf, type StatusChoice } from "./status";
 import { addContact, contacts, removeContact } from "./contacts";
 import { CALENDAR, MAIL, actionOpen, addEvent, addresses, describe, hasConnectors, inputOf, listConnectors, plain, prefill, runTool, sendMail, startAction, type Field, type Outcome, type RunOutcome, type ServerInfo } from "./connectors";
@@ -89,6 +94,8 @@ export function App() {
       {searching ? <SearchView /> : cur ? <ConvView conv={cur} key={cur.id} /> : <Welcome />}
       <Toast />
       <Ring />
+      <InCall />
+      <Viewer />
       {actionOpen.value?.kind === "any" && <ConnectorDialog key={`any${actionOpen.value.conv}${actionOpen.value.title}`} />}
       {actionOpen.value && actionOpen.value.kind !== "any" && <ActionDialog key={`${actionOpen.value.kind}${actionOpen.value.conv}${actionOpen.value.title}`} />}
     </div>
@@ -160,8 +167,9 @@ function Sidebar() {
     return [...ids].sort((a, b) => Number(online(b)) - Number(online(a)) || S.nameOf(a).localeCompare(S.nameOf(b)));
   }, [S.people.value, S.peers.value, S.names.value]);
 
-  const groups = S.myConvs.value.filter((c) => c.kind === "group");
-  const dms = S.myConvs.value.filter((c) => c.kind === "dm");
+  const find = nameFilter(S.searchQ.value);
+  const groups = S.myConvs.value.filter((c) => c.kind === "group" && c.id !== S.claudeChat.value?.id && nameHas(S.convTitle(c), find));
+  const dms = S.myConvs.value.filter((c) => c.kind === "dm" && nameHas(S.convTitle(c), find));
 
   return (
     <aside class="side" aria-label="Conversations">
@@ -189,8 +197,8 @@ function Sidebar() {
       <div class="search-box">
         <input
           type="search"
-          placeholder="Search messages"
-          aria-label="Search messages"
+          placeholder="Search chats, people and messages"
+          aria-label="Search chats, people and messages"
           value={S.searchQ.value}
           onInput={(e) => (S.searchQ.value = (e.target as HTMLInputElement).value)}
           onKeyDown={(e) => e.key === "Escape" && (S.searchQ.value = "")}
@@ -207,16 +215,17 @@ function Sidebar() {
         )}
         {!reader && <button onClick={() => setDialog("dm")}>New message</button>}
         {!reader && <button onClick={() => setShareUrl("")}>Share a Claude link</button>}
-        <button onClick={() => setDialog("invite")}>Invite</button>
-        <button onClick={() => setDialog("notify")}>Notifications</button>
-        {S.myRole.value === "admin" && <button onClick={() => setDialog("admin")}>Admin</button>}
       </div>
 
       <nav class="side-lists">
-        <ConvList title="Groups" items={groups} empty="No groups yet." />
-        <ConvList title="Direct messages" items={dms} empty="No direct messages yet." />
-        <PeopleLists everyone={everyone} reader={reader} />
+        <ConvList fold="groups" title="Groups" items={groups} empty={find ? "No group by that name." : "No groups yet."} find={find} />
+        <ConvList fold="dms" title="Direct messages" items={dms} empty={find ? "No direct message by that name." : "No direct messages yet."} find={find} />
+        <PeopleLists everyone={find ? everyone.filter((u) => nameHas(S.nameOf(u), find)) : everyone} reader={reader} find={find} onInvite={() => setDialog("invite")} />
       </nav>
+
+      <footer class="side-foot">
+        <SettingsMenu onPick={setDialog} />
+      </footer>
 
       {dialog === "group" && <NewGroup people={everyone} onClose={() => setDialog(null)} />}
       {dialog === "dm" && <NewDm people={everyone} onClose={() => setDialog(null)} />}
@@ -236,7 +245,7 @@ function Sidebar() {
 function MyStatus() {
   const st = myStatus.value;
   return (
-    <label class="my-status" title="Your status">
+    <label class={`my-status st-text st-${st}`} title="Your status">
       <span class={`dot st-${st}`} aria-hidden="true" />
       <select
         aria-label="Your status"
@@ -258,7 +267,7 @@ function PersonRow({ u, reader, children }: { u: string; reader: boolean; childr
       <button class="side-item" disabled={reader && !S.convs.value[S.dmIdWith(u)]} onClick={() => S.openConv(S.openDm(u))}>
         <StatusDot uid={u} />
         <span class="grow">{S.nameOf(u)}</span>
-        {statusOf(u) !== "offline" && statusOf(u) !== "online" && <span class="tag">{STATUS_LABEL[statusOf(u)]}</span>}
+        {statusOf(u) !== "offline" && statusOf(u) !== "online" && <span class={`tag st-text st-${statusOf(u)}`}>{STATUS_LABEL[statusOf(u)]}</span>}
         {S.roleOf(u) !== "member" && <span class="tag">{roleLabel(S.roleOf(u))}</span>}
         {S.names.value[u]?.guest && <span class="tag">guest</span>}
       </button>
@@ -267,18 +276,50 @@ function PersonRow({ u, reader, children }: { u: string; reader: boolean; childr
   );
 }
 
+/** @Claude, always the first contact: opens your own chat with Claude. */
+function ClaudeRow() {
+  const c = S.claudeChat.value;
+  const n = c ? S.unreadOf(c.id) : 0;
+  return (
+    <ul class="side-list">
+      <li class="side-row">
+        <button
+          class={`side-item ${c && S.current.value === c.id ? "active" : ""} ${n ? "unread" : ""}`}
+          title="Your own chat with Claude. To bring Claude into another chat, use Add Claude there, or type @Claude."
+          onClick={() => S.openConv(S.openClaudeChat())}
+        >
+          <span class="ai-dot" aria-hidden="true">✨</span>
+          <span class="grow">@Claude</span>
+          {n > 0 && <span class="badge">{n}</span>}
+        </button>
+      </li>
+    </ul>
+  );
+}
+
 /** Contacts (people you chat with, and people you added), then everyone else who has the page. */
-function PeopleLists({ everyone, reader }: { everyone: string[]; reader: boolean }) {
+function PeopleLists({ everyone, reader, find, onInvite }: { everyone: string[]; reader: boolean; find: string; onInvite: () => void }) {
   const [showRest, setShowRest] = useState(false);
   const mine = contacts.value;
   const list = everyone.filter((u) => mine.has(u));
   const rest = everyone.filter((u) => !mine.has(u));
   return (
     <>
-      <section>
-        <h2 class="side-title">Contacts</h2>
+      <Fold
+        id="contacts"
+        title="Contacts"
+        count={list.length}
+        unread={0}
+        open={!!find}
+        extra={
+          <button class="side-invite" title="Invite people to this RoomTalk" onClick={onInvite}>
+            Invite
+          </button>
+        }
+      >
+        {S.canAsk() && !reader && <ClaudeRow />}
         {list.length === 0 ? (
-          <p class="side-empty">{everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."}</p>
+          <p class="side-empty">{find ? "No contact by that name." : everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."}</p>
         ) : (
           <ul class="side-list">
             {list.map((u) => (
@@ -289,7 +330,7 @@ function PeopleLists({ everyone, reader }: { everyone: string[]; reader: boolean
             ))}
           </ul>
         )}
-      </section>
+      </Fold>
       {rest.length > 0 && (
         <section>
           <h2 class="side-title">
@@ -297,7 +338,7 @@ function PeopleLists({ everyone, reader }: { everyone: string[]; reader: boolean
               {showRest ? "▾" : "▸"} Everyone else ({rest.length})
             </button>
           </h2>
-          {showRest && (
+          {(showRest || !!find) && (
             <ul class="side-list">
               {rest.map((u) => (
                 <PersonRow key={u} u={u} reader={reader}>
@@ -371,7 +412,7 @@ function ConnectorDialog() {
     setOut(r);
   };
   const setV = (k: string, v: string | boolean) => setValues({ ...values, [k]: v });
-  const encrypted = S.convs.value[a.conv]?.kind === "dm" && S.encrypts(a.conv) && !!a.text;
+  const encrypted = S.encrypts(a.conv) && !!a.text;
   return (
     <Dialog title="Use a connector" onClose={close}>
       {listErr && <p class="error small">{listErr}</p>}
@@ -520,7 +561,7 @@ function ActionDialog() {
   const [out, setOut] = useState<Outcome | null>(null);
   const [sentAs, setSentAs] = useState<"event" | "sent" | "draft">("event");
   const val = (f: (v: string) => void) => (e: Event) => f((e.target as HTMLInputElement).value);
-  const encrypted = conv?.kind === "dm" && S.encrypts(a.conv) && !!a.text;
+  const encrypted = !!conv && S.encrypts(a.conv) && !!a.text;
   const g = addresses(guests);
   const t = addresses(to);
   const c = addresses(cc);
@@ -814,6 +855,17 @@ function NotifySettings({ onClose }: { onClose: () => void }) {
         </section>
 
         <RingtoneSettings />
+
+        {inAppPossible() && (
+          <section>
+            <h3>Calls</h3>
+            <label class="check">
+              <input type="checkbox" checked={!inAppOff.value} onChange={(e) => setInAppOff(!(e.target as HTMLInputElement).checked)} />
+              Run calls in this app window
+            </label>
+            <p class="muted small">Turn this off to open calls in your browser instead.</p>
+          </section>
+        )}
 
         <section>
           <h3>Each chat</h3>
@@ -1139,6 +1191,9 @@ function snippet(text: string, terms: string[]) {
 /** Call in a chat: joins the call already running there, or starts one. */
 function CallButton({ conv }: { conv: string }) {
   const { secret, live: a } = callTarget(conv);
+  const c = S.convs.value[conv];
+  const other = c?.kind === "dm" ? c.members.find((u) => u !== S.me.value?.uid) : undefined;
+  const off = !a && !!other && statusOf(other) === "offline";
   return (
     <a
       class={`btn ${a ? "call-live" : ""}`}
@@ -1148,7 +1203,7 @@ function CallButton({ conv }: { conv: string }) {
       title={a ? `Join the call ${S.nameOf(a.by)} started at ${new Date(a.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Start a voice or video call in this chat"}
       onClick={(e) => (popCall(e, secret), callClicked(conv, secret))}
     >
-      {a ? "📞 Join call" : "📞 Call"}
+      <Phone tone={off ? "off" : "ok"} /> {a ? "Join call" : "Call"}
     </a>
   );
 }
@@ -1158,6 +1213,7 @@ function PersonCall({ uid }: { uid: string }) {
   if (!uid) return null;
   const { secret, live } = callTarget(S.dmIdWith(uid));
   const label = live ? `Join the call with ${S.nameOf(uid)}` : `Call ${S.nameOf(uid)}`;
+  const off = !live && statusOf(uid) === "offline";
   return (
     <a
       class={`side-call ${live ? "call-live" : ""}`}
@@ -1168,7 +1224,7 @@ function PersonCall({ uid }: { uid: string }) {
       aria-label={label}
       onClick={(e) => (popCall(e, secret), personCallClicked(uid, secret))}
     >
-      📞
+      <Phone tone={off ? "off" : "ok"} />
     </a>
   );
 }
@@ -1182,13 +1238,13 @@ function Ring() {
   return (
     <div class="ring" role="alertdialog" aria-label="Incoming call">
       <span class="ring-icon" aria-hidden="true">
-        📞
+        <Phone />
       </span>
       <div class="ring-text">
         <span>
           <strong>{S.nameOf(r.by)}</strong> is calling{where}
         </span>
-        <span class="small">{soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : ""}The call opens in its own window, or in your browser.</span>
+        <span class="small">{soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : ""}{inAppCalls() ? "The call opens right here." : "The call opens in its own window, or in your browser."}</span>
       </div>
       <div class="ring-actions">
         <a class="btn primary" href={joinLink(r.secret, c?.kind === "dm")} target="_blank" rel="opener" onClick={(e) => (popCall(e, r.secret), answerRing())}>
@@ -1347,10 +1403,10 @@ function GroupMenu({ c }: { c: Conv }) {
   );
 }
 
-function ConvList({ title, items, empty }: { title: string; items: Conv[]; empty: string }) {
+function ConvList({ fold, title, items, empty, find }: { fold: string; title: string; items: Conv[]; empty: string; find: string }) {
+  const unread = items.reduce((t, c) => t + (S.chatMode(c.id) === "mute" ? 0 : S.unreadOf(c.id)), 0);
   return (
-    <section>
-      <h2 class="side-title">{title}</h2>
+    <Fold id={fold} title={title} count={items.length} unread={unread} open={!!find}>
       {items.length === 0 ? (
         <p class="side-empty">{empty}</p>
       ) : (
@@ -1377,8 +1433,105 @@ function ConvList({ title, items, empty }: { title: string; items: Conv[]; empty
           })}
         </ul>
       )}
+    </Fold>
+  );
+}
+
+/** Which sidebar sections are folded, kept on this device. */
+const folded = signal<Record<string, boolean>>((() => {
+  try {
+    return JSON.parse(localStorage.getItem("cm.fold") ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+})());
+
+/** A sidebar section whose title folds and unfolds it; folded, it shows how many unread messages it holds. */
+function Fold({ id, title, count, unread, open, extra, children }: { id: string; title: string; count: number; unread: number; open: boolean; extra?: preact.ComponentChildren; children: preact.ComponentChildren }) {
+  const shut = !open && !!folded.value[id];
+  const toggle = () => {
+    folded.value = { ...folded.value, [id]: !shut };
+    try {
+      localStorage.setItem("cm.fold", JSON.stringify(folded.value));
+    } catch {}
+  };
+  return (
+    <section>
+      <h2 class="side-title">
+        <button class="link side-toggle side-fold" aria-expanded={!shut} title={shut ? `Show ${title}${count ? ` (${count})` : ""}` : `Hide ${title}`} onClick={toggle}>
+          {title}
+          <span class="fold-arrow" aria-hidden="true">{shut ? "▸" : "▾"}</span>
+        </button>
+        {extra}
+        {shut && unread > 0 && <span class="badge">{unread}</span>}
+      </h2>
+      {!shut && children}
     </section>
   );
+}
+
+/** The gear at the bottom of the sidebar: Notifications, and Admin for admins. */
+function SettingsMenu({ onPick }: { onPick: (d: "notify" | "admin") => void }) {
+  const [at, setAt] = useState<{ bottom: number; left: number } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const close = () => setAt(null);
+  useEffect(() => {
+    if (!at) return;
+    const away = (e: Event) => {
+      const t = e.target as Node;
+      if (!box.current?.contains(t) && !btn.current?.contains(t)) close();
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (close(), btn.current?.focus());
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", key);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", away, true);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("resize", close);
+    };
+  }, [at]);
+  const open = () => {
+    if (at) return close();
+    const r = btn.current!.getBoundingClientRect();
+    // Above the gear, kept inside the window.
+    setAt({ bottom: window.innerHeight - r.top + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 240)) });
+  };
+  const pick = (d: "notify" | "admin") => (close(), onPick(d));
+  return (
+    <>
+      <button ref={btn} class="side-gear" title="Settings" aria-label="Settings" aria-haspopup="menu" aria-expanded={!!at} onClick={open}>
+        <span aria-hidden="true">⚙</span> Settings
+      </button>
+      {at && (
+        <div ref={box} class="menu" role="menu" style={{ bottom: `${at.bottom}px`, left: `${at.left}px` }}>
+          <div class="menu-head">Settings</div>
+          <button role="menuitem" onClick={() => pick("notify")}>
+            Notifications
+          </button>
+          {S.myRole.value === "admin" && (
+            <button role="menuitem" onClick={() => pick("admin")}>
+              Admin
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The words of the search box that name a chat or a person (search operators like from: are left out). */
+function nameFilter(q: string): string {
+  return q
+    .split(/\s+/)
+    .filter((w) => w && !w.includes(":"))
+    .join(" ")
+    .toLowerCase();
+}
+
+function nameHas(name: string, find: string): boolean {
+  return !find || name.toLowerCase().includes(find);
 }
 
 function SystemBar() {
@@ -1391,8 +1544,10 @@ function SystemBar() {
     <div class="sysbar">
       {!S.relayOnline.value && (
         <p class="warn">
-          The owner's app isn't open, so new messages can't be saved yet. They stay on this device{pending ? ` (${pending} waiting)` : ""} and send
-          themselves when it opens.
+          Nobody who can save messages (the owner or an Editor) has RoomTalk open, so new messages can't be saved yet. People here now still see them
+          live. They stay on this device{pending ? ` (${pending} yours waiting)` : ""}
+          {S.carried.value ? `, with ${S.carried.value} from others you heard,` : ""} and are saved as soon as one of them opens RoomTalk, even if the
+          sender has left by then.
         </p>
       )}
       {S.notifyState.value === "ask" && (
@@ -1538,6 +1693,10 @@ function Invite({ onClose }: { onClose: () => void }) {
             </li>
             <li>Send them the link below. They only open it and sign in to Claude; then they appear in the sidebar under Everyone else.</li>
           </ol>
+          <p class="muted small">
+            Messages are saved only while the owner or an Editor has RoomTalk open. To keep a room saving when you're away, choose <strong>Can edit</strong>{" "}
+            for one or two people you trust instead. An Editor can also change or delete the app itself, and publish a new version of it.
+          </p>
         </>
       ) : (
         <p>Only the owner can let new people in. Ask them to share the app with the person's email ("Can interact"), then send this link:</p>
@@ -1598,7 +1757,37 @@ function ConvView({ conv }: { conv: Conv }) {
   const [aboutDm, setAboutDm] = useState(false);
   const [history, setHistory] = useState<"idle" | "loading" | "done">("idle");
   const [catching, setCatching] = useState(false);
+  const [dropping, setDropping] = useState(false);
   const stick = useRef(true);
+  // Files dragged onto the chat, or pictures pasted with Ctrl+V, are shared like the 📎 button does.
+  const canShare = S.myRole.value !== "reader";
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
+  const onDragOver = (e: DragEvent) => {
+    if (!canShare || !hasFiles(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    if (!dropping) setDropping(true);
+  };
+  const onDragLeave = (e: DragEvent) => {
+    const to = e.relatedTarget as Node | null;
+    if (!to || !(e.currentTarget as HTMLElement).contains(to)) setDropping(false);
+  };
+  const onDrop = (e: DragEvent) => {
+    setDropping(false);
+    if (!canShare || !hasFiles(e)) return;
+    e.preventDefault();
+    for (const f of Array.from(e.dataTransfer?.files ?? [])) void F.sendFile(conv.id, f);
+  };
+  const onPaste = (e: ClipboardEvent) => {
+    const files = Array.from(e.clipboardData?.files ?? []);
+    if (!canShare || files.length === 0) return;
+    e.preventDefault();
+    const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", ".");
+    for (const f of files) {
+      const named = /^image\.(png|jpe?g|gif|webp)$/i.test(f.name) ? new File([f], `Pasted image ${stamp}.${f.name.split(".").pop()}`, { type: f.type }) : f;
+      void F.sendFile(conv.id, named);
+    }
+  };
 
   useEffect(() => {
     const el = list.current;
@@ -1652,18 +1841,30 @@ function ConvView({ conv }: { conv: Conv }) {
   let lastT = 0;
 
   return (
-    <main class="main" aria-label={S.convTitle(conv)}>
+    <main class={`main ${dropping ? "dropping" : ""}`} aria-label={S.convTitle(conv)} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop} onPaste={onPaste}>
+      {dropping && (
+        <div class="drop-zone" aria-hidden="true">
+          <span>Drop to share in {S.convTitle(conv)}</span>
+        </div>
+      )}
       <header class="conv-head">
         <button class="icon back" onClick={() => S.openConv(null)} aria-label="Back to conversations">
           ‹
         </button>
         <div class="grow">
-          <h1>{conv.kind === "group" ? `# ${conv.name}` : S.convTitle(conv)}</h1>
+          <h1>{conv.id === S.claudeChat.value?.id ? "✨ @Claude" : conv.kind === "group" ? `# ${conv.name}` : S.convTitle(conv)}</h1>
           <p class="muted small">
-            {conv.kind === "group"
-              ? `${conv.members.length} member${conv.members.length === 1 ? "" : "s"}`
-              : STATUS_LABEL[statusOf(others[0] ?? "")]}
-            {conv.kind === "dm" && (
+            {conv.id === S.claudeChat.value?.id
+              ? "Only you and Claude. Each answer uses your Claude usage"
+              : conv.kind === "group"
+                ? `${conv.members.length} member${conv.members.length === 1 ? "" : "s"}${conv.claude ? " and Claude" : ""}`
+                : (
+                  <>
+                    <span class={`st-text st-${statusOf(others[0] ?? "")}`}>{STATUS_LABEL[statusOf(others[0] ?? "")]}</span>
+                    {conv.claude ? " · Claude is here" : ""}
+                  </>
+                )}
+            {(
               <>
                 {" · "}
                 <button class="link small" aria-expanded={aboutDm} onClick={() => setAboutDm(!aboutDm)}>
@@ -1675,39 +1876,49 @@ function ConvView({ conv }: { conv: Conv }) {
         </div>
         {CALL_URL && S.myRole.value !== "reader" && <CallButton conv={conv.id} />}
         {hasConnectors() && (
-          <>
-            <button class="icon" title={`Add an event to your ${CALENDAR}`} aria-label="Add to my calendar" onClick={() => startAction("event", conv.id)}>
-              📅
-            </button>
-            <button class="icon" title={`Send an email from your ${MAIL}`} aria-label="Send an email" onClick={() => startAction("mail", conv.id)}>
-              ✉️
-            </button>
-            <button class="icon" title="Use any of your connectors" aria-label="Use a connector" onClick={() => startAction("any", conv.id)}>
-              🔌
-            </button>
-          </>
+          <button class="icon" title="Use connectors: pick one of your connectors and what to do" aria-label="Use connectors" onClick={() => startAction("any", conv.id)}>
+            🔌
+          </button>
         )}
         {S.canAsk() && (
           <button title="A summary of this chat, shown only to you" onClick={() => setCatching(true)}>
             ✨ Catch me up
           </button>
         )}
+        {S.canAsk() && S.myRole.value !== "reader" && conv.id !== S.claudeChat.value?.id && conv.members.includes(S.me.value?.uid ?? "") && (
+          <button
+            title={
+              conv.claude
+                ? "Claude answers every message here, using the sender's Claude usage. Take Claude out; @Claude still works."
+                : "Claude will answer every message here, from each sender's device and Claude usage. For one question, type @Claude instead."
+            }
+            onClick={() => S.setClaude(conv.id, !conv.claude)}
+          >
+            {conv.claude ? "✨ Remove Claude" : "✨ Add Claude"}
+          </button>
+        )}
         <BellSelect conv={conv} />
-        {conv.kind === "group" && <button onClick={() => setShowMembers(true)}>Members</button>}
+        {conv.kind === "group" && conv.id !== S.claudeChat.value?.id && <button onClick={() => setShowMembers(true)}>Members</button>}
       </header>
 
       {catching && <CatchUpPanel conv={conv} onClose={() => setCatching(false)} />}
 
-      {aboutDm && conv.kind === "dm" && (
+      {aboutDm && (
         <div class="about-dm small">
-          {S.encrypts(conv.id) ? (
+          {S.encrypts(conv.id) && conv.kind === "group" ? (
+            <p>
+              New messages here are encrypted on your device with this group's key, which only the members' devices hold. The app's database, and the
+              page that saves messages, only hold scrambled text. When someone leaves or is taken out, the next message makes a new key, so they can't read
+              what comes after.
+            </p>
+          ) : S.encrypts(conv.id) ? (
             <p>
               New messages here are encrypted on your device for {S.convTitle(conv)}'s devices and yours. The app's database, and the owner's page that saves
               messages, only hold scrambled text.
             </p>
           ) : (
             <p>
-              Messages here are not encrypted yet: {missingKeys(conv.members).map((u) => S.nameOf(u)).join(" and ")} needs to open the latest version of
+              Messages here are not encrypted yet: {missingKeys(conv.members).map((u) => S.nameOf(u)).join(", ") || "you"} needs to open the latest version of
               RoomTalk once. After that, new messages are encrypted.
             </p>
           )}
@@ -1716,7 +1927,8 @@ function ConvView({ conv }: { conv: Conv }) {
             sent unless you ask.
           </p>
           <p class="muted">
-            Limits: who talks to whom, and when, is still visible. Files and reactions are not encrypted. Each device has its own key kept in that browser; if
+            Limits: who talks to whom, and when, is still visible. Files, reactions and posts shared from Claude are not encrypted. Someone who leaves keeps
+            what they could already read. Each device has its own key kept in that browser; if
             the browser's site data is cleared, that device can't read older encrypted messages. Up to {MAX_DEVICES} devices per person.
           </p>
           <button class="link" onClick={() => setAboutDm(false)}>
@@ -1813,7 +2025,7 @@ function CallNotice({ conv, id, secret }: { conv: string; id: string; secret: st
   const all = dm || c.by === S.me.value?.uid;
   return (
     <div id={`m-${id}`} class={`call-notice ${l.kind}`} role="note">
-      <span aria-hidden="true">{l.kind === "missed" ? "📵" : "📞"}</span>
+      <Phone tone={l.kind === "missed" ? "missed" : "ok"} />
       <span>{l.text}</span>
       <span class="muted">{timeFmt.format(c.at)}</span>
       {l.kind !== "missed" && l.kind !== "done" && (inCall(c) || all) && S.myRole.value !== "reader" &&
@@ -1920,7 +2132,7 @@ function MsgBody({
         {m.card && !m.del && <LinkCardView c={m.card} by={m.by} t={m.t} />}
         {m.file && !m.del && <Attachment f={m.file} />}
         {m.ed && !m.del && <span class="muted small">(edited)</span>}
-        {m.pending && !m.failed && <span class="muted small">{S.relayOnline.value ? "Sending…" : "Waiting for the owner's app to save it"}</span>}
+        {m.pending && !m.failed && <span class="muted small">{S.relayOnline.value ? "Sending…" : "Not saved yet: waiting for the owner or an Editor to open RoomTalk"}</span>}
         {m.failed && (
           <span class="error small">
             Not saved: {m.failed}.{" "}
@@ -2009,17 +2221,9 @@ function MsgBody({
             </button>
           )}
           {hasConnectors() && !m.del && !m.sealed && !!m.text && (
-            <>
-              <button class="icon" title={`Add to my ${CALENDAR}`} aria-label="Add this to my calendar" onClick={() => startAction("event", conv.id, m.text)}>
-                📅
-              </button>
-              <button class="icon" title={`Email this from my ${MAIL}`} aria-label="Email this message" onClick={() => startAction("mail", conv.id, m.text)}>
-                ✉️
-              </button>
-              <button class="icon" title="Use this message with any of your connectors" aria-label="Use this message with a connector" onClick={() => startAction("any", conv.id, m.text)}>
-                🔌
-              </button>
-            </>
+            <button class="icon" title="Use connectors with this message" aria-label="Use connectors with this message" onClick={() => startAction("any", conv.id, m.text)}>
+              🔌
+            </button>
           )}
           {canAct && onThread && (
             <button class="icon" title="Reply in thread" aria-label="Reply in thread" onClick={onThread}>
@@ -2623,7 +2827,7 @@ function Attachment({ f }: { f: FileRef }) {
         url = URL.createObjectURL(b);
         setSrc(url);
       },
-      () => live && setMsg("Couldn't load the picture."),
+      () => live && setMsg(f.asset ? "Couldn't load the picture: Claude didn't serve it to you (it may keep its file storage for the owner's organization)." : "Couldn't load the picture."),
     );
     return () => {
       live = false;
@@ -2636,13 +2840,17 @@ function Attachment({ f }: { f: FileRef }) {
     try {
       setMsg(await F.download(f));
     } catch {
-      setMsg("Couldn't load the file.");
+      setMsg(f.asset ? "Couldn't load the file: Claude didn't serve it to you (it may keep its file storage for the owner's organization). Ask an admin to check Admin, Files." : "Couldn't load the file.");
     }
     setBusy(false);
   };
   return (
     <div class="file">
-      {preview && src && <img class="file-img" src={src} alt={f.name} />}
+      {preview && src && (
+        <button class="file-open" title="Open bigger" aria-label={`Open ${f.name} bigger`} onClick={() => openPicture(f)}>
+          <img class="file-img" src={src} alt={f.name} />
+        </button>
+      )}
       <div class="file-row">
         <span class="file-name" title={f.name}>
           📄 {f.name}
@@ -2751,9 +2959,34 @@ function Members({ conv, onClose, startDeleting }: { conv: Conv; onClose: () => 
               {u === uid ? " (you)" : ""}
             </span>
             {S.names.value[u]?.guest && <span class="tag">guest</span>}
+            {u !== uid && S.canRemove(conv.id) && (
+              <button class="link small" title="Takes them out of this group. New messages get a new key they don't have." onClick={() => S.removeMember(conv.id, u)}>
+                Remove
+              </button>
+            )}
           </li>
         ))}
+        {conv.claude && (
+          <li class="member-row">
+            <span class="ai-dot" aria-hidden="true">✨</span>
+            <span class="grow">@Claude</span>
+            <span class="muted small">answers every message</span>
+            {S.myRole.value !== "reader" && (
+              <button class="link small" onClick={() => S.setClaude(conv.id, false)}>
+                Remove
+              </button>
+            )}
+          </li>
+        )}
       </ul>
+      {!conv.claude && S.canAsk() && S.myRole.value !== "reader" && (
+        <p class="small">
+          <button class="link" onClick={() => S.setClaude(conv.id, true)}>
+            ✨ Add Claude to this group
+          </button>{" "}
+          <span class="muted">It answers every message, using the sender's Claude usage.</span>
+        </p>
+      )}
       {candidates.length > 0 && (
         <>
           <p class="label">Add people</p>
