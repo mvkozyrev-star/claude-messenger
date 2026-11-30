@@ -6254,6 +6254,21 @@ function updateOnCall() {
 	}
 	if (onCall.value !== on) onCall.value = on;
 }
+// src/app/Phone.tsx
+function Phone({ tone = "ok" }) {
+	return /* @__PURE__ */ a$1("svg", {
+		class: `phone phone-${tone}`,
+		viewBox: "0 0 24 24",
+		width: "1em",
+		height: "1em",
+		"aria-hidden": "true",
+		focusable: "false",
+		children: /* @__PURE__ */ a$1("path", {
+			fill: "currentColor",
+			d: "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"
+		})
+	});
+}
 // src/app/InCall.tsx
 function Video({ stream, muted, mirror }) {
 	const ref = T(null);
@@ -6285,7 +6300,11 @@ function InCall() {
 		children: [
 			/* @__PURE__ */ a$1("div", {
 				class: "incall-head",
-				children: [/* @__PURE__ */ a$1("strong", { children: ["📞 ", title] }), /* @__PURE__ */ a$1("span", {
+				children: [/* @__PURE__ */ a$1("strong", { children: [
+					/* @__PURE__ */ a$1(Phone, {}),
+					" ",
+					title
+				] }), /* @__PURE__ */ a$1("span", {
 					class: "small",
 					children: n === 0 ? "Waiting for the others to join…" : `${n + 1} in the call`
 				})]
@@ -6429,4 +6448,4 @@ function removeContact(uid) {
 		hide: chatPartners.value.has(uid) && !v.hide.includes(uid) ? [...v.hide, uid] : v.hide
 	});
 }
-export { claudeChat as $, createPlatform as $n, roleOf as $t, previewRingtone as A, measure as An, nameOf as At, addMembers as B, a$1 as Bn, peerHooks as Bt, setStatusChoice as C, callsClaude as Cn, loadHistory as Ct, customName as D, auditMonth as Dn, messagesOf as Dt, clearCustomRingtone as E, appendAudit as En, mentionsOf as Et, soundBlocked as F, activeQuery as Fn, notifyState as Ft, canAsk as G, CARD_KINDS as Gn, post as Gt, askAboutMsg as H, isEmpty as Hn, people as Ht, inAppCalls as I, fromTokens as In, openClaudeChat as It, canRenameGroup as J, REACTIONS as Jn, ready as Jt, canDeleteGroup as K, MAX_FILE as Kn, presenceExtra as Kt, inAppOff as L, toTokens as Ln, openConv as Lt, setCustomRingtone as M, runRetention as Mn, newerVersion as Mt, setMsgSound as N, staleBuckets as Nn, notice as Nt, msgSound as O, dayStart as On, myConvs as Ot, setRingChoice as P, y$1 as Pn, notifyPrefs as Pt, chatMode as Q, findLinks as Qn, retry as Qt, inAppPossible as R, Markdown as Rn, openDm as Rt, myStatus as S, MODES as Sn, loadAllHistory as St, statusOf as T, allBuckets as Tn, me as Tt, asking as U, matches as Un, plainText as Ut, adminDb as V, fold as Vn, peers$1 as Vt, badgeUnread as W, parseQuery as Wn, platform as Wt, carried as X, isId as Xn, removeMember as Xt, canSend as Y, ROLES as Yn, relayOnline as Yt, catchUp as Z, classifyLink as Zn, renameGroup as Zt, personCallClicked as _, generateIdentity as _n, install as _t, CALL_URL as a, setPresence as an, T as ar, deleteGroup as at, stopRinging as b, unb64$1 as bn, isOwnerUid as bt, callEvent as c, start as cn, $ as cr, discard as ct, callTarget as d, toggleReact as dn, enableNotifications as dt, roomHooks as en, bucketId as er, convTitle as et, callsIn as f, typing as fn, encrypts as ft, joinLink as g, b64$1 as gn, handleAs as gt, inCall as h, missingKeys as hn, givenName as ht, InCall as i, setNick as in, A$1 as ir, database as it, ringChoice as j, readAudit as jn, names as jt, playChime as k, exportMarkdown as kn, myRole as kt, callLine as l, submit as ln, Q as lr, dmIdWith as lt, endLink as m, updateTray as mn, focusMsg as mt, contacts as n, setChatMode as nn, emptyBucket as nr, createGroup as nt, answerRing as o, setQuiet as on, d$2 as or, deleteMsg as ot, endCall as p, unreadOf as pn, exportChats as pt, canRemove as q, MAX_TEXT as qn, reactionsOf as qt, removeContact as r, setClaude as rn, isoWeek as rr, current as rt, callClicked as s, setRole as sn, w$2 as sr, dictation as st, addContact as t, searchQ as tn, bucketPath as tr, convs as tt, callLinked as u, toast as un, editMsg as ut, popCall as v, open as vn, installState as vt, statusChoice as w, DOC_LIMIT as wn, markRead as wt, STATUS_LABEL as x, ulid as xn, leave$1 as xt, ringing as y, seal as yn, isLeader as yt, setInAppOff as z, mentionName as zn, outbox as zt };
+export { chatMode as $, findLinks as $n, retry as $t, playChime as A, exportMarkdown as An, myRole as At, setInAppOff as B, mentionName as Bn, outbox as Bt, myStatus as C, MODES as Cn, loadAllHistory as Ct, clearCustomRingtone as D, appendAudit as Dn, mentionsOf as Dt, statusOf as E, allBuckets as En, me as Et, setRingChoice as F, y$1 as Fn, notifyPrefs as Ft, badgeUnread as G, parseQuery as Gn, platform as Gt, adminDb as H, fold as Hn, peers$1 as Ht, soundBlocked as I, activeQuery as In, notifyState as It, canRemove as J, MAX_TEXT as Jn, reactionsOf as Jt, canAsk as K, CARD_KINDS as Kn, post as Kt, inAppCalls as L, fromTokens as Ln, openClaudeChat as Lt, ringChoice as M, readAudit as Mn, names as Mt, setCustomRingtone as N, runRetention as Nn, newerVersion as Nt, customName as O, auditMonth as On, messagesOf as Ot, setMsgSound as P, staleBuckets as Pn, notice as Pt, catchUp as Q, classifyLink as Qn, renameGroup as Qt, inAppOff as R, toTokens as Rn, openConv as Rt, STATUS_LABEL as S, ulid as Sn, leave$1 as St, statusChoice as T, DOC_LIMIT as Tn, markRead as Tt, askAboutMsg as U, isEmpty as Un, people as Ut, addMembers as V, a$1 as Vn, peerHooks as Vt, asking as W, matches as Wn, plainText as Wt, canSend as X, ROLES as Xn, relayOnline as Xt, canRenameGroup as Y, REACTIONS as Yn, ready as Yt, carried as Z, isId as Zn, removeMember as Zt, joinLink as _, b64$1 as _n, handleAs as _t, Phone as a, setNick as an, A$1 as ar, database as at, ringing as b, seal as bn, isLeader as bt, callClicked as c, setRole as cn, w$2 as cr, dictation as ct, callLinked as d, toast as dn, editMsg as dt, roleOf as en, createPlatform as er, claudeChat as et, callTarget as f, toggleReact as fn, enableNotifications as ft, inCall as g, missingKeys as gn, givenName as gt, endLink as h, updateTray as hn, focusMsg as ht, InCall as i, setClaude as in, isoWeek as ir, current as it, previewRingtone as j, measure as jn, nameOf as jt, msgSound as k, dayStart as kn, myConvs as kt, callEvent as l, start as ln, $ as lr, discard as lt, endCall as m, unreadOf as mn, exportChats as mt, contacts as n, searchQ as nn, bucketPath as nr, convs as nt, CALL_URL as o, setPresence as on, T as or, deleteGroup as ot, callsIn as p, typing as pn, encrypts as pt, canDeleteGroup as q, MAX_FILE as qn, presenceExtra as qt, removeContact as r, setChatMode as rn, emptyBucket as rr, createGroup as rt, answerRing as s, setQuiet as sn, d$2 as sr, deleteMsg as st, addContact as t, roomHooks as tn, bucketId as tr, convTitle as tt, callLine as u, submit as un, Q as ur, dmIdWith as ut, personCallClicked as v, generateIdentity as vn, install as vt, setStatusChoice as w, callsClaude as wn, loadHistory as wt, stopRinging as x, unb64$1 as xn, isOwnerUid as xt, popCall as y, open as yn, installState as yt, inAppPossible as z, Markdown as zn, openDm as zt };

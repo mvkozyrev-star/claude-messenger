@@ -1,5 +1,5 @@
-import { $ as claudeChat, $n as createPlatform, $t as roleOf, A as previewRingtone, At as nameOf, B as addMembers, Bn as a, C as setStatusChoice, Cn as callsClaude, Ct as loadHistory, D as customName, Dt as messagesOf, E as clearCustomRingtone, Et as mentionsOf, F as soundBlocked, Fn as activeQuery, Ft as notifyState, G as canAsk, Gn as CARD_KINDS, Gt as post, H as askAboutMsg, Hn as isEmpty, Ht as people, I as inAppCalls, In as fromTokens, It as openClaudeChat, J as canRenameGroup, Jn as REACTIONS, Jt as ready, K as canDeleteGroup, L as inAppOff, Ln as toTokens, Lt as openConv, M as setCustomRingtone, Mt as newerVersion, N as setMsgSound, Nt as notice, O as msgSound, Ot as myConvs, P as setRingChoice, Pt as notifyPrefs, Q as chatMode, Qn as findLinks, Qt as retry, R as inAppPossible, Rn as Markdown, Rt as openDm, S as myStatus, Sn as MODES, St as loadAllHistory, T as statusOf, Tt as me, U as asking, Un as matches, Ut as plainText, Vn as fold, Vt as peers, W as badgeUnread, Wn as parseQuery, Wt as platform, X as carried, Xt as removeMember, Yn as ROLES, Yt as relayOnline, Z as catchUp, Zn as classifyLink, Zt as renameGroup, _ as personCallClicked, _t as install, a as CALL_URL, ar as T, at as deleteGroup, b as stopRinging, bt as isOwnerUid, c as callEvent, cn as start, cr as $, ct as discard, d as callTarget, dn as toggleReact, dt as enableNotifications, et as convTitle, f as callsIn, fn as typing, ft as encrypts, g as joinLink, h as inCall, hn as missingKeys, ht as givenName, i as InCall, in as setNick, ir as A, j as ringChoice, jt as names, k as playChime, kt as myRole, l as callLine, lt as dmIdWith, m as endLink, mn as updateTray, mt as focusMsg, n as contacts, nn as setChatMode, nt as createGroup, o as answerRing, on as setQuiet, or as d, ot as deleteMsg, p as endCall, pn as unreadOf, q as canRemove, qn as MAX_TEXT, qt as reactionsOf, r as removeContact, rn as setClaude, rt as current, s as callClicked, sn as setRole, sr as w, st as dictation, t as addContact, tn as searchQ, tt as convs, u as callLinked, un as toast, ut as editMsg, v as popCall, vt as installState, w as statusChoice, wt as markRead, x as STATUS_LABEL, xt as leave, y as ringing, z as setInAppOff, zn as mentionName, zt as outbox } from "./app-core-BFrS30rA.js";
-import { S as startAction, _ as listConnectors, a as isPreviewable, b as runTool, c as uploads, d as actionOpen, f as addEvent, g as inputOf, h as hasConnectors, i as fmtSize, l as CALENDAR, m as describe, n as dismissUpload, o as loadFile, p as addresses, r as download, s as sendFile, t as AdminPanel, u as MAIL, v as plain, x as sendMail, y as prefill } from "./app-features-Ci4zaVk0.js";
+import { $ as chatMode, $n as findLinks, $t as retry, A as playChime, At as myRole, B as setInAppOff, Bn as mentionName, Bt as outbox, C as myStatus, Cn as MODES, Ct as loadAllHistory, D as clearCustomRingtone, Dt as mentionsOf, E as statusOf, Et as me, F as setRingChoice, Ft as notifyPrefs, G as badgeUnread, Gn as parseQuery, Gt as platform, Hn as fold, Ht as peers, I as soundBlocked, In as activeQuery, It as notifyState, J as canRemove, Jn as MAX_TEXT, Jt as reactionsOf, K as canAsk, Kn as CARD_KINDS, Kt as post, L as inAppCalls, Ln as fromTokens, Lt as openClaudeChat, M as ringChoice, Mt as names, N as setCustomRingtone, Nt as newerVersion, O as customName, Ot as messagesOf, P as setMsgSound, Pt as notice, Q as catchUp, Qn as classifyLink, Qt as renameGroup, R as inAppOff, Rn as toTokens, Rt as openConv, S as STATUS_LABEL, St as leave, T as statusChoice, Tt as markRead, U as askAboutMsg, Un as isEmpty, Ut as people, V as addMembers, Vn as a, W as asking, Wn as matches, Wt as plainText, Xn as ROLES, Xt as relayOnline, Y as canRenameGroup, Yn as REACTIONS, Yt as ready, Z as carried, Zt as removeMember, _ as joinLink, a as Phone, an as setNick, ar as A, b as ringing, c as callClicked, cn as setRole, cr as w, ct as dictation, d as callLinked, dn as toast, dt as editMsg, en as roleOf, er as createPlatform, et as claudeChat, f as callTarget, fn as toggleReact, ft as enableNotifications, g as inCall, gn as missingKeys, gt as givenName, h as endLink, hn as updateTray, ht as focusMsg, i as InCall, in as setClaude, it as current, j as previewRingtone, jt as nameOf, k as msgSound, kt as myConvs, l as callEvent, ln as start, lr as $, lt as discard, m as endCall, mn as unreadOf, n as contacts, nn as searchQ, nt as convs, o as CALL_URL, or as T, ot as deleteGroup, p as callsIn, pn as typing, pt as encrypts, q as canDeleteGroup, r as removeContact, rn as setChatMode, rt as createGroup, s as answerRing, sn as setQuiet, sr as d, st as deleteMsg, t as addContact, tt as convTitle, u as callLine, ut as dmIdWith, v as personCallClicked, vt as install, w as setStatusChoice, wn as callsClaude, wt as loadHistory, x as stopRinging, xt as isOwnerUid, y as popCall, yt as installState, z as inAppPossible, zn as Markdown, zt as openDm } from "./app-core-kYpIOM35.js";
+import { S as startAction, _ as listConnectors, a as isPreviewable, b as runTool, c as uploads, d as actionOpen, f as addEvent, g as inputOf, h as hasConnectors, i as fmtSize, l as CALENDAR, m as describe, n as dismissUpload, o as loadFile, p as addresses, r as download, s as sendFile, t as AdminPanel, u as MAIL, v as plain, x as sendMail, y as prefill } from "./app-features-CLZFdjoO.js";
 // src/platform/runtime.ts
 var CAP_NAMES = [
 	"db",
@@ -1564,6 +1564,9 @@ function snippet(text, terms) {
 /** Call in a chat: joins the call already running there, or starts one. */
 function CallButton({ conv }) {
 	const { secret, live: a$3 } = callTarget(conv);
+	const c = convs.value[conv];
+	const other = c?.kind === "dm" ? c.members.find((u) => u !== me.value?.uid) : void 0;
+	const off = !a$3 && !!other && statusOf(other) === "offline";
 	return /* @__PURE__ */ a("a", {
 		class: `btn ${a$3 ? "call-live" : ""}`,
 		href: joinLink(secret, convs.value[conv]?.kind === "dm", !a$3),
@@ -1574,7 +1577,11 @@ function CallButton({ conv }) {
 			minute: "2-digit"
 		})}` : "Start a voice or video call in this chat",
 		onClick: (e) => (popCall(e, secret), callClicked(conv, secret)),
-		children: a$3 ? "📞 Join call" : "📞 Call"
+		children: [
+			/* @__PURE__ */ a(Phone, { tone: off ? "off" : "ok" }),
+			" ",
+			a$3 ? "Join call" : "Call"
+		]
 	});
 }
 /** The small Call link beside a person's name. */
@@ -1582,6 +1589,7 @@ function PersonCall({ uid }) {
 	if (!uid) return null;
 	const { secret, live } = callTarget(dmIdWith(uid));
 	const label = live ? `Join the call with ${nameOf(uid)}` : `Call ${nameOf(uid)}`;
+	const off = !live && statusOf(uid) === "offline";
 	return /* @__PURE__ */ a("a", {
 		class: `side-call ${live ? "call-live" : ""}`,
 		href: joinLink(secret, true, !live),
@@ -1590,7 +1598,7 @@ function PersonCall({ uid }) {
 		title: label,
 		"aria-label": label,
 		onClick: (e) => (popCall(e, secret), personCallClicked(uid, secret)),
-		children: "📞"
+		children: /* @__PURE__ */ a(Phone, { tone: off ? "off" : "ok" })
 	});
 }
 /** An incoming call: who is calling, with Join. */
@@ -1607,7 +1615,7 @@ function Ring() {
 			/* @__PURE__ */ a("span", {
 				class: "ring-icon",
 				"aria-hidden": "true",
-				children: "📞"
+				children: /* @__PURE__ */ a(Phone, {})
 			}),
 			/* @__PURE__ */ a("div", {
 				class: "ring-text",
@@ -2192,29 +2200,13 @@ function ConvView({ conv }) {
 						})]
 					}),
 					CALL_URL && myRole.value !== "reader" && /* @__PURE__ */ a(CallButton, { conv: conv.id }),
-					hasConnectors() && /* @__PURE__ */ a($, { children: [
-						/* @__PURE__ */ a("button", {
-							class: "icon",
-							title: `Add an event to your Google Calendar`,
-							"aria-label": "Add to my calendar",
-							onClick: () => startAction("event", conv.id),
-							children: "📅"
-						}),
-						/* @__PURE__ */ a("button", {
-							class: "icon",
-							title: `Send an email from your Gmail`,
-							"aria-label": "Send an email",
-							onClick: () => startAction("mail", conv.id),
-							children: "✉️"
-						}),
-						/* @__PURE__ */ a("button", {
-							class: "icon",
-							title: "Use any of your connectors",
-							"aria-label": "Use a connector",
-							onClick: () => startAction("any", conv.id),
-							children: "🔌"
-						})
-					] }),
+					hasConnectors() && /* @__PURE__ */ a("button", {
+						class: "icon",
+						title: "Use connectors: pick one of your connectors and what to do",
+						"aria-label": "Use connectors",
+						onClick: () => startAction("any", conv.id),
+						children: "🔌"
+					}),
 					canAsk() && /* @__PURE__ */ a("button", {
 						title: "A summary of this chat, shown only to you",
 						onClick: () => setCatching(true),
@@ -2367,10 +2359,7 @@ function CallNotice({ conv, id, secret }) {
 		class: `call-notice ${l.kind}`,
 		role: "note",
 		children: [
-			/* @__PURE__ */ a("span", {
-				"aria-hidden": "true",
-				children: l.kind === "missed" ? "📵" : "📞"
-			}),
+			/* @__PURE__ */ a(Phone, { tone: l.kind === "missed" ? "missed" : "ok" }),
 			/* @__PURE__ */ a("span", { children: l.text }),
 			/* @__PURE__ */ a("span", {
 				class: "muted",
@@ -2599,29 +2588,13 @@ function MsgBody({ conv, m, grouped = false, editing, setEditing, replies, onThr
 						onClick: () => setPicking(!picking),
 						children: "☺"
 					}),
-					hasConnectors() && !m.del && !m.sealed && !!m.text && /* @__PURE__ */ a($, { children: [
-						/* @__PURE__ */ a("button", {
-							class: "icon",
-							title: `Add to my Google Calendar`,
-							"aria-label": "Add this to my calendar",
-							onClick: () => startAction("event", conv.id, m.text),
-							children: "📅"
-						}),
-						/* @__PURE__ */ a("button", {
-							class: "icon",
-							title: `Email this from my Gmail`,
-							"aria-label": "Email this message",
-							onClick: () => startAction("mail", conv.id, m.text),
-							children: "✉️"
-						}),
-						/* @__PURE__ */ a("button", {
-							class: "icon",
-							title: "Use this message with any of your connectors",
-							"aria-label": "Use this message with a connector",
-							onClick: () => startAction("any", conv.id, m.text),
-							children: "🔌"
-						})
-					] }),
+					hasConnectors() && !m.del && !m.sealed && !!m.text && /* @__PURE__ */ a("button", {
+						class: "icon",
+						title: "Use connectors with this message",
+						"aria-label": "Use connectors with this message",
+						onClick: () => startAction("any", conv.id, m.text),
+						children: "🔌"
+					}),
 					canAct && onThread && /* @__PURE__ */ a("button", {
 						class: "icon",
 						title: "Reply in thread",

@@ -11,6 +11,7 @@ import { InCall } from "./InCall";
 import { inAppCalls, inAppOff, inAppPossible, setInAppOff } from "./incall";
 import { CALL_URL, answerRing, callClicked, popCall, endCall, endLink, inCall, callEvent, callLine, callLinked, joinLink, callsIn, callTarget, personCallClicked, ringing, stopRinging } from "./call";
 import { clearCustomRingtone, customName, msgSound, playChime, previewRingtone, ringChoice, setCustomRingtone, setMsgSound, setRingChoice, soundBlocked } from "./ringtone";
+import { Phone } from "./Phone";
 import { STATUS_LABEL, myStatus, setStatusChoice, statusChoice, statusOf, type StatusChoice } from "./status";
 import { addContact, contacts, removeContact } from "./contacts";
 import { CALENDAR, MAIL, actionOpen, addEvent, addresses, describe, hasConnectors, inputOf, listConnectors, plain, prefill, runTool, sendMail, startAction, type Field, type Outcome, type RunOutcome, type ServerInfo } from "./connectors";
@@ -1175,6 +1176,9 @@ function snippet(text: string, terms: string[]) {
 /** Call in a chat: joins the call already running there, or starts one. */
 function CallButton({ conv }: { conv: string }) {
   const { secret, live: a } = callTarget(conv);
+  const c = S.convs.value[conv];
+  const other = c?.kind === "dm" ? c.members.find((u) => u !== S.me.value?.uid) : undefined;
+  const off = !a && !!other && statusOf(other) === "offline";
   return (
     <a
       class={`btn ${a ? "call-live" : ""}`}
@@ -1184,7 +1188,7 @@ function CallButton({ conv }: { conv: string }) {
       title={a ? `Join the call ${S.nameOf(a.by)} started at ${new Date(a.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Start a voice or video call in this chat"}
       onClick={(e) => (popCall(e, secret), callClicked(conv, secret))}
     >
-      {a ? "📞 Join call" : "📞 Call"}
+      <Phone tone={off ? "off" : "ok"} /> {a ? "Join call" : "Call"}
     </a>
   );
 }
@@ -1194,6 +1198,7 @@ function PersonCall({ uid }: { uid: string }) {
   if (!uid) return null;
   const { secret, live } = callTarget(S.dmIdWith(uid));
   const label = live ? `Join the call with ${S.nameOf(uid)}` : `Call ${S.nameOf(uid)}`;
+  const off = !live && statusOf(uid) === "offline";
   return (
     <a
       class={`side-call ${live ? "call-live" : ""}`}
@@ -1204,7 +1209,7 @@ function PersonCall({ uid }: { uid: string }) {
       aria-label={label}
       onClick={(e) => (popCall(e, secret), personCallClicked(uid, secret))}
     >
-      📞
+      <Phone tone={off ? "off" : "ok"} />
     </a>
   );
 }
@@ -1218,7 +1223,7 @@ function Ring() {
   return (
     <div class="ring" role="alertdialog" aria-label="Incoming call">
       <span class="ring-icon" aria-hidden="true">
-        📞
+        <Phone />
       </span>
       <div class="ring-text">
         <span>
@@ -1719,17 +1724,9 @@ function ConvView({ conv }: { conv: Conv }) {
         </div>
         {CALL_URL && S.myRole.value !== "reader" && <CallButton conv={conv.id} />}
         {hasConnectors() && (
-          <>
-            <button class="icon" title={`Add an event to your ${CALENDAR}`} aria-label="Add to my calendar" onClick={() => startAction("event", conv.id)}>
-              📅
-            </button>
-            <button class="icon" title={`Send an email from your ${MAIL}`} aria-label="Send an email" onClick={() => startAction("mail", conv.id)}>
-              ✉️
-            </button>
-            <button class="icon" title="Use any of your connectors" aria-label="Use a connector" onClick={() => startAction("any", conv.id)}>
-              🔌
-            </button>
-          </>
+          <button class="icon" title="Use connectors: pick one of your connectors and what to do" aria-label="Use connectors" onClick={() => startAction("any", conv.id)}>
+            🔌
+          </button>
         )}
         {S.canAsk() && (
           <button title="A summary of this chat, shown only to you" onClick={() => setCatching(true)}>
@@ -1876,7 +1873,7 @@ function CallNotice({ conv, id, secret }: { conv: string; id: string; secret: st
   const all = dm || c.by === S.me.value?.uid;
   return (
     <div id={`m-${id}`} class={`call-notice ${l.kind}`} role="note">
-      <span aria-hidden="true">{l.kind === "missed" ? "📵" : "📞"}</span>
+      <Phone tone={l.kind === "missed" ? "missed" : "ok"} />
       <span>{l.text}</span>
       <span class="muted">{timeFmt.format(c.at)}</span>
       {l.kind !== "missed" && l.kind !== "done" && (inCall(c) || all) && S.myRole.value !== "reader" &&
@@ -2072,17 +2069,9 @@ function MsgBody({
             </button>
           )}
           {hasConnectors() && !m.del && !m.sealed && !!m.text && (
-            <>
-              <button class="icon" title={`Add to my ${CALENDAR}`} aria-label="Add this to my calendar" onClick={() => startAction("event", conv.id, m.text)}>
-                📅
-              </button>
-              <button class="icon" title={`Email this from my ${MAIL}`} aria-label="Email this message" onClick={() => startAction("mail", conv.id, m.text)}>
-                ✉️
-              </button>
-              <button class="icon" title="Use this message with any of your connectors" aria-label="Use this message with a connector" onClick={() => startAction("any", conv.id, m.text)}>
-                🔌
-              </button>
-            </>
+            <button class="icon" title="Use connectors with this message" aria-label="Use connectors with this message" onClick={() => startAction("any", conv.id, m.text)}>
+              🔌
+            </button>
           )}
           {canAct && onThread && (
             <button class="icon" title="Reply in thread" aria-label="Reply in thread" onClick={onThread}>

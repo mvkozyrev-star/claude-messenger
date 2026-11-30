@@ -5,11 +5,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" />
     <script type="application/json" id="cm-config">{"url": ""}</script>
     <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications", "menu-bar"]}</script>
-    <link rel="modulepreload" crossorigin href="./assets/app-core-BFrS30rA.js">
-    <link rel="modulepreload" crossorigin href="./assets/app-features-Ci4zaVk0.js">
-    <link rel="modulepreload" crossorigin href="./assets/app-ui-i9zi_PAD.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-core-kYpIOM35.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-features-CLZFdjoO.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-ui-Ds4ydp10.js">
     <link rel="modulepreload" crossorigin href="./assets/platform-BxDNVfYQ.js">
-    <link rel="modulepreload" crossorigin href="./assets/spike-3hzcS99M.js">
+    <link rel="modulepreload" crossorigin href="./assets/spike-BtFa2EQ2.js">
     <style>
 /* Messenger layout. Colour tokens and base controls come from styles.css. */
 :root {
@@ -18,6 +18,9 @@
   --active: #d8e8ef;
   --side: #eef3f5;
   --online: #1d9a5c;
+  --call-green: #16a34a;
+  --call-red: #e0262b;
+  --call-off: #9aa4aa;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -26,6 +29,9 @@
     --active: #22404c;
     --side: #121d22;
     --online: #5fd39a;
+    --call-green: #4ade80;
+    --call-red: #ff4d52;
+    --call-off: #7d878d;
   }
 }
 :root[data-theme="dark"] {
@@ -34,6 +40,9 @@
   --active: #22404c;
   --side: #121d22;
   --online: #5fd39a;
+  --call-green: #4ade80;
+  --call-red: #ff4d52;
+  --call-off: #7d878d;
 }
 
 html.is-app,
@@ -1077,7 +1086,7 @@ button.danger:disabled {
   border-radius: 6px;
   padding: 4px 6px;
   font-size: 0.85rem;
-  opacity: 0.55;
+  opacity: 0.9;
 }
 .side-call:hover,
 .side-call:focus-visible,
@@ -1170,7 +1179,7 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
 /* Status (version 26) */
 .dot.st-online { background: var(--online); border-color: var(--online); }
 .dot.st-away { background: var(--warn); border-color: var(--warn); }
-.dot.st-busy, .dot.st-call { background: var(--fail); border-color: var(--fail); }
+.dot.st-busy, .dot.st-call { background: var(--call-red); border-color: var(--call-red); box-shadow: 0 0 0 1px var(--call-red); }
 .dot.st-offline { background: #9aa4aa; border-color: #9aa4aa; }
 .my-status { display: inline-flex; align-items: center; gap: 4px; }
 .my-status select { font-size: 0.78rem; padding: 1px 2px; max-width: 150px; }
@@ -1397,6 +1406,13 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
   text-align: center;
   flex: none;
 }
+
+/* Phone icon (version 51): green for calls, red for missed ones, gray when the person is offline. */
+.phone { display: inline-block; vertical-align: -0.15em; flex: none; }
+.phone-ok { color: var(--call-green); }
+.phone-missed { color: var(--call-red); }
+.phone-off { color: var(--call-off); }
+.call-notice.missed { color: var(--call-red); }
 /* Layout: one readable column of check rows, then live panels; a
    test sheet more than a dashboard. */
 :root {
@@ -1577,4 +1593,4 @@ a { color: var(--accent); }
 /*$vite$:1*/
 </style>
 <div id="app"></div>
-<script type="module" src="./assets/index-CKjD71JJ.js"></script>
+<script type="module" src="./assets/index-B-EkpXM1.js"></script>

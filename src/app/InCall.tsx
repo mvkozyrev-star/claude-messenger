@@ -4,6 +4,7 @@ import { useEffect, useRef } from "preact/hooks";
 import * as S from "./store";
 import { live, leave, toggle } from "./incall";
 import { joinLink, toBrowser } from "./call";
+import { Phone } from "./Phone";
 
 function Video({ stream, muted, mirror }: { stream: MediaStream | null; muted?: boolean; mirror?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -26,7 +27,7 @@ export function InCall() {
   return (
     <div class="incall" role="dialog" aria-label={`Call in ${title}`}>
       <div class="incall-head">
-        <strong>📞 {title}</strong>
+        <strong><Phone /> {title}</strong>
         <span class="small">{n === 0 ? "Waiting for the others to join…" : `${n + 1} in the call`}</span>
       </div>
       <div class={`incall-grid n${Math.min(n + 1, 6)}`}>
