@@ -243,7 +243,7 @@ function Sidebar() {
 function MyStatus() {
   const st = myStatus.value;
   return (
-    <label class="my-status" title="Your status">
+    <label class={`my-status st-text st-${st}`} title="Your status">
       <span class={`dot st-${st}`} aria-hidden="true" />
       <select
         aria-label="Your status"
@@ -265,7 +265,7 @@ function PersonRow({ u, reader, children }: { u: string; reader: boolean; childr
       <button class="side-item" disabled={reader && !S.convs.value[S.dmIdWith(u)]} onClick={() => S.openConv(S.openDm(u))}>
         <StatusDot uid={u} />
         <span class="grow">{S.nameOf(u)}</span>
-        {statusOf(u) !== "offline" && statusOf(u) !== "online" && <span class="tag">{STATUS_LABEL[statusOf(u)]}</span>}
+        {statusOf(u) !== "offline" && statusOf(u) !== "online" && <span class={`tag st-text st-${statusOf(u)}`}>{STATUS_LABEL[statusOf(u)]}</span>}
         {S.roleOf(u) !== "member" && <span class="tag">{roleLabel(S.roleOf(u))}</span>}
         {S.names.value[u]?.guest && <span class="tag">guest</span>}
       </button>
@@ -1757,7 +1757,12 @@ function ConvView({ conv }: { conv: Conv }) {
               ? "Only you and Claude. Each answer uses your Claude usage"
               : conv.kind === "group"
                 ? `${conv.members.length} member${conv.members.length === 1 ? "" : "s"}${conv.claude ? " and Claude" : ""}`
-                : `${STATUS_LABEL[statusOf(others[0] ?? "")]}${conv.claude ? " · Claude is here" : ""}`}
+                : (
+                  <>
+                    <span class={`st-text st-${statusOf(others[0] ?? "")}`}>{STATUS_LABEL[statusOf(others[0] ?? "")]}</span>
+                    {conv.claude ? " · Claude is here" : ""}
+                  </>
+                )}
             {(
               <>
                 {" · "}

@@ -5,11 +5,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" />
     <script type="application/json" id="cm-config">{"url": ""}</script>
     <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications", "menu-bar"]}</script>
-    <link rel="modulepreload" crossorigin href="./assets/app-core-BB8VP-R_.js">
-    <link rel="modulepreload" crossorigin href="./assets/app-features-DdNCOji3.js">
-    <link rel="modulepreload" crossorigin href="./assets/app-ui-ByQ00vHr.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-core-DRBIpu3g.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-features-BcvLm0rz.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-ui-C5zyjW4_.js">
     <link rel="modulepreload" crossorigin href="./assets/platform-BxDNVfYQ.js">
-    <link rel="modulepreload" crossorigin href="./assets/spike-BMJ6KIke.js">
+    <link rel="modulepreload" crossorigin href="./assets/spike-z_FvZsiS.js">
     <style>
 /* Messenger layout. Colour tokens and base controls come from styles.css. */
 :root {
@@ -1420,6 +1420,13 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
 .fold-arrow { width: 0.9em; display: inline-block; }
 .fold-count { font-weight: 400; }
 .side-title .badge { margin-left: auto; text-transform: none; letter-spacing: 0; }
+/* Status words take their lamp's colour (version 51). */
+.st-text.st-online { color: var(--online); }
+.st-text.st-away { color: var(--warn); }
+.st-text.st-busy, .st-text.st-call { color: var(--call-red); }
+.st-text.st-offline { color: var(--call-off); }
+.tag.st-text { border-color: currentColor; }
+.my-status.st-text select { color: inherit; }
 /* Layout: one readable column of check rows, then live panels; a
    test sheet more than a dashboard. */
 :root {
@@ -1600,4 +1607,4 @@ a { color: var(--accent); }
 /*$vite$:1*/
 </style>
 <div id="app"></div>
-<script type="module" src="./assets/index-Cy4NWCwB.js"></script>
+<script type="module" src="./assets/index-CZutgunH.js"></script>

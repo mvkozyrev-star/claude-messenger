@@ -2924,9 +2924,9 @@ function watchVersion(db) {
 	const ref = db.doc("meta/app");
 	const take = (v) => {
 		const n = Number(v?.v ?? 0) || 0;
-		if (n > 51) newerVersion.value = n;
-		else if (n < 51 && me.value?.canStore) ref.set({
-			v: 51,
+		if (n > 52) newerVersion.value = n;
+		else if (n < 52 && me.value?.canStore) ref.set({
+			v: 52,
 			at: Date.now()
 		}).catch(() => {});
 	};

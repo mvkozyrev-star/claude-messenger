@@ -1407,3 +1407,10 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
 .fold-arrow { width: 0.9em; display: inline-block; }
 .fold-count { font-weight: 400; }
 .side-title .badge { margin-left: auto; text-transform: none; letter-spacing: 0; }
+/* Status words take their lamp's colour (version 51). */
+.st-text.st-online { color: var(--online); }
+.st-text.st-away { color: var(--warn); }
+.st-text.st-busy, .st-text.st-call { color: var(--call-red); }
+.st-text.st-offline { color: var(--call-off); }
+.tag.st-text { border-color: currentColor; }
+.my-status.st-text select { color: inherit; }
