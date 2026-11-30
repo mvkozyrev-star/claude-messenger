@@ -65,31 +65,3 @@ describe("in-app call setup", () => {
     await expect(unsealSignal(s, b.key)).rejects.toBeTruthy();
   });
 });
-
-import { cleanRelay, cleanRelays, relayFragment, splitUrls } from "../src/app/relays";
-
-describe("call relays", () => {
-  it("keeps good relays and drops bad ones", () => {
-    expect(cleanRelay({ name: "Metered", urls: ["turn:global.relay.metered.ca:80", "stun:x.org:3478", "turns:global.relay.metered.ca:443?transport=tcp"], username: "u", credential: "p" })).toEqual({
-      name: "Metered",
-      urls: ["turn:global.relay.metered.ca:80", "turns:global.relay.metered.ca:443?transport=tcp"],
-      username: "u",
-      credential: "p",
-    });
-    expect(cleanRelay({ name: "M", credentialsUrl: "https://app.metered.live/api/v1/turn/credentials?apiKey=abc" })).not.toBeNull();
-    expect(cleanRelay({ name: "M", credentialsUrl: "http://app.metered.live/x" })).toBeNull();
-    expect(cleanRelay({ name: "M", urls: "turn:a.org:3478", username: "u" })).toBeNull();
-    expect(cleanRelay({ name: "", urls: "turn:a.org:3478", username: "u", credential: "p" })).toBeNull();
-    expect(cleanRelays(Array.from({ length: 12 }, (_, i) => ({ name: `r${i}`, urls: "turn:a.org:3478", username: "u", credential: "p" })))).toHaveLength(8);
-  });
-  it("splits addresses and makes a link-safe fragment", () => {
-    expect(splitUrls("turn:a.org:80, turns:a.org:443?transport=tcp\nturn:b.org:3478")).toHaveLength(3);
-    const list = [{ name: "Xirsys ü", urls: ["turn:a.org:3478"], username: "u+/=", credential: "p" }];
-    const t = relayFragment(list);
-    expect(t).toMatch(/^[A-Za-z0-9_-]+$/);
-    const b = t.replace(/-/g, "+").replace(/_/g, "/");
-    const back = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b + "===".slice((b.length + 3) % 4)), (c) => c.charCodeAt(0))));
-    expect(back).toEqual(list);
-    expect(relayFragment([])).toBe("");
-  });
-});

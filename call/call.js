@@ -118,27 +118,27 @@ function addRelays(list) {
     console.info("TURN relays", turnRank.map((r) => `${r.name} ${Math.round(r.ms)} ms`));
   });
 }
-// Relays come from three places: this page's own config, the call link ("&t=",
-// set in RoomTalk's Admin, Call relays), and Messenger's answer when it opened
-// this page. The link's copy is taken out of the address bar and kept for this
-// tab only, so a copied address doesn't carry them.
+// Relays come from two places: this page's own config, and the page's own server
+// (api/turn). That server keeps the Metered and Xirsys account keys in its
+// settings and hands out only short-lived relay passwords, so no account key is
+// ever in this page, in RoomTalk or in a call link.
 addRelays(TURN_LIST);
-(() => {
-  const m = /&t=([A-Za-z0-9_-]{1,6000})(?=&|$)/.exec(location.hash);
-  let list = null;
+async function serverRelays() {
+  if (location.protocol !== "https:") return;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 4000);
   try {
-    if (m) {
-      const b = m[1].replace(/-/g, "+").replace(/_/g, "/");
-      list = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b + "===".slice((b.length + 3) % 4)), (c) => c.charCodeAt(0))));
-      history.replaceState(null, "", location.href.replace(m[0], ""));
-      sessionStorage.setItem("rt-turn", JSON.stringify(list));
-    } else list = JSON.parse(sessionStorage.getItem("rt-turn") || "null");
+    const r = await fetch("api/turn", { signal: ctl.signal, cache: "no-store", credentials: "omit" });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j && Array.isArray(j.relays)) addRelays(j.relays);
   } catch {
-    list = null;
+  } finally {
+    clearTimeout(timer);
   }
-  addRelays(list);
-})();
-const turnSoon = () => Promise.race([turnReady, new Promise((r) => setTimeout(r, 2500))]);
+}
+turnReady = Promise.all([turnReady, serverRelays()]).then(() => {});
+const turnSoon = () => Promise.race([turnReady, new Promise((r) => setTimeout(r, 4000))]);
 /** ICE servers for relay number i (past the last: STUN only). */
 const iceFor = (i) => [...ICE, ...(turnRank[i] ? turnRank[i].servers : [])];
 const $ = (id) => document.getElementById(id);
@@ -354,7 +354,6 @@ window.addEventListener("message", (e) => {
     MSG_ORIGIN = e.origin;
     // Messenger knows who you are; a name typed here earlier is only a fallback.
     if (typeof m.name === "string" && m.name && !me.joined) $("name").value = m.name.slice(0, 40);
-    addRelays(m.turn);
   } else if (m.mc === "error") {
     // Messenger can't carry it (for example at Commenter access); the relays still do.
     messengerFailed = true;

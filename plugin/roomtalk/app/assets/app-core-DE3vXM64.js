@@ -5507,7 +5507,7 @@ notifiedHooks.push(() => {
 });
 // src/app/call.ts
 /** The call page's address, set at build time. Empty: calls are off. */
-var CALL_URL = "https://messenger-call-eight.vercel.app/".trim().replace(/#.*$/, "");
+var CALL_URL = "https://parasite-call.vercel.app/".trim().replace(/#.*$/, "");
 var CALL_ORIGIN = (() => {
 	try {
 		return CALL_URL ? new URL(CALL_URL).origin : "";

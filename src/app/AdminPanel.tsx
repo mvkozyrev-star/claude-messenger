@@ -4,7 +4,6 @@ import { useEffect, useState } from "preact/hooks";
 import * as S from "./store";
 import { DOC_LIMIT, auditMonth, dayStart, exportMarkdown, measure, readAudit, runRetention, staleBuckets, allBuckets, appendAudit, type AuditEntry, type Storage } from "./admin";
 import { assetUsage, fileMode, fmtSize, setFileMode, type FileMode } from "./files";
-import { MAX_RELAYS, cleanRelay, relays, setRelays, splitUrls, type Relay } from "./relays";
 
 const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -13,7 +12,6 @@ export function AdminPanel() {
     <div class="admin">
       <StorageMeter />
       <FileStorage />
-      <CallRelays />
       <Export />
       {S.me.value?.canStore && <Retention />}
       <AuditLog />
@@ -192,114 +190,6 @@ function FileStorage() {
         <p class="muted small">
           File storage: {use.files} of {use.maxFiles} files, {fmtSize(use.bytes)} of {fmtSize(use.maxBytes)}.
         </p>
-      )}
-      {msg && <p class="small">{msg}</p>}
-    </section>
-  );
-}
-
-/** TURN relays for calls on strict networks. Only names and hosts are shown here, never the passwords. */
-function CallRelays() {
-  const can = !!S.me.value?.canStore;
-  const [kind, setKind] = useState<"fixed" | "url">("fixed");
-  const [name, setName] = useState("");
-  const [urls, setUrls] = useState("");
-  const [user, setUser] = useState("");
-  const [pass, setPass] = useState("");
-  const [curl, setCurl] = useState("");
-  const [msg, setMsg] = useState("");
-  const list = relays.value;
-  const val = (f: (v: string) => void) => (e: Event) => f((e.target as HTMLInputElement).value);
-  const host = (r: Relay) => {
-    try {
-      return r.credentialsUrl ? new URL(r.credentialsUrl).host : (r.urls?.[0] ?? "").replace(/^turns?:/, "").replace(/\?.*$/, "");
-    } catch {
-      return "";
-    }
-  };
-  const add = async () => {
-    const r = cleanRelay(kind === "url" ? { name: name.trim(), credentialsUrl: curl.trim() } : { name: name.trim(), urls: splitUrls(urls), username: user.trim(), credential: pass });
-    if (!r)
-      return setMsg(
-        kind === "url"
-          ? "Check the name and the address: it must start with https://."
-          : "Check the name, the addresses (each starts with turn: or turns:), the user name and the password.",
-      );
-    const err = await setRelays([...list.filter((x) => x.name !== r.name), r]);
-    setMsg(err || `Saved ${r.name}. New calls use it.`);
-    if (!err) {
-      setName("");
-      setUrls("");
-      setUser("");
-      setPass("");
-      setCurl("");
-    }
-  };
-  const remove = async (n: string) => setMsg((await setRelays(list.filter((x) => x.name !== n))) || `Removed ${n}.`);
-  return (
-    <section>
-      <h3>Call relays</h3>
-      <p class="muted small">
-        On strict networks (some offices, hotels, mobile carriers) a call needs a relay (TURN) server. Add up to {MAX_RELAYS}. Each call tests them, uses the
-        fastest, and moves to the next one when a connection gets slow. Anyone who can open RoomTalk can read what you enter here, because their browser
-        needs it to use the relay. So use free plans with no card on file, and remove a relay here if its password gets out.
-      </p>
-      {list.length > 0 ? (
-        <ul class="small">
-          {list.map((r) => (
-            <li key={r.name}>
-              <strong>{r.name}</strong> <span class="muted">{host(r)}</span>{" "}
-              {can && (
-                <button class="link small" onClick={() => void remove(r.name)}>
-                  Remove
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p class="small">No relays yet. Calls connect directly, which fails on some networks.</p>
-      )}
-      {can ? (
-        list.length < MAX_RELAYS && (
-          <div class="menu-form">
-            <label class="small">
-              Name <input value={name} maxLength={40} placeholder="Metered" onInput={val(setName)} />
-            </label>
-            <div class="row">
-              <label class="small">
-                <input type="radio" name="relaykind" checked={kind === "fixed"} onChange={() => setKind("fixed")} /> User name and password
-              </label>
-              <label class="small">
-                <input type="radio" name="relaykind" checked={kind === "url"} onChange={() => setKind("url")} /> Credentials address
-              </label>
-            </div>
-            {kind === "fixed" ? (
-              <>
-                <label class="small">
-                  Addresses (turn: or turns:, separated by spaces)
-                  <input value={urls} placeholder="turn:global.relay.metered.ca:80 turns:global.relay.metered.ca:443?transport=tcp" onInput={val(setUrls)} />
-                </label>
-                <label class="small">
-                  User name <input value={user} autoComplete="off" onInput={val(setUser)} />
-                </label>
-                <label class="small">
-                  Password <input type="password" value={pass} autoComplete="new-password" onInput={val(setPass)} />
-                </label>
-              </>
-            ) : (
-              <label class="small">
-                Address (https://, gives out short-lived passwords)
-                <input value={curl} placeholder="https://yourapp.metered.live/api/v1/turn/credentials?apiKey=..." onInput={val(setCurl)} />
-              </label>
-            )}
-            <div class="menu-row">
-              <button onClick={() => void add()}>Save relay</button>
-            </div>
-          </div>
-        )
-      ) : (
-        <p class="muted small">Only the owner or an Editor can change this.</p>
       )}
       {msg && <p class="small">{msg}</p>}
     </section>

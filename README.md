@@ -44,24 +44,26 @@ This fork (ParasiteMessenger) changes how RoomTalk stores and secures data. It u
 - **Desktop notifications** for new messages: the desktop app's own notifications, or the browser's when RoomTalk runs in a browser tab.
 - **Keeping a room saving (version 50).** Claude lets only the owner and Editors write to an artifact's database. The database's `{self}` rules let a person write their own records only at the Contributor level ("Can interact") inside the owner's organization; people on personal accounts or from another organization get read-only access, and Claude never lets read-only access write. So the one free way to keep a room saving while you're away is to share RoomTalk as **Can edit** with one or two people you trust. An Editor can also change or delete the app and publish a new version of it. The Invite dialog says so.
 - **Call page as an installed app (version 50).** The call page has a web app manifest and a service worker. Install it from the **Install as an app** button on the call page (Chrome or Edge), then turn on **Open supported links** in the app's settings (`chrome://apps`, right-click RoomTalk call, App settings). Call links then open in their own window with no tabs or address bar. Such a window has no link back to RoomTalk, so the call setup goes through the public relays, which are now on in this fork (see below).
-- **TURN relays with automatic switching (version 50).** The call page takes up to 8 TURN relays in `call-config`. It tests each one when it opens and uses the fastest. Every 4 seconds it checks each connection; if the round trip stays above 0.4 s or packet loss above 8%, it moves that connection to a relay only, then to the next relay, and after the last one back to STUN only. A connection that fails starts again on the next route.
+- **TURN relays with automatic switching (version 50).** The call page takes up to 8 TURN relays, from `call-config` and from its own server (see Call limits). It tests each one when it opens and uses the fastest. Every 4 seconds it checks each connection; if the round trip stays above 0.4 s or packet loss above 8%, it moves that connection to a relay only, then to the next relay, and after the last one back to STUN only. A connection that fails starts again on the next route.
 - **Bigger calls (version 50).** Calls take up to 12 people. Video quality drops as the call grows (1.2 Mbit/s at 2 people, 600 kbit/s up to 4, 300 kbit/s at lower resolution up to 6), and less again when the connection reports little bandwidth. With more than 6 people, everyone's camera pauses and sound goes on; cameras come back at 6 or fewer. A note at the top of the call says what happened and why.
 
 ### Call limits
 
 Calls go directly between people's devices (WebRTC). They use public STUN servers only, so:
 
-- On strict networks (some offices, hotels, mobile carriers) people may not connect without a TURN relay. The page supports several, but none is set yet: every free one needs its own sign-up. Free tiers found on 2026-11-30:
+- On strict networks (some offices, hotels, mobile carriers) people may not connect without a TURN relay. The fork's call page gets relays from its own small server, `call/api/turn.js` on Vercel (project `parasite-call`). The Metered and Xirsys account keys are kept only in that project's **Settings, Environment Variables**, which only you can see. The server uses them to get relay passwords that expire within hours and gives the call page only those. The keys are never in RoomTalk, in the artifact, in a call link or in the page. Anyone who can open the call page can get one of the short-lived passwords, so use free plans with no card on file; the worst case is that the free monthly amount runs out.
 
-  | Provider | Free amount | What it needs |
-  | --- | --- | --- |
-  | ExpressTURN | 1000 GB a month | An account (email); gives a fixed user name and password |
-  | Metered Open Relay | 20 GB a month | A free account; gives an API key for `credentialsUrl` |
-  | Cloudflare Realtime TURN | 1000 GB a month | A Cloudflare account with a card on file, and a small Worker to hand out credentials |
-  | Xirsys | 500 MB a month | A developer account, no card |
-  | Metered (paid plan's free tier) | 500 MB | An account |
+  To set them, open https://vercel.com, project **parasite-call**, **Settings**, **Environment Variables**, and add these (each for Production):
 
-  Add each as `{"name": "...", "urls": "turn:...", "username": "...", "credential": "..."}` or `{"name": "...", "credentialsUrl": "https://..."}` in `turn` in `call/index.html`. A fixed password in the page is readable by anyone who opens it; an address that hands out short-lived passwords (Metered) is safer.
+  | Name | Where to find the value |
+  | --- | --- |
+  | `METERED_DOMAIN` | Metered dashboard, **Developers**: the Metered domain, for example `myapp.metered.live` |
+  | `METERED_SECRET_KEY` | Same page: **Secret key**, **Reveal** |
+  | `XIRSYS_IDENT` | Xirsys dashboard, **Connect**, **Channel Credentials** card, **Dynamic** tab: `ident` |
+  | `XIRSYS_SECRET` | Same place: `secret` |
+  | `XIRSYS_CHANNEL` | Same place: `channel` (make one in the **Channel** card with the plus button if there is none) |
+
+  Then redeploy once (**Deployments**, the latest one, **...**, **Redeploy**), because new values only reach new deployments. Either provider can be left out. To check, open https://parasite-call.vercel.app/api/turn in a browser: `set` shows which providers are filled in, `relays` lists the short-lived passwords and `problems` says what failed. Free tiers found on 2026-11-30: Metered 500 MB a month (no card), Xirsys 500 MB a month (no card).
 - The public relays that carry call setup (a WebTorrent tracker and three MQTT brokers) are on in this fork. They see a hashed call id, each browser's network address and encrypted setup, never the call itself.
 - Every person sends their video to every other person. Above 6 people cameras pause; a bigger call with video for everyone needs a media server (an SFU such as LiveKit or mediasoup), which costs money to host.
 

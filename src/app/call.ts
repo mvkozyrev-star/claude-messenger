@@ -16,7 +16,6 @@ import * as S from "./store";
 import { inQuiet } from "./notify";
 import { startRingtone, stopRingtone } from "./ringtone";
 import { onCall } from "./status";
-import { relayFragment, relays } from "./relays";
 import { inAppActive, inAppCalls, inAppIn, joinInApp, leave as leaveInApp, setInAppOff } from "./incall";
 
 /** The call page's address, set at build time. Empty: calls are off. */
@@ -92,9 +91,7 @@ const pairCalls = new Set<string>();
 export function joinLink(secret: string, pair?: boolean, calling?: boolean): string {
   if (pair) pairCalls.add(secret);
   // "o=1": you're the one calling, so the call page plays the ringing tone until someone answers.
-  // "t=": the call relays from Admin, so a call page opened with no link back to Messenger can use them too.
-  const t = relayFragment(relays.value);
-  return `${callLink(secret)}&w=${markOf(secret)}${pairCalls.has(secret) ? "&p=1" : ""}${calling ? "&o=1" : ""}${t ? `&t=${t}` : ""}`;
+  return `${callLink(secret)}&w=${markOf(secret)}${pairCalls.has(secret) ? "&p=1" : ""}${calling ? "&o=1" : ""}`;
 }
 /**
  * A link that ends the call in the browser it opens in: the call page it loads
@@ -715,7 +712,7 @@ window.addEventListener("message", (e: MessageEvent) => {
   if (m.mc === "ready") {
     const secret = secretOfTag.get(m.tag);
     if (secret) setCallState(secret, "open");
-    src.postMessage({ mc: "ready", name: S.me.value ? S.nameOf(S.me.value.uid) : "", turn: relays.value }, CALL_ORIGIN);
+    src.postMessage({ mc: "ready", name: S.me.value ? S.nameOf(S.me.value.uid) : "" }, CALL_ORIGIN);
     return;
   }
   if (m.mc === "signal" && typeof m.data === "string" && m.data.length <= MAX_SIGNAL) {
