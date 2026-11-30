@@ -1,5 +1,5 @@
-import { $ as chatMode, $n as createPlatform, $t as retry, A as playChime, At as myRole, B as setInAppOff, Bn as a, Bt as outbox, C as myStatus, Cn as MODES, Ct as loadAllHistory, D as clearCustomRingtone, Dt as mentionsOf, E as statusOf, Et as me, F as setRingChoice, Fn as activeQuery, Ft as notifyPrefs, G as badgeUnread, Gn as CARD_KINDS, Gt as platform, Hn as isEmpty, Ht as peers, I as soundBlocked, In as fromTokens, It as notifyState, J as canRemove, Jn as REACTIONS, Jt as reactionsOf, K as canAsk, Kt as post, L as inAppCalls, Ln as toTokens, Lt as openClaudeChat, M as ringChoice, Mt as names, N as setCustomRingtone, Nt as newerVersion, O as customName, Ot as messagesOf, P as setMsgSound, Pt as notice, Q as catchUp, Qn as findLinks, Qt as renameGroup, R as inAppOff, Rn as Markdown, Rt as openConv, S as STATUS_LABEL, St as leave, T as statusChoice, Tt as markRead, U as askAboutMsg, Un as matches, Ut as people, V as addMembers, Vn as fold, W as asking, Wn as parseQuery, Wt as plainText, Xt as relayOnline, Y as canRenameGroup, Yn as ROLES, Yt as ready, Z as carried, Zn as classifyLink, Zt as removeMember, _ as joinLink, a as Phone, an as setNick, ar as A, b as ringing, c as callClicked, cn as setRole, cr as w, ct as dictation, d as callLinked, dn as toast, dt as editMsg, en as roleOf, et as claudeChat, f as callTarget, fn as toggleReact, ft as enableNotifications, g as inCall, gn as missingKeys, gt as givenName, h as endLink, hn as updateTray, ht as focusMsg, i as InCall, in as setClaude, ir as y, it as current, j as previewRingtone, jt as nameOf, k as msgSound, kt as myConvs, l as callEvent, ln as start, lr as $, lt as discard, m as endCall, mn as unreadOf, n as contacts, nn as searchQ, nt as convs, o as CALL_URL, or as T, ot as deleteGroup, p as callsIn, pn as typing, pt as encrypts, q as canDeleteGroup, qn as MAX_TEXT, r as removeContact, rn as setChatMode, rt as createGroup, s as answerRing, sn as setQuiet, sr as d, st as deleteMsg, t as addContact, tt as convTitle, u as callLine, ut as dmIdWith, v as personCallClicked, vt as install, w as setStatusChoice, wn as callsClaude, wt as loadHistory, x as stopRinging, xt as isOwnerUid, y as popCall, yt as installState, z as inAppPossible, zn as mentionName, zt as openDm } from "./app-core-DRBIpu3g.js";
-import { S as startAction, _ as listConnectors, a as isPreviewable, b as runTool, c as uploads, d as actionOpen, f as addEvent, g as inputOf, h as hasConnectors, i as fmtSize, l as CALENDAR, m as describe, n as dismissUpload, o as loadFile, p as addresses, r as download, s as sendFile, t as AdminPanel, u as MAIL, v as plain, x as sendMail, y as prefill } from "./app-features-BcvLm0rz.js";
+import { $ as addMembers, $n as findLinks, $t as post, A as personCallClicked, At as leave, B as customName, Bn as toTokens, Bt as names, C as callLinked, Ct as encrypts, D as endLink, Dn as callsClaude, Dt as install, E as endCall, En as MODES, Et as givenName, F as myStatus, Ft as mentionsOf, G as setCustomRingtone, Gn as isEmpty, Gt as openClaudeChat, H as playChime, Hn as mentionName, Ht as notice, I as setStatusChoice, It as messagesOf, J as soundBlocked, Jn as CARD_KINDS, Jt as outbox, K as setMsgSound, Kn as matches, Kt as openConv, L as statusChoice, Lt as myConvs, M as ringing, Mt as loadHistory, N as stopRinging, Nt as markRead, O as inCall, Ot as installState, P as STATUS_LABEL, Pt as me, Q as setInAppOff, Qn as classifyLink, Qt as platform, R as statusOf, Rn as activeQuery, Rt as myRole, S as callLine, St as enableNotifications, T as callsIn, Tt as focusMsg, U as previewRingtone, Un as a, Ut as notifyPrefs, V as msgSound, Vn as Markdown, Vt as newerVersion, W as ringChoice, Wn as fold, Wt as notifyState, X as inAppOff, Xn as REACTIONS, Xt as people, Y as inAppCalls, Yn as MAX_TEXT, Yt as peers, Z as inAppPossible, Zn as ROLES, Zt as plainText, _ as Phone, _n as unreadOf, _t as deleteMsg, a as openPicture, an as retry, ar as y, at as canDeleteGroup, b as callClicked, bt as dmIdWith, c as download, cn as setChatMode, cr as d, ct as carried, d as isPreviewable, dn as setQuiet, dt as claudeChat, en as reactionsOf, er as createPlatform, f as loadFile, fn as setRole, ft as convTitle, g as InCall, gn as typing, gt as deleteGroup, h as uploads, hn as toggleReact, ht as current, i as Viewer, in as renameGroup, it as canAsk, j as popCall, jt as loadAllHistory, k as joinLink, kt as isOwnerUid, ln as setClaude, lr as w, lt as catchUp, mn as toast, mt as createGroup, n as contacts, nn as relayOnline, nt as asking, on as roleOf, or as A, ot as canRemove, p as sendFile, pn as start, pt as convs, q as setRingChoice, qn as parseQuery, qt as openDm, r as removeContact, rn as removeMember, rt as badgeUnread, s as dismissUpload, sn as searchQ, sr as T, st as canRenameGroup, t as addContact, tn as ready, tt as askAboutMsg, u as fmtSize, un as setNick, ur as $, ut as chatMode, v as CALL_URL, vn as updateTray, vt as dictation, w as callTarget, x as callEvent, xt as editMsg, y as answerRing, yn as missingKeys, yt as discard, z as clearCustomRingtone, zn as fromTokens, zt as nameOf } from "./app-core-1JSASVOQ.js";
+import { a as addEvent, c as hasConnectors, d as plain, f as prefill, h as startAction, i as actionOpen, l as inputOf, m as sendMail, n as CALENDAR, o as addresses, p as runTool, r as MAIL, s as describe, t as AdminPanel, u as listConnectors } from "./app-features-DqKpicnH.js";
 // src/platform/runtime.ts
 var CAP_NAMES = [
 	"db",
@@ -98,6 +98,7 @@ function App() {
 			/* @__PURE__ */ a(Toast, {}),
 			/* @__PURE__ */ a(Ring, {}),
 			/* @__PURE__ */ a(InCall, {}),
+			/* @__PURE__ */ a(Viewer, {}),
 			actionOpen.value?.kind === "any" && /* @__PURE__ */ a(ConnectorDialog, {}, `any${actionOpen.value.conv}${actionOpen.value.title}`),
 			actionOpen.value && actionOpen.value.kind !== "any" && /* @__PURE__ */ a(ActionDialog, {}, `${actionOpen.value.kind}${actionOpen.value.conv}${actionOpen.value.title}`)
 		]
@@ -197,7 +198,7 @@ function Sidebar() {
 							/* @__PURE__ */ a("span", {
 								class: "version",
 								title: "This page's version of RoomTalk",
-								children: ["v", 52]
+								children: ["v", 53]
 							})
 						]
 					}),
@@ -2260,7 +2261,36 @@ function ConvView({ conv }) {
 	const [aboutDm, setAboutDm] = d(false);
 	const [history, setHistory] = d("idle");
 	const [catching, setCatching] = d(false);
+	const [dropping, setDropping] = d(false);
 	const stick = T(true);
+	const canShare = myRole.value !== "reader";
+	const hasFiles = (e) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
+	const onDragOver = (e) => {
+		if (!canShare || !hasFiles(e)) return;
+		e.preventDefault();
+		if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+		if (!dropping) setDropping(true);
+	};
+	const onDragLeave = (e) => {
+		const to = e.relatedTarget;
+		if (!to || !e.currentTarget.contains(to)) setDropping(false);
+	};
+	const onDrop = (e) => {
+		setDropping(false);
+		if (!canShare || !hasFiles(e)) return;
+		e.preventDefault();
+		for (const f of Array.from(e.dataTransfer?.files ?? [])) sendFile(conv.id, f);
+	};
+	const onPaste = (e) => {
+		const files = Array.from(e.clipboardData?.files ?? []);
+		if (!canShare || files.length === 0) return;
+		e.preventDefault();
+		const stamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ").replace(":", ".");
+		for (const f of files) {
+			const named = /^image\.(png|jpe?g|gif|webp)$/i.test(f.name) ? new File([f], `Pasted image ${stamp}.${f.name.split(".").pop()}`, { type: f.type }) : f;
+			sendFile(conv.id, named);
+		}
+	};
 	A(() => {
 		const el = list.current;
 		if (el && stick.current) el.scrollTop = el.scrollHeight;
@@ -2303,9 +2333,18 @@ function ConvView({ conv }) {
 	let lastBy = "";
 	let lastT = 0;
 	return /* @__PURE__ */ a("main", {
-		class: "main",
+		class: `main ${dropping ? "dropping" : ""}`,
 		"aria-label": convTitle(conv),
+		onDragOver,
+		onDragLeave,
+		onDrop,
+		onPaste,
 		children: [
+			dropping && /* @__PURE__ */ a("div", {
+				class: "drop-zone",
+				"aria-hidden": "true",
+				children: /* @__PURE__ */ a("span", { children: ["Drop to share in ", convTitle(conv)] })
+			}),
 			/* @__PURE__ */ a("header", {
 				class: "conv-head",
 				children: [
@@ -3532,10 +3571,16 @@ function Attachment({ f }) {
 	return /* @__PURE__ */ a("div", {
 		class: "file",
 		children: [
-			preview && src && /* @__PURE__ */ a("img", {
-				class: "file-img",
-				src,
-				alt: f.name
+			preview && src && /* @__PURE__ */ a("button", {
+				class: "file-open",
+				title: "Open bigger",
+				"aria-label": `Open ${f.name} bigger`,
+				onClick: () => openPicture(f),
+				children: /* @__PURE__ */ a("img", {
+					class: "file-img",
+					src,
+					alt: f.name
+				})
 			}),
 			/* @__PURE__ */ a("div", {
 				class: "file-row",

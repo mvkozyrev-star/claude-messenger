@@ -13,6 +13,7 @@ import { inAppCalls, inAppOff, inAppPossible, setInAppOff } from "./incall";
 import { CALL_URL, answerRing, callClicked, popCall, endCall, endLink, inCall, callEvent, callLine, callLinked, joinLink, callsIn, callTarget, personCallClicked, ringing, stopRinging } from "./call";
 import { clearCustomRingtone, customName, msgSound, playChime, previewRingtone, ringChoice, setCustomRingtone, setMsgSound, setRingChoice, soundBlocked } from "./ringtone";
 import { Phone } from "./Phone";
+import { Viewer, openPicture } from "./Viewer";
 import { STATUS_LABEL, myStatus, setStatusChoice, statusChoice, statusOf, type StatusChoice } from "./status";
 import { addContact, contacts, removeContact } from "./contacts";
 import { CALENDAR, MAIL, actionOpen, addEvent, addresses, describe, hasConnectors, inputOf, listConnectors, plain, prefill, runTool, sendMail, startAction, type Field, type Outcome, type RunOutcome, type ServerInfo } from "./connectors";
@@ -94,6 +95,7 @@ export function App() {
       <Toast />
       <Ring />
       <InCall />
+      <Viewer />
       {actionOpen.value?.kind === "any" && <ConnectorDialog key={`any${actionOpen.value.conv}${actionOpen.value.title}`} />}
       {actionOpen.value && actionOpen.value.kind !== "any" && <ActionDialog key={`${actionOpen.value.kind}${actionOpen.value.conv}${actionOpen.value.title}`} />}
     </div>
@@ -1755,7 +1757,37 @@ function ConvView({ conv }: { conv: Conv }) {
   const [aboutDm, setAboutDm] = useState(false);
   const [history, setHistory] = useState<"idle" | "loading" | "done">("idle");
   const [catching, setCatching] = useState(false);
+  const [dropping, setDropping] = useState(false);
   const stick = useRef(true);
+  // Files dragged onto the chat, or pictures pasted with Ctrl+V, are shared like the 📎 button does.
+  const canShare = S.myRole.value !== "reader";
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
+  const onDragOver = (e: DragEvent) => {
+    if (!canShare || !hasFiles(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    if (!dropping) setDropping(true);
+  };
+  const onDragLeave = (e: DragEvent) => {
+    const to = e.relatedTarget as Node | null;
+    if (!to || !(e.currentTarget as HTMLElement).contains(to)) setDropping(false);
+  };
+  const onDrop = (e: DragEvent) => {
+    setDropping(false);
+    if (!canShare || !hasFiles(e)) return;
+    e.preventDefault();
+    for (const f of Array.from(e.dataTransfer?.files ?? [])) void F.sendFile(conv.id, f);
+  };
+  const onPaste = (e: ClipboardEvent) => {
+    const files = Array.from(e.clipboardData?.files ?? []);
+    if (!canShare || files.length === 0) return;
+    e.preventDefault();
+    const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", ".");
+    for (const f of files) {
+      const named = /^image\.(png|jpe?g|gif|webp)$/i.test(f.name) ? new File([f], `Pasted image ${stamp}.${f.name.split(".").pop()}`, { type: f.type }) : f;
+      void F.sendFile(conv.id, named);
+    }
+  };
 
   useEffect(() => {
     const el = list.current;
@@ -1809,7 +1841,12 @@ function ConvView({ conv }: { conv: Conv }) {
   let lastT = 0;
 
   return (
-    <main class="main" aria-label={S.convTitle(conv)}>
+    <main class={`main ${dropping ? "dropping" : ""}`} aria-label={S.convTitle(conv)} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop} onPaste={onPaste}>
+      {dropping && (
+        <div class="drop-zone" aria-hidden="true">
+          <span>Drop to share in {S.convTitle(conv)}</span>
+        </div>
+      )}
       <header class="conv-head">
         <button class="icon back" onClick={() => S.openConv(null)} aria-label="Back to conversations">
           ‹
@@ -2809,7 +2846,11 @@ function Attachment({ f }: { f: FileRef }) {
   };
   return (
     <div class="file">
-      {preview && src && <img class="file-img" src={src} alt={f.name} />}
+      {preview && src && (
+        <button class="file-open" title="Open bigger" aria-label={`Open ${f.name} bigger`} onClick={() => openPicture(f)}>
+          <img class="file-img" src={src} alt={f.name} />
+        </button>
+      )}
       <div class="file-row">
         <span class="file-name" title={f.name}>
           📄 {f.name}

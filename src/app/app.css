@@ -1423,3 +1423,66 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
 .side-gear { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--muted); padding: 6px 8px; border-radius: 6px; font-size: 0.88rem; }
 .side-gear span { font-size: 1.15rem; line-height: 1; }
 .side-gear:hover, .side-gear:focus-visible, .side-gear[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+/* Pictures open large in the page, and files can be dropped on a chat (version 53). */
+.file-open { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; max-width: 100%; }
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgb(0 0 0 / 0.86);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 56px 24px;
+}
+.viewer-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; box-shadow: 0 10px 40px rgb(0 0 0 / 0.5); }
+.viewer-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  color: #fff;
+}
+.viewer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
+.viewer-count { color: rgb(255 255 255 / 0.7); }
+.viewer-bar button { color: #fff; background: rgb(255 255 255 / 0.12); border-color: rgb(255 255 255 / 0.25); }
+.viewer-x { font-size: 1.5rem; line-height: 1; width: 36px; height: 36px; }
+.viewer-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 64px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  font-size: 2rem;
+  cursor: pointer;
+}
+.viewer-nav:hover { background: rgb(255 255 255 / 0.25); }
+.viewer-nav.prev { left: 6px; }
+.viewer-nav.next { right: 6px; }
+.viewer-wait, .viewer-msg { color: #fff; }
+.viewer-msg { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 0.85rem; }
+@media (max-width: 640px) { .viewer { padding: 56px 8px 16px; } }
+.main { position: relative; }
+.drop-zone {
+  position: absolute;
+  inset: 8px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--accent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--ink);
+  font-weight: 600;
+  pointer-events: none;
+}
+.drop-zone span { background: var(--surface); padding: 8px 14px; border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); }
