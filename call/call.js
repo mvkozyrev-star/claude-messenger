@@ -91,24 +91,53 @@ async function probeRelay(servers) {
     pc.close();
   }
 }
-const turnReady = TURN_LIST.length
-  ? Promise.all(
-      TURN_LIST.map(async (t) => {
-        try {
-          const servers = await loadRelay(t);
-          if (!servers.length) return null;
-          const ms = await probeRelay(servers);
-          return ms < Infinity ? { name: String(t.name || "relay").slice(0, 40), servers, ms } : null;
-        } catch {
-          return null;
-        }
-      }),
-    ).then((rs) => {
-      turnRank = rs.filter(Boolean).sort((a, b) => a.ms - b.ms);
-      if (TURN_LIST.length) console.info("TURN relays", turnRank.map((r) => `${r.name} ${Math.round(r.ms)} ms`));
-    })
-  : Promise.resolve();
-/** Wait for the probes, but never long: a call starts on STUN while they finish. */
+const turnKey = (t) => JSON.stringify([t.urls || null, t.username || null, t.credentialsUrl || null]);
+const turnSeen = new Set();
+let turnReady = Promise.resolve();
+async function rankOne(t) {
+  try {
+    const servers = await loadRelay(t);
+    if (!servers.length) return null;
+    const ms = await probeRelay(servers);
+    return ms < Infinity ? { name: String(t.name || "relay").slice(0, 40), servers, ms } : null;
+  } catch {
+    return null;
+  }
+}
+/** Test relays we haven't seen yet and add the working ones to the ranking (8 at most in all). */
+function addRelays(list) {
+  const fresh = [];
+  for (const t of Array.isArray(list) ? list : []) {
+    if (!t || typeof t !== "object" || turnSeen.size >= 8 || turnSeen.has(turnKey(t))) continue;
+    turnSeen.add(turnKey(t));
+    fresh.push(t);
+  }
+  if (!fresh.length) return;
+  turnReady = Promise.all([turnReady, Promise.all(fresh.map(rankOne))]).then(([, rs]) => {
+    turnRank = [...turnRank, ...rs.filter(Boolean)].sort((a, b) => a.ms - b.ms);
+    console.info("TURN relays", turnRank.map((r) => `${r.name} ${Math.round(r.ms)} ms`));
+  });
+}
+// Relays come from three places: this page's own config, the call link ("&t=",
+// set in RoomTalk's Admin, Call relays), and Messenger's answer when it opened
+// this page. The link's copy is taken out of the address bar and kept for this
+// tab only, so a copied address doesn't carry them.
+addRelays(TURN_LIST);
+(() => {
+  const m = /&t=([A-Za-z0-9_-]{1,6000})(?=&|$)/.exec(location.hash);
+  let list = null;
+  try {
+    if (m) {
+      const b = m[1].replace(/-/g, "+").replace(/_/g, "/");
+      list = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b + "===".slice((b.length + 3) % 4)), (c) => c.charCodeAt(0))));
+      history.replaceState(null, "", location.href.replace(m[0], ""));
+      sessionStorage.setItem("rt-turn", JSON.stringify(list));
+    } else list = JSON.parse(sessionStorage.getItem("rt-turn") || "null");
+  } catch {
+    list = null;
+  }
+  addRelays(list);
+})();
 const turnSoon = () => Promise.race([turnReady, new Promise((r) => setTimeout(r, 2500))]);
 /** ICE servers for relay number i (past the last: STUN only). */
 const iceFor = (i) => [...ICE, ...(turnRank[i] ? turnRank[i].servers : [])];
@@ -325,6 +354,7 @@ window.addEventListener("message", (e) => {
     MSG_ORIGIN = e.origin;
     // Messenger knows who you are; a name typed here earlier is only a fallback.
     if (typeof m.name === "string" && m.name && !me.joined) $("name").value = m.name.slice(0, 40);
+    addRelays(m.turn);
   } else if (m.mc === "error") {
     // Messenger can't carry it (for example at Commenter access); the relays still do.
     messengerFailed = true;
