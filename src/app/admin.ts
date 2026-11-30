@@ -1,7 +1,7 @@
 // Admin tools: storage meter, export, retention, audit log. Pure helpers
 // first (tested), then the parts that read and write the database.
 
-import type { DB } from "../platform/runtime";
+import type { AssetsCap, DB } from "../platform/runtime";
 import type { Bucket, Conv, Msg } from "./model";
 
 export const DOC_LIMIT = 25_000;
@@ -11,7 +11,7 @@ export interface AuditEntry {
   t: number;
   by: string;
   /** "delete" a message, "role" change, "retention" run, "group" deleted, "name" set for someone else. */
-  what: "delete" | "role" | "retention" | "group" | "name" | "rename";
+  what: "delete" | "role" | "retention" | "group" | "name" | "rename" | "remove";
   conv?: string;
   msg?: string;
   /** Whose message, or whose level. */
@@ -97,7 +97,7 @@ export function buildExport(
         continue;
       }
       if (m.ed) base.edited = true;
-      if (m.enc) {
+      if (m.enc || m.genc) {
         const p = open(id, m);
         if (!p) {
           messages.push({ ...base, encrypted: true, text: "[encrypted; this device has no key for it]" });
@@ -159,7 +159,7 @@ export interface Storage {
   oldestWeek: string | null;
 }
 
-const COLLECTIONS = ["conv", "b", "people", "pk", "f", "fc", "inbox", "audit", "members", "dms", "keys", "msg"];
+const COLLECTIONS = ["conv", "b", "people", "pk", "gk", "f", "fc", "inbox", "audit", "members", "dms", "keys", "msg"];
 
 /** Count documents and approximate their size (JSON length). */
 export async function measure(db: DB): Promise<Storage> {
@@ -206,7 +206,7 @@ export async function readAudit(db: DB, months: string[]): Promise<AuditEntry[]>
  * Delete buckets older than `days` days, and the files only they point to.
  * Returns how many buckets and files went.
  */
-export async function runRetention(db: DB, days: number, now: number): Promise<{ buckets: number; files: number }> {
+export async function runRetention(db: DB, days: number, now: number, assets?: AssetsCap | null): Promise<{ buckets: number; files: number }> {
   const all = await allBuckets(db);
   const gone = new Set(staleBuckets(all, days, now));
   const keepFiles = filesIn(all.filter((d) => !gone.has(d.id)).map((d) => d.b));
@@ -215,8 +215,10 @@ export async function runRetention(db: DB, days: number, now: number): Promise<{
   let files = 0;
   for (const f of dropFiles) {
     const ref = db.doc(`f/${f}`);
-    const parts = Number((await ref.get().catch(() => null))?.data()?.parts ?? 0);
+    const rec = (await ref.get().catch(() => null))?.data() as { parts?: unknown; asset?: unknown } | undefined;
+    const parts = Number(rec?.parts ?? 0);
     for (let k = 0; k < Math.min(parts, 200); k++) await db.doc(`fc/${f}.${k}`).delete().catch(() => {});
+    if (typeof rec?.asset === "string") await assets?.delete(rec.asset).catch(() => {});
     await ref.delete().catch(() => {});
     files++;
   }
@@ -227,18 +229,19 @@ export async function runRetention(db: DB, days: number, now: number): Promise<{
  * Delete a group with everything in it: its messages, the files shared there,
  * then the group itself (last, so a run that stops halfway can be repeated).
  */
-export async function deleteGroup(db: DB, conv: string): Promise<{ buckets: number; files: number }> {
+export async function deleteGroup(db: DB, conv: string, assets?: AssetsCap | null): Promise<{ buckets: number; files: number }> {
   const mine = (await allBuckets(db)).filter((d) => d.b.conv === conv);
   const files = new Set(filesIn(mine.map((d) => d.b)));
   const recs = await db.collection("f").get().catch(() => null);
   for (const d of recs?.docs ?? []) if ((d.data() as { conv?: unknown } | undefined)?.conv === conv) files.add(d.id);
   for (const f of files) {
     const ref = db.doc(`f/${f}`);
-    const rec = (await ref.get().catch(() => null))?.data() as { parts?: unknown; conv?: unknown } | undefined;
+    const rec = (await ref.get().catch(() => null))?.data() as { parts?: unknown; conv?: unknown; asset?: unknown } | undefined;
     // A file record names its chat; one that belongs to another chat stays.
     if (rec && rec.conv !== conv) continue;
     const parts = Number(rec?.parts ?? 0);
     for (let k = 0; k < Math.min(parts, 200); k++) await db.doc(`fc/${f}.${k}`).delete().catch(() => {});
+    if (typeof rec?.asset === "string") await assets?.delete(rec.asset).catch(() => {});
     await ref.delete().catch(() => {});
   }
   for (const d of mine) await db.doc(`b/${d.id}`).delete();

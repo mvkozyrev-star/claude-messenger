@@ -1,10 +1,10 @@
 {
-  "name": "roomtalk",
+  "name": "parasitemessenger",
   "owner": {
     "name": "Mikhail Kozyrev"
   },
   "metadata": {
-    "description": "RoomTalk, a messenger for Claude."
+    "description": "RoomTalk (ParasiteMessenger fork), a messenger for Claude."
   },
   "plugins": [
     {

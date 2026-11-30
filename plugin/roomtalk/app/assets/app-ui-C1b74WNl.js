@@ -1,5 +1,5 @@
-import { An as ROLES, At as renameGroup, B as dictation, Bn as T, Cn as isEmpty, Ct as plainText, D as canAsk, Dt as reactionsOf, E as badgeUnread, En as CARD_KINDS, F as createGroup, Ft as setChatMode, G as encrypts, Gt as toggleReact, H as dmIdWith, Hn as w, I as current, It as setNick, J as givenName, Jt as updateTray, Kt as typing, M as chatMode, Mn as classifyLink, Mt as roleOf, N as convTitle, Nn as findLinks, O as canDeleteGroup, On as MAX_TEXT, Ot as ready, P as convs, Pn as createPlatform, Pt as searchQ, R as deleteGroup, Rt as setQuiet, S as addMembers, Sn as fold, St as people, T as asking, Tn as parseQuery, Tt as post, U as editMsg, Un as $, V as discard, Vn as d, Vt as start, W as enableNotifications, Wt as toast, X as install, Yt as missingKeys, Z as installState, _ as setMsgSound, _n as fromTokens, _t as openConv, a as myStatus, at as me, bn as mentionName, c as statusChoice, ct as myConvs, d as customName, dt as names, et as isOwnerUid, f as msgSound, g as setCustomRingtone, gn as activeQuery, gt as notifyState, h as ringChoice, ht as notifyPrefs, i as STATUS_LABEL, in as callsClaude, it as markRead, j as catchUp, jt as retry, k as canRenameGroup, kn as REACTIONS, kt as relayOnline, l as statusOf, lt as myRole, m as previewRingtone, mt as notice, n as contacts, nn as MODES, nt as loadAllHistory, ot as mentionsOf, p as playChime, pt as newerVersion, q as focusMsg, qt as unreadOf, r as removeContact, rt as loadHistory, s as setStatusChoice, st as messagesOf, t as addContact, tt as leave, u as clearCustomRingtone, ut as nameOf, v as setRingChoice, vn as toTokens, vt as openDm, w as askAboutMsg, wn as matches, wt as platform, xn as a, xt as peers, y as soundBlocked, yn as Markdown, yt as outbox, z as deleteMsg, zn as A, zt as setRole } from "./app-core-KqkWDh31.js";
-import { A as callsIn, C as CALL_URL, D as callLine, E as callEvent, F as personCallClicked, I as popCall, L as ringing, M as endLink, N as inCall, O as callLinked, P as joinLink, R as stopRinging, S as startAction, T as callClicked, _ as listConnectors, a as isPreviewable, b as runTool, c as uploads, d as actionOpen, f as addEvent, g as inputOf, h as hasConnectors, i as fmtSize, j as endCall, k as callTarget, l as CALENDAR, m as describe, n as dismissUpload, o as loadFile, p as addresses, r as download, s as sendFile, t as AdminPanel, u as MAIL, v as plain, w as answerRing, x as sendMail, y as prefill } from "./app-features-DeY4aM1q.js";
+import { $ as convTitle, $t as searchQ, A as previewRingtone, At as names, B as addMembers, Bn as matches, Bt as people, C as setStatusChoice, Ct as markRead, D as customName, Dt as myConvs, E as clearCustomRingtone, Et as messagesOf, F as soundBlocked, Fn as Markdown, Ft as openConv, G as canAsk, Gn as REACTIONS, Gt as reactionsOf, H as askAboutMsg, Hn as CARD_KINDS, Ht as platform, I as inAppCalls, In as mentionName, It as openDm, J as canRenameGroup, Jn as classifyLink, Jt as removeMember, K as canDeleteGroup, Kn as ROLES, Kt as ready, L as inAppOff, Ln as a, Lt as outbox, M as setCustomRingtone, Mn as activeQuery, Mt as notice, N as setMsgSound, Nn as fromTokens, Nt as notifyPrefs, O as msgSound, Ot as myRole, P as setRingChoice, Pn as toTokens, Pt as notifyState, Q as chatMode, R as inAppPossible, Rn as fold, S as myStatus, St as loadHistory, T as statusOf, Tt as mentionsOf, U as asking, Ut as post, Vn as parseQuery, Vt as plainText, W as badgeUnread, Wn as MAX_TEXT, X as carried, Xn as createPlatform, Xt as retry, Yn as findLinks, Yt as renameGroup, Z as catchUp, Zt as roleOf, _ as personCallClicked, _t as installState, a as CALL_URL, an as start, ar as $, at as deleteMsg, b as stopRinging, bn as callsClaude, bt as leave, c as callEvent, cn as toggleReact, ct as dmIdWith, d as callTarget, dn as updateTray, dt as encrypts, en as setChatMode, et as convs, f as callsIn, fn as missingKeys, g as joinLink, gt as install, h as inCall, i as InCall, in as setRole, ir as w, it as deleteGroup, j as ringChoice, jt as newerVersion, k as playChime, kt as nameOf, l as callLine, ln as typing, lt as editMsg, m as endLink, mt as givenName, n as contacts, nr as T, nt as current, o as answerRing, ot as dictation, p as endCall, pt as focusMsg, q as canRemove, qt as relayOnline, r as removeContact, rn as setQuiet, rr as d, s as callClicked, sn as toast, st as discard, t as addContact, tn as setNick, tr as A, tt as createGroup, u as callLinked, un as unreadOf, ut as enableNotifications, v as popCall, w as statusChoice, wt as me, x as STATUS_LABEL, xt as loadAllHistory, y as ringing, yn as MODES, yt as isOwnerUid, z as setInAppOff, zn as isEmpty, zt as peers } from "./app-core-DdGZL1yr.js";
+import { S as startAction, _ as listConnectors, a as isPreviewable, b as runTool, c as uploads, d as actionOpen, f as addEvent, g as inputOf, h as hasConnectors, i as fmtSize, l as CALENDAR, m as describe, n as dismissUpload, o as loadFile, p as addresses, r as download, s as sendFile, t as AdminPanel, u as MAIL, v as plain, x as sendMail, y as prefill } from "./app-features-BS3VVY6O.js";
 // src/platform/runtime.ts
 var CAP_NAMES = [
 	"db",
@@ -97,6 +97,7 @@ function App() {
 			searching ? /* @__PURE__ */ a(SearchView, {}) : cur ? /* @__PURE__ */ a(ConvView, { conv: cur }, cur.id) : /* @__PURE__ */ a(Welcome, {}),
 			/* @__PURE__ */ a(Toast, {}),
 			/* @__PURE__ */ a(Ring, {}),
+			/* @__PURE__ */ a(InCall, {}),
 			actionOpen.value?.kind === "any" && /* @__PURE__ */ a(ConnectorDialog, {}, `any${actionOpen.value.conv}${actionOpen.value.title}`),
 			actionOpen.value && actionOpen.value.kind !== "any" && /* @__PURE__ */ a(ActionDialog, {}, `${actionOpen.value.kind}${actionOpen.value.conv}${actionOpen.value.title}`)
 		]
@@ -195,7 +196,7 @@ function Sidebar() {
 							/* @__PURE__ */ a("span", {
 								class: "version",
 								title: "This page's version of RoomTalk",
-								children: ["v", 48]
+								children: ["v", 49]
 							})
 						]
 					}),
@@ -468,7 +469,7 @@ function ConnectorDialog() {
 		...values,
 		[k]: v
 	});
-	const encrypted = convs.value[a$1.conv]?.kind === "dm" && encrypts(a$1.conv) && !!a$1.text;
+	const encrypted = encrypts(a$1.conv) && !!a$1.text;
 	return /* @__PURE__ */ a(Dialog, {
 		title: "Use a connector",
 		onClose: close,
@@ -661,7 +662,7 @@ function ActionDialog() {
 	const [out, setOut] = d(null);
 	const [sentAs, setSentAs] = d("event");
 	const val = (f) => (e) => f(e.target.value);
-	const encrypted = conv?.kind === "dm" && encrypts(a$2.conv) && !!a$2.text;
+	const encrypted = !!conv && encrypts(a$2.conv) && !!a$2.text;
 	const g = addresses(guests);
 	const t = addresses(to);
 	const c = addresses(cc);
@@ -1123,6 +1124,21 @@ function NotifySettings({ onClose }) {
 					})
 				] }),
 				/* @__PURE__ */ a(RingtoneSettings, {}),
+				inAppPossible() && /* @__PURE__ */ a("section", { children: [
+					/* @__PURE__ */ a("h3", { children: "Calls" }),
+					/* @__PURE__ */ a("label", {
+						class: "check",
+						children: [/* @__PURE__ */ a("input", {
+							type: "checkbox",
+							checked: !inAppOff.value,
+							onChange: (e) => setInAppOff(!e.target.checked)
+						}), "Run calls in this app window"]
+					}),
+					/* @__PURE__ */ a("p", {
+						class: "muted small",
+						children: "Turn this off to open calls in your browser instead."
+					})
+				] }),
 				/* @__PURE__ */ a("section", { children: [
 					/* @__PURE__ */ a("h3", { children: "Each chat" }),
 					/* @__PURE__ */ a("p", {
@@ -1566,7 +1582,7 @@ function Ring() {
 					where
 				] }), /* @__PURE__ */ a("span", {
 					class: "small",
-					children: [soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : "", "The call opens in its own window, or in your browser."]
+					children: [soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : "", inAppCalls() ? "The call opens right here." : "The call opens in its own window, or in your browser."]
 				})]
 			}),
 			/* @__PURE__ */ a("div", {
@@ -1821,9 +1837,10 @@ function SystemBar() {
 			!relayOnline.value && /* @__PURE__ */ a("p", {
 				class: "warn",
 				children: [
-					"The owner's app isn't open, so new messages can't be saved yet. They stay on this device",
-					pending ? ` (${pending} waiting)` : "",
-					" and send themselves when it opens."
+					"Nobody who can save messages (the owner or an Editor) has RoomTalk open, so new messages can't be saved yet. People here now still see them live. They stay on this device",
+					pending ? ` (${pending} yours waiting)` : "",
+					carried.value ? `, with ${carried.value} from others you heard,` : "",
+					" and are saved as soon as one of them opens RoomTalk, even if the sender has left by then."
 				]
 			}),
 			notifyState.value === "ask" && /* @__PURE__ */ a("button", {
@@ -2119,7 +2136,7 @@ function ConvView({ conv }) {
 						class: "grow",
 						children: [/* @__PURE__ */ a("h1", { children: conv.kind === "group" ? `# ${conv.name}` : convTitle(conv) }), /* @__PURE__ */ a("p", {
 							class: "muted small",
-							children: [conv.kind === "group" ? `${conv.members.length} member${conv.members.length === 1 ? "" : "s"}` : STATUS_LABEL[statusOf(others[0] ?? "")], conv.kind === "dm" && /* @__PURE__ */ a($, { children: [" · ", /* @__PURE__ */ a("button", {
+							children: [conv.kind === "group" ? `${conv.members.length} member${conv.members.length === 1 ? "" : "s"}` : STATUS_LABEL[statusOf(others[0] ?? "")], /* @__PURE__ */ a($, { children: [" · ", /* @__PURE__ */ a("button", {
 								class: "link small",
 								"aria-expanded": aboutDm,
 								onClick: () => setAboutDm(!aboutDm),
@@ -2167,16 +2184,16 @@ function ConvView({ conv }) {
 				conv,
 				onClose: () => setCatching(false)
 			}),
-			aboutDm && conv.kind === "dm" && /* @__PURE__ */ a("div", {
+			aboutDm && /* @__PURE__ */ a("div", {
 				class: "about-dm small",
 				children: [
-					encrypts(conv.id) ? /* @__PURE__ */ a("p", { children: [
+					encrypts(conv.id) && conv.kind === "group" ? /* @__PURE__ */ a("p", { children: "New messages here are encrypted on your device with this group's key, which only the members' devices hold. The app's database, and the page that saves messages, only hold scrambled text. When someone leaves or is taken out, the next message makes a new key, so they can't read what comes after." }) : encrypts(conv.id) ? /* @__PURE__ */ a("p", { children: [
 						"New messages here are encrypted on your device for ",
 						convTitle(conv),
 						"'s devices and yours. The app's database, and the owner's page that saves messages, only hold scrambled text."
 					] }) : /* @__PURE__ */ a("p", { children: [
 						"Messages here are not encrypted yet: ",
-						missingKeys(conv.members).map((u) => nameOf(u)).join(" and "),
+						missingKeys(conv.members).map((u) => nameOf(u)).join(", ") || "you",
 						" needs to open the latest version of RoomTalk once. After that, new messages are encrypted."
 					] }),
 					/* @__PURE__ */ a("p", {
@@ -2186,7 +2203,7 @@ function ConvView({ conv }) {
 					/* @__PURE__ */ a("p", {
 						class: "muted",
 						children: [
-							"Limits: who talks to whom, and when, is still visible. Files and reactions are not encrypted. Each device has its own key kept in that browser; if the browser's site data is cleared, that device can't read older encrypted messages. Up to ",
+							"Limits: who talks to whom, and when, is still visible. Files, reactions and posts shared from Claude are not encrypted. Someone who leaves keeps what they could already read. Each device has its own key kept in that browser; if the browser's site data is cleared, that device can't read older encrypted messages. Up to ",
 							4,
 							" devices per person."
 						]
@@ -2419,7 +2436,7 @@ function MsgBody({ conv, m, grouped = false, editing, setEditing, replies, onThr
 					}),
 					m.pending && !m.failed && /* @__PURE__ */ a("span", {
 						class: "muted small",
-						children: relayOnline.value ? "Sending…" : "Waiting for the owner's app to save it"
+						children: relayOnline.value ? "Sending…" : "Not saved yet: waiting for the owner or an Editor to open RoomTalk"
 					}),
 					m.failed && /* @__PURE__ */ a("span", {
 						class: "error small",
@@ -3340,7 +3357,7 @@ function Attachment({ f }) {
 			if (!live) return;
 			url = URL.createObjectURL(b);
 			setSrc(url);
-		}, () => live && setMsg("Couldn't load the picture."));
+		}, () => live && setMsg(f.asset ? "Couldn't load the picture: Claude didn't serve it to you (it may keep its file storage for the owner's organization)." : "Couldn't load the picture."));
 		return () => {
 			live = false;
 			if (url) URL.revokeObjectURL(url);
@@ -3352,7 +3369,7 @@ function Attachment({ f }) {
 		try {
 			setMsg(await download(f));
 		} catch {
-			setMsg("Couldn't load the file.");
+			setMsg(f.asset ? "Couldn't load the file: Claude didn't serve it to you (it may keep its file storage for the owner's organization). Ask an admin to check Admin, Files." : "Couldn't load the file.");
 		}
 		setBusy(false);
 	};
@@ -3501,6 +3518,12 @@ function Members({ conv, onClose, startDeleting }) {
 						names.value[u]?.guest && /* @__PURE__ */ a("span", {
 							class: "tag",
 							children: "guest"
+						}),
+						u !== uid && canRemove(conv.id) && /* @__PURE__ */ a("button", {
+							class: "link small",
+							title: "Takes them out of this group. New messages get a new key they don't have.",
+							onClick: () => removeMember(conv.id, u),
+							children: "Remove"
 						})
 					]
 				}, u))

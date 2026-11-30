@@ -20,11 +20,11 @@ RoomTalk is an independent project. It is not made, endorsed or supported by Ant
 **In Claude Code.** Send each line as its own message:
 
 ```
-/plugin marketplace add mvkozyrev-star/claude-messenger
+/plugin marketplace add mvkozyrev-star/ParasiteMessenger
 ```
 
 ```
-/plugin install roomtalk@roomtalk
+/plugin install roomtalk@parasitemessenger
 ```
 
 ```

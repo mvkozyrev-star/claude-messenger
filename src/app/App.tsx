@@ -7,6 +7,8 @@ import { fold, isEmpty, matches, parseQuery } from "./search";
 import { Markdown, mentionName } from "./markdown";
 import { activeQuery, fromTokens, toTokens, type Who } from "./mentions";
 import * as S from "./store";
+import { InCall } from "./InCall";
+import { inAppCalls, inAppOff, inAppPossible, setInAppOff } from "./incall";
 import { CALL_URL, answerRing, callClicked, popCall, endCall, endLink, inCall, callEvent, callLine, callLinked, joinLink, callsIn, callTarget, personCallClicked, ringing, stopRinging } from "./call";
 import { clearCustomRingtone, customName, msgSound, playChime, previewRingtone, ringChoice, setCustomRingtone, setMsgSound, setRingChoice, soundBlocked } from "./ringtone";
 import { STATUS_LABEL, myStatus, setStatusChoice, statusChoice, statusOf, type StatusChoice } from "./status";
@@ -89,6 +91,7 @@ export function App() {
       {searching ? <SearchView /> : cur ? <ConvView conv={cur} key={cur.id} /> : <Welcome />}
       <Toast />
       <Ring />
+      <InCall />
       {actionOpen.value?.kind === "any" && <ConnectorDialog key={`any${actionOpen.value.conv}${actionOpen.value.title}`} />}
       {actionOpen.value && actionOpen.value.kind !== "any" && <ActionDialog key={`${actionOpen.value.kind}${actionOpen.value.conv}${actionOpen.value.title}`} />}
     </div>
@@ -371,7 +374,7 @@ function ConnectorDialog() {
     setOut(r);
   };
   const setV = (k: string, v: string | boolean) => setValues({ ...values, [k]: v });
-  const encrypted = S.convs.value[a.conv]?.kind === "dm" && S.encrypts(a.conv) && !!a.text;
+  const encrypted = S.encrypts(a.conv) && !!a.text;
   return (
     <Dialog title="Use a connector" onClose={close}>
       {listErr && <p class="error small">{listErr}</p>}
@@ -520,7 +523,7 @@ function ActionDialog() {
   const [out, setOut] = useState<Outcome | null>(null);
   const [sentAs, setSentAs] = useState<"event" | "sent" | "draft">("event");
   const val = (f: (v: string) => void) => (e: Event) => f((e.target as HTMLInputElement).value);
-  const encrypted = conv?.kind === "dm" && S.encrypts(a.conv) && !!a.text;
+  const encrypted = !!conv && S.encrypts(a.conv) && !!a.text;
   const g = addresses(guests);
   const t = addresses(to);
   const c = addresses(cc);
@@ -814,6 +817,17 @@ function NotifySettings({ onClose }: { onClose: () => void }) {
         </section>
 
         <RingtoneSettings />
+
+        {inAppPossible() && (
+          <section>
+            <h3>Calls</h3>
+            <label class="check">
+              <input type="checkbox" checked={!inAppOff.value} onChange={(e) => setInAppOff(!(e.target as HTMLInputElement).checked)} />
+              Run calls in this app window
+            </label>
+            <p class="muted small">Turn this off to open calls in your browser instead.</p>
+          </section>
+        )}
 
         <section>
           <h3>Each chat</h3>
@@ -1188,7 +1202,7 @@ function Ring() {
         <span>
           <strong>{S.nameOf(r.by)}</strong> is calling{where}
         </span>
-        <span class="small">{soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : ""}The call opens in its own window, or in your browser.</span>
+        <span class="small">{soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : ""}{inAppCalls() ? "The call opens right here." : "The call opens in its own window, or in your browser."}</span>
       </div>
       <div class="ring-actions">
         <a class="btn primary" href={joinLink(r.secret, c?.kind === "dm")} target="_blank" rel="opener" onClick={(e) => (popCall(e, r.secret), answerRing())}>
@@ -1391,8 +1405,10 @@ function SystemBar() {
     <div class="sysbar">
       {!S.relayOnline.value && (
         <p class="warn">
-          The owner's app isn't open, so new messages can't be saved yet. They stay on this device{pending ? ` (${pending} waiting)` : ""} and send
-          themselves when it opens.
+          Nobody who can save messages (the owner or an Editor) has RoomTalk open, so new messages can't be saved yet. People here now still see them
+          live. They stay on this device{pending ? ` (${pending} yours waiting)` : ""}
+          {S.carried.value ? `, with ${S.carried.value} from others you heard,` : ""} and are saved as soon as one of them opens RoomTalk, even if the
+          sender has left by then.
         </p>
       )}
       {S.notifyState.value === "ask" && (
@@ -1663,7 +1679,7 @@ function ConvView({ conv }: { conv: Conv }) {
             {conv.kind === "group"
               ? `${conv.members.length} member${conv.members.length === 1 ? "" : "s"}`
               : STATUS_LABEL[statusOf(others[0] ?? "")]}
-            {conv.kind === "dm" && (
+            {(
               <>
                 {" · "}
                 <button class="link small" aria-expanded={aboutDm} onClick={() => setAboutDm(!aboutDm)}>
@@ -1698,16 +1714,22 @@ function ConvView({ conv }: { conv: Conv }) {
 
       {catching && <CatchUpPanel conv={conv} onClose={() => setCatching(false)} />}
 
-      {aboutDm && conv.kind === "dm" && (
+      {aboutDm && (
         <div class="about-dm small">
-          {S.encrypts(conv.id) ? (
+          {S.encrypts(conv.id) && conv.kind === "group" ? (
+            <p>
+              New messages here are encrypted on your device with this group's key, which only the members' devices hold. The app's database, and the
+              page that saves messages, only hold scrambled text. When someone leaves or is taken out, the next message makes a new key, so they can't read
+              what comes after.
+            </p>
+          ) : S.encrypts(conv.id) ? (
             <p>
               New messages here are encrypted on your device for {S.convTitle(conv)}'s devices and yours. The app's database, and the owner's page that saves
               messages, only hold scrambled text.
             </p>
           ) : (
             <p>
-              Messages here are not encrypted yet: {missingKeys(conv.members).map((u) => S.nameOf(u)).join(" and ")} needs to open the latest version of
+              Messages here are not encrypted yet: {missingKeys(conv.members).map((u) => S.nameOf(u)).join(", ") || "you"} needs to open the latest version of
               RoomTalk once. After that, new messages are encrypted.
             </p>
           )}
@@ -1716,7 +1738,8 @@ function ConvView({ conv }: { conv: Conv }) {
             sent unless you ask.
           </p>
           <p class="muted">
-            Limits: who talks to whom, and when, is still visible. Files and reactions are not encrypted. Each device has its own key kept in that browser; if
+            Limits: who talks to whom, and when, is still visible. Files, reactions and posts shared from Claude are not encrypted. Someone who leaves keeps
+            what they could already read. Each device has its own key kept in that browser; if
             the browser's site data is cleared, that device can't read older encrypted messages. Up to {MAX_DEVICES} devices per person.
           </p>
           <button class="link" onClick={() => setAboutDm(false)}>
@@ -1920,7 +1943,7 @@ function MsgBody({
         {m.card && !m.del && <LinkCardView c={m.card} by={m.by} t={m.t} />}
         {m.file && !m.del && <Attachment f={m.file} />}
         {m.ed && !m.del && <span class="muted small">(edited)</span>}
-        {m.pending && !m.failed && <span class="muted small">{S.relayOnline.value ? "Sending…" : "Waiting for the owner's app to save it"}</span>}
+        {m.pending && !m.failed && <span class="muted small">{S.relayOnline.value ? "Sending…" : "Not saved yet: waiting for the owner or an Editor to open RoomTalk"}</span>}
         {m.failed && (
           <span class="error small">
             Not saved: {m.failed}.{" "}
@@ -2623,7 +2646,7 @@ function Attachment({ f }: { f: FileRef }) {
         url = URL.createObjectURL(b);
         setSrc(url);
       },
-      () => live && setMsg("Couldn't load the picture."),
+      () => live && setMsg(f.asset ? "Couldn't load the picture: Claude didn't serve it to you (it may keep its file storage for the owner's organization)." : "Couldn't load the picture."),
     );
     return () => {
       live = false;
@@ -2636,7 +2659,7 @@ function Attachment({ f }: { f: FileRef }) {
     try {
       setMsg(await F.download(f));
     } catch {
-      setMsg("Couldn't load the file.");
+      setMsg(f.asset ? "Couldn't load the file: Claude didn't serve it to you (it may keep its file storage for the owner's organization). Ask an admin to check Admin, Files." : "Couldn't load the file.");
     }
     setBusy(false);
   };
@@ -2751,6 +2774,11 @@ function Members({ conv, onClose, startDeleting }: { conv: Conv; onClose: () => 
               {u === uid ? " (you)" : ""}
             </span>
             {S.names.value[u]?.guest && <span class="tag">guest</span>}
+            {u !== uid && S.canRemove(conv.id) && (
+              <button class="link small" title="Takes them out of this group. New messages get a new key they don't have." onClick={() => S.removeMember(conv.id, u)}>
+                Remove
+              </button>
+            )}
           </li>
         ))}
       </ul>

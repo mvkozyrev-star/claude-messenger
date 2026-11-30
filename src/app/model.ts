@@ -14,7 +14,7 @@
 //   people/<uid>         { joinedAt, lastSeenAt, role?, owner?, nick?, self? }
 
 import { classifyLink } from "../domain/links";
-import type { Sealed } from "../domain/dmcrypto";
+import type { GroupSealed, Sealed } from "../domain/dmcrypto";
 
 export const MAX_TEXT = 4000;
 export const MAX_NAME = 80;
@@ -37,7 +37,12 @@ export interface FileRef {
   name: string;
   mime: string;
   size: number;
+  /** Database pieces in `fc/<id>.<k>`; 0 when the bytes are a Claude asset. */
   parts: number;
+  /** The Claude asset that holds the bytes (served at /_blob/<asset>), when not in the database. */
+  asset?: string;
+  /** "b64": the asset holds the bytes as base64 text (a type Claude's file storage doesn't take as is). */
+  wrap?: "b64";
 }
 export const MAX_FILE = 20 * 1024 * 1024;
 
@@ -88,6 +93,8 @@ export interface Msg {
   rx?: Record<string, string[]>;
   /** An encrypted direct message: text and card are inside, `text` is empty. */
   enc?: Sealed;
+  /** An encrypted group message (group key version v): text and card are inside, `text` is empty. */
+  genc?: GroupSealed;
   /** Posted from Claude (the "Share with RoomTalk" menu), not typed here. */
   via?: "claude";
   /** Removed by this admin (not the author). */
@@ -109,15 +116,43 @@ export function isKid(v: unknown): v is string {
   return typeof v === "string" && /^[a-z0-9]{8,16}$/.test(v);
 }
 
-/** Shape check of a sealed payload heard from the room. */
-export function isSealed(v: unknown): v is Sealed {
+/** Shape check of a sealed payload heard from the room (a message: two people's devices; a group key: up to `maxKeys`). */
+export function isSealed(v: unknown, maxKeys = 2 * MAX_DEVICES): v is Sealed {
   if (!v || typeof v !== "object") return false;
   const s = v as Record<string, unknown>;
   const str = (x: unknown, max: number) => typeof x === "string" && x.length > 0 && x.length <= max && /^[A-Za-z0-9+/=]+$/.test(x);
   if (!str(s.iv, 32) || !str(s.ct, 3000) || !str(s.epk, 400) || !str(s.salt, 40)) return false;
   if (!s.keys || typeof s.keys !== "object" || Array.isArray(s.keys)) return false;
   const ks = Object.entries(s.keys as Record<string, unknown>);
-  return ks.length > 0 && ks.length <= 2 * MAX_DEVICES && ks.every(([k, w]) => /^[A-Za-z0-9_-]{1,64}\.[a-z0-9]{8,16}$/.test(k) && str(w, 80));
+  return ks.length > 0 && ks.length <= maxKeys && ks.every(([k, w]) => /^[A-Za-z0-9_-]{1,64}\.[a-z0-9]{8,16}$/.test(k) && str(w, 80));
+}
+
+/** Device keys one group-key request may carry (a request must fit the room's 4 KiB). */
+export const GK_KEYS = 24;
+export const MAX_GENC = 3200;
+
+/** Shape check of a group-encrypted payload. */
+export function isGroupSealed(v: unknown): v is GroupSealed {
+  if (!v || typeof v !== "object") return false;
+  const s = v as Record<string, unknown>;
+  const b = (x: unknown, max: number) => typeof x === "string" && x.length > 0 && x.length <= max && /^[A-Za-z0-9+/=]+$/.test(x);
+  return Number.isInteger(s.v) && (s.v as number) >= 1 && (s.v as number) < 1e6 && typeof s.fp === "string" && /^[A-Za-z0-9_-]{16}$/.test(s.fp) && b(s.iv, 32) && b(s.ct, MAX_GENC);
+}
+
+/** A device signature: which of the author's device keys, and the signature. */
+export interface Sig {
+  kid: string;
+  s: string;
+}
+export function isSig(v: unknown): v is Sig {
+  if (!v || typeof v !== "object") return false;
+  const g = v as Record<string, unknown>;
+  return isKid(g.kid) && typeof g.s === "string" && g.s.length <= 120 && /^[A-Za-z0-9+/=]+$/.test(g.s);
+}
+
+/** The text a post's signature covers: everything the store page keeps of it, and the author. */
+export function signedText(by: string, r: Extract<Req, { type: "post" }>): string {
+  return JSON.stringify(["roomtalk-post-v1", by, r.id, r.conv, r.text, r.t, r.thr ?? null, r.card ?? null, r.enc ?? null, r.genc ?? null, r.ai ?? null]);
 }
 
 /** The reactions on offer. A fixed list keeps stored values plain. */
@@ -162,10 +197,12 @@ export function cleanNick(v: unknown): string {
 // Requests sent over the room topic "req". Each carries its own id so the
 // sender can keep it in an outbox until it sees the result in the database.
 export type Req =
-  | { type: "post"; id: string; conv: string; text: string; t: number; file?: FileRef; thr?: string; card?: LinkCard; enc?: Sealed; ai?: true }
+  | { type: "post"; id: string; conv: string; text: string; t: number; file?: FileRef; thr?: string; card?: LinkCard; enc?: Sealed; genc?: GroupSealed; ai?: true; sig?: Sig }
   | { type: "react"; id: string; conv: string; msg: string; wk: string; n: number; emoji: string; on: boolean }
-  | { type: "edit"; id: string; conv: string; msg: string; wk: string; n: number; text: string; enc?: Sealed }
-  | { type: "key"; id: string; kid: string; pub: JsonWebKey }
+  | { type: "edit"; id: string; conv: string; msg: string; wk: string; n: number; text: string; enc?: Sealed; genc?: GroupSealed }
+  | { type: "key"; id: string; kid: string; pub: JsonWebKey; spub?: JsonWebKey }
+  | { type: "gkey"; id: string; conv: string; v: number; fp: string; part: Sealed }
+  | { type: "rmm"; id: string; conv: string; uid: string }
   | { type: "del"; id: string; conv: string; msg: string; wk: string; n: number }
   | { type: "conv"; id: string; kind: ConvKind; name: string; members: string[] }
   | { type: "addm"; id: string; conv: string; members: string[] }
@@ -206,14 +243,21 @@ export function parseReq(v: unknown): Req | null {
       if (r.ai !== undefined && (r.ai !== true || r.file !== undefined || r.card !== undefined)) return null;
       if (r.card !== undefined && !cleanCard(r.card)) return null;
       if (r.enc !== undefined && (!isSealed(r.enc) || r.text !== "" || r.card !== undefined || r.file !== undefined)) return null;
-      return isId(r.conv) && str("text", MAX_TEXT) && typeof r.t === "number" && ((r.text as string).trim() !== "" || r.enc !== undefined || (r.file !== undefined && isId((r.file as FileRef)?.id))) ? (r as unknown as Req) : null;
+      if (r.genc !== undefined && (!isGroupSealed(r.genc) || r.enc !== undefined || r.text !== "" || r.card !== undefined || r.file !== undefined)) return null;
+      if (r.sig !== undefined && !isSig(r.sig)) return null;
+      return isId(r.conv) && str("text", MAX_TEXT) && typeof r.t === "number" && ((r.text as string).trim() !== "" || r.enc !== undefined || r.genc !== undefined || (r.file !== undefined && isId((r.file as FileRef)?.id))) ? (r as unknown as Req) : null;
     case "react":
       return isId(r.conv) && isId(r.msg) && str("wk", 10) && typeof r.n === "number" && (REACTIONS as readonly unknown[]).includes(r.emoji) && typeof r.on === "boolean" ? (r as unknown as Req) : null;
     case "edit":
+      if (r.genc !== undefined) return isId(r.conv) && isId(r.msg) && str("wk", 10) && typeof r.n === "number" && r.text === "" && r.enc === undefined && isGroupSealed(r.genc) ? (r as unknown as Req) : null;
       if (r.enc !== undefined) return isId(r.conv) && isId(r.msg) && str("wk", 10) && typeof r.n === "number" && r.text === "" && isSealed(r.enc) ? (r as unknown as Req) : null;
       return isId(r.conv) && isId(r.msg) && str("wk", 10) && typeof r.n === "number" && str("text", MAX_TEXT) && (r.text as string).trim() !== "" ? (r as unknown as Req) : null;
     case "key":
-      return isKid(r.kid) && isPubJwk(r.pub) ? (r as unknown as Req) : null;
+      return isKid(r.kid) && isPubJwk(r.pub) && (r.spub === undefined || isPubJwk(r.spub)) ? (r as unknown as Req) : null;
+    case "gkey":
+      return isId(r.conv) && Number.isInteger(r.v) && (r.v as number) >= 1 && (r.v as number) < 1e6 && typeof r.fp === "string" && /^[A-Za-z0-9_-]{16}$/.test(r.fp) && isSealed(r.part, GK_KEYS) ? (r as unknown as Req) : null;
+    case "rmm":
+      return isId(r.conv) && typeof r.uid === "string" && UID_RE.test(r.uid) ? (r as unknown as Req) : null;
     case "del":
       return isId(r.conv) && isId(r.msg) && str("wk", 10) && typeof r.n === "number" ? (r as unknown as Req) : null;
     case "conv":

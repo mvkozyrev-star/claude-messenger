@@ -2,13 +2,13 @@
   "name": "roomtalk",
   "displayName": "RoomTalk",
   "description": "A messenger for Claude: your own team chat with group chats, encrypted direct messages, threads, files, search, @Claude in any chat, and voice and video calls for up to 6 people.",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "author": {
     "name": "Mikhail Kozyrev"
   },
   "license": "MIT",
-  "homepage": "https://github.com/mvkozyrev-star/claude-messenger",
-  "repository": "https://github.com/mvkozyrev-star/claude-messenger",
+  "homepage": "https://github.com/mvkozyrev-star/ParasiteMessenger",
+  "repository": "https://github.com/mvkozyrev-star/ParasiteMessenger",
   "keywords": [
     "chat",
     "team",

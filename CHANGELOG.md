@@ -1,5 +1,13 @@
 # Changelog
 
+## ParasiteMessenger fork (2026-11-30)
+
+- Version 49. Store and forward: posts without a file are signed (ECDSA P-256 device key, `spub` next to the encryption key in `pk/<uid>`). Any member's page keeps posts it hears, or sees waiting in someone's presence, for up to 7 days (`cm.<uid>.carry`) and passes them to the store page as `req {fwd}` once one is online; the store page checks the signature before saving. Leader handoff between store pages was already in place.
+- Files: stored as artifact assets (raw when Claude accepts the type, else as base64 text, 15 MiB max), with only the asset id in `f/<id>`. Mode in `meta/files`: auto (assets unless the chat has outside guests), assets, or database. Retention and group deletion remove the asset too. Database chunks stay as the fallback.
+- Group encryption: per-group AES-GCM key versions in `gk/<conv>.<v>`, each sealed for every member device with the DM encryption (24 devices per part). Messages carry `genc {v, fp, iv, ct}`. A new version is made when the latest is still sealed for someone who left; the store page refuses keys sealed for non-members and messages under a stale key. Admins and the group's creator can remove members (`rmm`, audited).
+- Calls in the installed app: when the desktop window allows the microphone or camera (checked with the permissions policy, no prompt), calls run in the window with the call page's protocol, so they mix with call page users. Otherwise the call page opens as before.
+- Notifications: the browser's Notification API when there is no desktop app, with an "Enable" step; live posts notify as soon as they are heard.
+
 ## M1 messenger (2026-11-28)
 
 - The artifact now opens the messenger; `#spike` keeps the test bench. Published as version 7.

@@ -1,10 +1,13 @@
 // File sharing.
 //
-// Bytes are stored in the database, not in assets: assets take only some
-// file types, and outside guests get no assets. A file is `f/<id>` (its
+// Where it can, the store page keeps a file's bytes in Claude's file storage
+// for the artifact (assets, up to 20 MiB a file), not in the database. A type
+// assets don't take as is goes in as base64 text. Assets may not be served to
+// people from outside the owner's organization, so by default a chat with
+// such a guest in it keeps its files in the database as before: `f/<id>` (the
 // record) plus `fc/<id>.<k>` documents of base64, each under the 256 KiB
-// document limit. Everyone who can open the page can read them, Commenters
-// included.
+// document limit. An admin can change that (Admin, Files). The record is the
+// same either way; with an asset it names the asset id and has no pieces.
 //
 // A store page (owner or Editor) writes a picked file itself. Anyone else
 // hands it to the store page in pieces through presence (the one channel a
@@ -14,7 +17,7 @@
 // the message on the sender's behalf.
 
 import { signal } from "@preact/signals";
-import type { DB, Peer } from "../platform/runtime";
+import type { AssetsCap, DB, Peer } from "../platform/runtime";
 import { ulid } from "../domain/ids";
 import { MAX_FILE, isId, type FileRef } from "./model";
 import * as S from "./store";
@@ -60,9 +63,106 @@ function cleanName(name: string): string {
   return n || "file";
 }
 
+// ---- where files go -----------------------------------------------------------
+
+/** auto: assets unless someone in the chat is a guest from outside; assets: always; db: never. */
+export type FileMode = "auto" | "assets" | "db";
+export const fileMode = signal<FileMode>("auto");
+export function readFileMode(v: unknown) {
+  const m = (v as { mode?: unknown } | undefined)?.mode;
+  fileMode.value = m === "assets" || m === "db" ? m : "auto";
+}
+
+/** Admins with a store page set where files go; everyone reads it (meta/files). */
+export async function setFileMode(mode: FileMode): Promise<string> {
+  const db = S.database();
+  if (!db || !S.me.value?.canStore) return "Only the owner or an Editor can change this.";
+  try {
+    await db.doc("meta/files").set({ mode, by: S.me.value.uid, at: Date.now() });
+    fileMode.value = mode;
+    return "";
+  } catch (e) {
+    return `Couldn't save (${(e as { code?: string })?.code ?? "error"}).`;
+  }
+}
+const watchT = setInterval(() => {
+  const db = S.database();
+  if (!db) return;
+  clearInterval(watchT);
+  db.doc("meta/files").onSnapshot((s) => readFileMode(s.data()), () => {});
+}, 500);
+
+/** How full Claude's file storage is for this artifact, for the admin page. */
+export async function assetUsage(): Promise<{ files: number; bytes: number; maxFiles: number; maxBytes: number } | null> {
+  const a = S.platform()?.caps.assets;
+  if (!a) return null;
+  try {
+    return (await a.list()).usage;
+  } catch {
+    return null;
+  }
+}
+
+/** Types Claude's file storage takes and serves as they are, by file name extension. */
+const ASSET_TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  pdf: "application/pdf",
+  woff2: "font/woff2",
+  woff: "font/woff",
+  ttf: "font/ttf",
+  otf: "font/otf",
+  csv: "text/csv",
+  md: "text/markdown",
+  json: "application/json",
+  txt: "text/plain",
+};
+/** Base64 text is a third bigger, and an asset holds 20 MiB. */
+const MAX_WRAPPED = 15 * 1024 * 1024;
+
+export function assetTypeOf(name: string, mime: string): string | null {
+  const ext = (name.match(/\.([A-Za-z0-9]+)$/)?.[1] ?? "").toLowerCase();
+  const t = ASSET_TYPES[ext];
+  // The browser's type must agree with the name, or the bytes go in wrapped.
+  return t && (mime === t || mime === "" || (t === "image/jpeg" && mime === "image/jpg")) ? t : null;
+}
+
+/** Should this chat's files go to assets? */
+export function assetsFor(conv: string): boolean {
+  if (fileMode.value === "db") return false;
+  if (fileMode.value === "assets") return true;
+  const c = S.convs.value[conv];
+  return !!c && c.members.every((u) => S.names.value[u] && !S.names.value[u]!.guest);
+}
+
+async function storeAsset(assets: AssetsCap, name: string, mime: string, bytes: Uint8Array): Promise<{ asset: string; wrap?: "b64" } | null> {
+  const t = assetTypeOf(name, mime);
+  if (!t && bytes.length > MAX_WRAPPED) return null;
+  const blob = t ? new Blob([bytes as BlobPart], { type: t }) : new Blob([toB64(bytes)], { type: "text/plain" });
+  try {
+    const r = await assets.upload(blob, { type: t ?? "text/plain" });
+    return t ? { asset: r.id } : { asset: r.id, wrap: "b64" };
+  } catch {
+    // Full, a type refused here, or not granted: the database takes it instead.
+    return null;
+  }
+}
+
 // ---- storing (store pages only) ------------------------------------------
 
 async function storeBytes(db: DB, id: string, by: string, conv: string, name: string, mime: string, bytes: Uint8Array): Promise<FileRef> {
+  const assets = S.platform()?.caps.assets;
+  const put = assets && assetsFor(conv) ? await storeAsset(assets, name, mime, bytes) : null;
+  if (put) {
+    const ref: FileRef = { id, name, mime: mime.slice(0, 100) || "application/octet-stream", size: bytes.length, parts: 0, ...put };
+    await db.doc(`f/${id}`).set({ ...ref, by, conv, t: Date.now() });
+    return ref;
+  }
   const parts = Math.max(1, Math.ceil(bytes.length / DOC_RAW));
   for (let k = 0; k < parts; k++) await db.doc(`fc/${id}.${k}`).set({ d: toB64(bytes.subarray(k * DOC_RAW, (k + 1) * DOC_RAW)) });
   const ref: FileRef = { id, name, mime: mime.slice(0, 100) || "application/octet-stream", size: bytes.length, parts };
@@ -334,6 +434,13 @@ export function loadFile(f: FileRef): Promise<Blob> {
   let p = cache.get(f.id);
   if (!p) {
     p = (async () => {
+      if (f.asset) {
+        if (!/^[A-Za-z0-9_-]{8,64}$/.test(f.asset)) throw new Error("bad asset id");
+        const r = await fetch(`/_blob/${f.asset}`, { credentials: "include" });
+        if (!r.ok) throw new Error(`asset ${r.status}`);
+        if (f.wrap === "b64") return new Blob([fromB64((await r.text()).trim()) as BlobPart], { type: safeMime(f.mime) });
+        return new Blob([await r.arrayBuffer()], { type: safeMime(f.mime) });
+      }
       const db = S.database();
       if (!db) throw new Error("no database");
       const parts: Uint8Array[] = [];

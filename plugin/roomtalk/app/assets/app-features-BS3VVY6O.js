@@ -1,674 +1,4 @@
-import { $ as isLeader, A as canSend, Bt as setTrayCall, C as adminDb, Dn as MAX_FILE, Et as presenceExtra, Ht as submit, J as givenName, K as exportChats, L as database, Lt as setPresence, M as chatMode, Mt as roleOf, N as convTitle, Nt as roomHooks, P as convs, Q as isAway, Tt as post, Un as $, Ut as systemNotify, Vn as d, Y as handleAs, _t as openConv, an as DOC_LIMIT, at as me, b as startRingtone, bt as peerHooks, cn as auditMonth, dn as measure, fn as readAudit, ft as newMsgHooks, hn as y, ht as notifyPrefs, jn as isId, kt as relayOnline, ln as dayStart, lt as myRole, mn as staleBuckets, mt as notice, o as onCall, on as allBuckets, pn as runRetention, rn as inQuiet, sn as appendAudit, st as messagesOf, tn as ulid, un as exportMarkdown, ut as nameOf, vt as openDm, wt as platform, x as stopRingtone, xn as a, zn as A } from "./app-core-KqkWDh31.js";
-// src/app/call.ts
-/** The call page's address, set at build time. Empty: calls are off. */
-var CALL_URL = "https://messenger-call-eight.vercel.app/".trim().replace(/#.*$/, "");
-var CALL_ORIGIN = (() => {
-	try {
-		return CALL_URL ? new URL(CALL_URL).origin : "";
-	} catch {
-		return "";
-	}
-})();
-var SECRET = /^[A-Za-z0-9_-]{16,64}$/;
-var MAX_SIGNAL = 3600;
-/** The secret of a call link in a message, if the message has one for our call page. */
-function callSecretIn(text) {
-	if (!CALL_URL || !text) return null;
-	const at = text.indexOf(`${CALL_URL}#r=`);
-	if (at < 0) return null;
-	const m = /^[A-Za-z0-9_-]{16,64}/.exec(text.slice(at + CALL_URL.length + 3));
-	return m ? m[0] : null;
-}
-/**
-* Call links this page tried to open, by secret: "waiting" until the call page
-* answers, "open" once it has, "quiet" when it didn't answer within a few
-* seconds (it opened elsewhere, or not at all).
-*/
-var callState = y({});
-var secretOfTag = /* @__PURE__ */ new Map();
-function setCallState(secret, st) {
-	callState.value = {
-		...callState.value,
-		[secret]: st
-	};
-}
-/** Call windows this page opened: their tag (a hash of the secret, as the room sees it) -> window. */
-var windows = /* @__PURE__ */ new Map();
-async function tagOf(secret) {
-	const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`messenger-call/tag/${secret}`));
-	return [...new Uint8Array(d)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-function newSecret() {
-	const bytes = crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(16));
-	return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-/** The call link for a secret. */
-var callLink = (secret) => `${CALL_URL}#r=${secret}`;
-/**
-* This page's mark in each call: a short random word that goes on the link you
-* open (so your call page can show it to the others' call pages) and in your
-* join message (so everyone's Messenger knows the mark is you). When someone's
-* call page sees a mark leave, its Messenger can say who left.
-*/
-var marks = /* @__PURE__ */ new Map();
-function markOf(secret) {
-	let m = marks.get(secret);
-	if (!m) {
-		m = Array.from(crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(8)), (b) => "abcdefghijklmnopqrstuvwxyz234567"[b & 31]).join("");
-		marks.set(secret, m);
-	}
-	return m;
-}
-/** Calls between two people (a direct message): when one of them leaves, the call is over. */
-var pairCalls = /* @__PURE__ */ new Set();
-/**
-* The link you open to join a call: the call link with your mark, and "p=1"
-* for a call between two people, so the call page ends it when either leaves.
-*/
-function joinLink(secret, pair, calling) {
-	if (pair) pairCalls.add(secret);
-	return `${callLink(secret)}&w=${markOf(secret)}${pairCalls.has(secret) ? "&p=1" : ""}${calling ? "&o=1" : ""}`;
-}
-/**
-* A link that ends the call in the browser it opens in: the call page it loads
-* tells the call's own tab there to hang up. For when Messenger has no link to
-* the call's tab (the desktop app opens calls in your browser).
-*/
-var endLink = (secret, all) => `${callLink(secret)}&end=${all ? "all" : "me"}`;
-/** Whether this page can reach the call's tab itself. */
-var callLinked = (secret) => callState.value[secret] === "open";
-/**
-* Open the call in its own small browser window (no tabs) instead of a tab,
-* where the browser allows it. Runs in the click, before the link's own
-* action: when the window opens, the link's tab is cancelled; when it's
-* refused (outside guests, some browsers), the link opens its tab as before.
-* The desktop app hands every new window to your default browser, so there
-* the link alone opens it, and only once.
-*/
-function popCall(e, secret) {
-	if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-	const w = Math.min(1100, screen.availWidth - 40);
-	const h = Math.min(760, screen.availHeight - 60);
-	if (mayRunPrograms() && platform()?.caps.desktop?.childProcess) {
-		e.preventDefault();
-		appWindow(secret, w, h);
-		return;
-	}
-	if (/Electron|Claude\//.test(navigator.userAgent)) return;
-	const left = Math.max(0, Math.round((screen.availWidth - w) / 2));
-	const top = Math.max(0, Math.round((screen.availHeight - h) / 2));
-	let win = null;
-	try {
-		win = window.open(e.currentTarget?.href || joinLink(secret), "", `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
-	} catch {
-		win = null;
-	}
-	if (win) e.preventDefault();
-}
-/**
-* Whether this published page asks for "full-access" (its manifest tag says so).
-* Claude refuses to publish that while outside people are invited to the
-* artifact, so the tag leaves it out for now and calls open in the browser.
-*/
-function mayRunPrograms() {
-	try {
-		const m = JSON.parse(document.getElementById("claude-artifacts-manifest")?.textContent ?? "{}");
-		return Array.isArray(m.permissions) && m.permissions.includes("full-access");
-	} catch {
-		return false;
-	}
-}
-/** The browser process showing each call, by secret. */
-var procs = /* @__PURE__ */ new Map();
-async function browserPaths() {
-	const d = platform()?.caps.desktop;
-	const plat = await d?.os?.platform().catch(() => "") ?? "";
-	const home = await d?.os?.homedir().catch(() => "") ?? "";
-	if (plat === "win32") return {
-		plat,
-		profile: `${home}\\AppData\\Local\\ClaudeMessenger\\CallWindow`,
-		list: [
-			"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
-			"C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
-			"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-			"C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-			`${home}\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe`
-		]
-	};
-	return {
-		plat,
-		profile: `${home}/.claude-messenger/call-window`,
-		list: plat === "darwin" ? [
-			"/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-			"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-			"/Applications/Chromium.app/Contents/MacOS/Chromium"
-		] : [
-			"/usr/bin/microsoft-edge",
-			"/usr/bin/google-chrome",
-			"/usr/bin/chromium",
-			"/usr/bin/chromium-browser"
-		]
-	};
-}
-function cantOpen(err) {
-	const why = err instanceof Error ? err.message : String(err);
-	notice.value = `Couldn't open the call window (${why}). Open the call link in your browser instead.`;
-}
-async function appWindow(secret, w, h) {
-	const d = platform()?.caps.desktop;
-	const cp = d?.childProcess;
-	if (!d || !cp) return;
-	if (procs.has(secret)) return;
-	const link = joinLink(secret);
-	for (const [s, p] of procs) {
-		procs.delete(s);
-		p.kill().catch(() => {});
-		leftCall(s);
-	}
-	try {
-		const { list, profile, plat } = await browserPaths();
-		let path = "";
-		for (const p of list) if (!path && await d.fs?.exists(p).catch(() => false)) path = p;
-		if (!path) {
-			await cp.exec(plat === "win32" ? `start "" "${link}"` : plat === "darwin" ? `open "${link}"` : `xdg-open "${link}"`);
-			return;
-		}
-		const left = Math.max(0, Math.round((screen.availWidth - w) / 2));
-		const top = Math.max(0, Math.round((screen.availHeight - h) / 2));
-		const proc = cp.spawn(path, [
-			`--app=${link}`,
-			`--user-data-dir=${profile}`,
-			`--window-size=${w},${h}`,
-			`--window-position=${left},${top}`,
-			"--no-first-run",
-			"--no-default-browser-check"
-		]);
-		const started = Date.now();
-		procs.set(secret, proc);
-		updateOnCall();
-		proc.on("error", (err) => {
-			if (procs.get(secret) !== proc) return;
-			procs.delete(secret);
-			cantOpen(err);
-			updateOnCall();
-		});
-		proc.on("exit", () => {
-			if (procs.get(secret) !== proc) return;
-			procs.delete(secret);
-			if (Date.now() - started > 3e3) leftCall(secret);
-			updateOnCall();
-		});
-		proc.pid.then((pid) => pid && setCallState(secret, "open"));
-	} catch (err) {
-		cantOpen(err);
-	}
-}
-/** Chat of each call this page has joined, so it can say when you left. */
-var convOfSecret = /* @__PURE__ */ new Map();
-/** Chat of each call this page has opened, kept after you leave (you may join again from the call's tab). */
-var chatOfCall = /* @__PURE__ */ new Map();
-/** Watch for the call page a call link just opened to answer. */
-function callOpened(secret, conv) {
-	if (!CALL_URL || !SECRET.test(secret)) return;
-	if (conv) {
-		convOfSecret.set(secret, conv);
-		chatOfCall.set(secret, conv);
-	}
-	if (ringing.value?.secret === secret) stopRinging();
-	tagOf(secret).then((tag) => secretOfTag.set(tag, secret));
-	setCallState(secret, "waiting");
-	setTimeout(() => {
-		if (callState.value[secret] === "waiting") setCallState(secret, "quiet");
-	}, 6e3);
-}
-var EV = /^📞call:(start|ring|join|end)\b/;
-/** The call event a message carries, if it is one. */
-function callEvent(text) {
-	const secret = callSecretIn(text);
-	if (!secret || !text) return null;
-	const m = EV.exec(text.trimStart());
-	if (!m) return {
-		ev: /Calling again/.test(text) ? "ring" : "start",
-		secret
-	};
-	const t = text.trimEnd();
-	if (m[1] === "end") {
-		if (/ all$/.test(t)) return {
-			ev: "end",
-			secret,
-			all: true
-		};
-		const of = / for=([A-Za-z0-9_-]{1,64})$/.exec(t);
-		return of ? {
-			ev: "end",
-			secret,
-			of: of[1]
-		} : {
-			ev: "end",
-			secret
-		};
-	}
-	const w = / w=([a-z2-7]{6,16})$/.exec(t);
-	return w ? {
-		ev: m[1],
-		secret,
-		mark: w[1]
-	} : {
-		ev: m[1],
-		secret
-	};
-}
-var evText = (ev, secret) => `📞call:${ev} ${callLink(secret)}${ev === "end" ? "" : ` w=${markOf(secret)}`}`;
-var RING_MS = 9e4;
-/** The calls in a chat, in the order they started. */
-function callsIn(conv) {
-	const out = /* @__PURE__ */ new Map();
-	const pair = convs.value[conv]?.kind === "dm";
-	const msgs = messagesOf(conv).filter((m) => !m.del && !m.ai && !m.sealed).sort((a, b) => a.st - b.st);
-	for (const m of msgs) {
-		const e = callEvent(m.text);
-		if (!e) continue;
-		let c = out.get(e.secret);
-		if (!c) {
-			c = {
-				secret: e.secret,
-				by: m.by,
-				at: m.st,
-				first: m.id,
-				ringAt: m.st,
-				joined: /* @__PURE__ */ new Map([[m.by, m.st]]),
-				left: /* @__PURE__ */ new Map(),
-				marks: /* @__PURE__ */ new Map()
-			};
-			if (e.mark) c.marks.set(e.mark, m.by);
-			out.set(e.secret, c);
-			continue;
-		}
-		if (e.ev === "end") {
-			if (e.of) {
-				if (c.joined.has(e.of) && !c.left.has(e.of)) c.left.set(e.of, m.st);
-			} else c.left.set(m.by, m.st);
-			if (e.all) {
-				for (const u of c.joined.keys()) if (!c.left.has(u)) c.left.set(u, m.st);
-			}
-			const still = [...c.joined.keys()].filter((u) => !c.left.has(u));
-			if (pair && c.joined.size > 1 && still.length === 1) c.left.set(still[0], m.st);
-		} else {
-			if (e.mark) c.marks.set(e.mark, m.by);
-			if (e.ev === "ring" || e.ev === "start") c.ringAt = m.st;
-			if (!c.joined.has(m.by)) c.joined.set(m.by, m.st);
-			c.left.delete(m.by);
-		}
-	}
-	return [...out.values()];
-}
-/** Whether someone may still be in the call. */
-function callLive(c, now = Date.now()) {
-	if (now - c.at >= 72e5 || ![...c.joined.keys()].some((u) => !c.left.has(u))) return false;
-	return c.joined.size > 1 || now - c.ringAt < RING_MS;
-}
-/** What a call's line says, for this viewer. */
-function callLine(c, now = Date.now()) {
-	const uid = me.value?.uid;
-	const live = callLive(c, now);
-	const others = [...c.joined.keys()].filter((u) => u !== c.by);
-	const who = nameOf(c.by);
-	if (!others.length) {
-		if (live && now - c.ringAt < RING_MS) return {
-			kind: "ringing",
-			text: c.by === uid ? "You're calling…" : `${who} is calling…`
-		};
-		return {
-			kind: "missed",
-			text: c.by === uid ? "You called · no answer" : `Missed call from ${who}`
-		};
-	}
-	if (live) return {
-		kind: "live",
-		text: `Call in progress · started by ${c.by === uid ? "you" : who}`
-	};
-	const answered = Math.min(...others.map((u) => c.joined.get(u)));
-	const ended = c.left.size ? Math.max(...c.left.values()) : 0;
-	return {
-		kind: "done",
-		text: ended > answered ? `Call · ${duration(ended - answered)}` : "Call"
-	};
-}
-function duration(ms) {
-	const s = Math.round(ms / 1e3);
-	if (s < 60) return `${s} s`;
-	const m = Math.round(s / 60);
-	if (m < 60) return `${m} min`;
-	return `${Math.floor(m / 60)} h ${m % 60} min`;
-}
-/** The newest call in a chat that someone may still be in. */
-function activeCall(conv, now = Date.now()) {
-	const live = callsIn(conv).filter((c) => callLive(c, now));
-	return live[live.length - 1] ?? null;
-}
-/** A new call's secret per chat, made before the click so the Call link can point at it. */
-var nextSecret = /* @__PURE__ */ new Map();
-/** Where a chat's Call link goes: the call running there, or a new one. */
-function callTarget(conv) {
-	const live = activeCall(conv);
-	if (live) return {
-		secret: live.secret,
-		live
-	};
-	let s = nextSecret.get(conv);
-	if (!s) nextSecret.set(conv, s = newSecret());
-	return {
-		secret: s,
-		live: null
-	};
-}
-/**
-* The click on a chat's Call link (the link opens the call page itself).
-* Starts a call, or joins the one running; joining after the ring has ended,
-* with nobody else in it, rings the others again.
-*/
-function callClicked(conv, secret) {
-	if (ringing.value?.conv === conv) stopRinging();
-	const live = activeCall(conv);
-	const uid = me.value?.uid ?? "";
-	if (!live || live.secret !== secret) {
-		nextSecret.delete(conv);
-		post(conv, evText("start", secret));
-	} else if (Date.now() - live.ringAt > RING_MS && ![...live.joined.keys()].some((u) => u !== uid && !live.left.has(u))) post(conv, evText("ring", secret));
-	else if (!live.joined.has(uid) || live.left.has(uid)) post(conv, evText("join", secret));
-	callOpened(secret, conv);
-}
-/** The click on the Call link beside a person: their direct message, then its call. */
-function personCallClicked(uid, secret) {
-	const conv = openDm(uid);
-	openConv(conv);
-	callClicked(conv, secret);
-}
-var AWAY_MS = 8e3;
-var BACK_MS = 2e3;
-var lastHere = Date.now();
-var lastActive = 0;
-var backT = 0;
-for (const ev of [
-	"pointerdown",
-	"pointermove",
-	"keydown",
-	"wheel"
-]) window.addEventListener(ev, () => lastActive = Date.now(), {
-	capture: true,
-	passive: true
-});
-setInterval(() => {
-	if (document.visibilityState !== "visible" || !(document.hasFocus() || Date.now() - lastActive < 1500)) return;
-	const now = Date.now();
-	const away = now - lastHere;
-	lastHere = now;
-	if (away < AWAY_MS) return;
-	clearTimeout(backT);
-	backT = window.setTimeout(() => Date.now() - lastHere < 1500 && closeUnheard(now), BACK_MS);
-}, 500);
-/** Close, for you, the calls this page can't hear from that you joined before going away. */
-function closeUnheard(back) {
-	const uid = me.value?.uid ?? "";
-	for (const conv of Object.keys(convs.value)) for (const c of callsIn(conv)) {
-		if (!callLive(c) || !inCall(c) || callLinked(c.secret) || procs.has(c.secret)) continue;
-		if ((c.joined.get(uid) ?? Infinity) + AWAY_MS > back) continue;
-		endCall(conv, c.secret, convs.value[conv]?.kind === "dm");
-	}
-}
-var ALONE_MS = 5e3;
-function soloCheck(conv, secret) {
-	if (convs.value[conv]?.kind !== "group") return;
-	setTimeout(() => {
-		const uid = me.value?.uid ?? "";
-		const c = callsIn(conv).find((x) => x.secret === secret);
-		if (!c || !callLive(c) || c.joined.size < 2) return;
-		const still = [...c.joined.keys()].filter((u) => !c.left.has(u));
-		if (still.length !== 1 || still[0] === uid) return;
-		post(conv, `${evText("end", secret)} for=${still[0]}`);
-	}, ALONE_MS);
-}
-setInterval(() => {
-	const uid = me.value?.uid ?? "";
-	for (const [secret, conv] of convOfSecret) {
-		if (callState.value[secret] !== "open") continue;
-		const c = callsIn(conv).find((x) => x.secret === secret);
-		if (c && c.left.has(uid)) post(conv, evText("join", secret));
-	}
-}, 5e3);
-/** Whether you're in this call, as far as the chat knows. */
-function inCall(c) {
-	const uid = me.value?.uid ?? "";
-	return c.joined.has(uid) && !c.left.has(uid);
-}
-/**
-* Leave a call from Messenger (the button on its line), for when its tab closed
-* without Messenger hearing, as when it opened in another browser. In a direct
-* message, or with everyone: the call ends for all.
-*/
-function endCall(conv, secret, all) {
-	convOfSecret.delete(secret);
-	const proc = procs.get(secret);
-	procs.delete(secret);
-	proc?.kill().catch(() => {});
-	hangUp(secret, all);
-	if (ringing.value?.secret === secret) stopRinging();
-	post(conv, `${evText("end", secret)}${all ? " all" : ""}`);
-	if (!all) soloCheck(conv, secret);
-	updateOnCall();
-}
-/**
-* Tell the call's tab (when this page has a link to it) to leave the call, or
-* to end it for everyone: it passes that to the other call pages directly, so
-* their tabs hang up too. Then close the tab if the browser lets us.
-*/
-function hangUp(secret, all) {
-	tagOf(secret).then((tag) => {
-		const w = windows.get(tag);
-		windows.delete(tag);
-		if (callState.value[secret] === "open") setCallState(secret, "quiet");
-		if (w) {
-			try {
-				w.postMessage({
-					mc: "end",
-					all
-				}, CALL_ORIGIN);
-			} catch {}
-			setTimeout(() => {
-				try {
-					w.close();
-				} catch {}
-			}, 900);
-		}
-		updateOnCall();
-	});
-}
-/** Note in the chat that you left a call (when this page knows: the call page said so, or its tab closed). */
-function leftCall(secret) {
-	const conv = convOfSecret.get(secret);
-	if (!conv) return;
-	convOfSecret.delete(secret);
-	post(conv, `${evText("end", secret)}${convs.value[conv]?.kind === "dm" ? " all" : ""}`);
-	soloCheck(conv, secret);
-	updateOnCall();
-}
-/** An incoming call shown on the page until it is joined, dismissed or rings out. */
-var ringing = y(null);
-var ringT = 0;
-/** Whether a call should still ring here: nobody hung up on it, it isn't over, and you're not in it. */
-function stillRinging(conv, secret) {
-	const c = callsIn(conv).find((x) => x.secret === secret);
-	if (!c) return true;
-	const uid = me.value?.uid ?? "";
-	if (Date.now() - c.ringAt >= RING_MS || !callLive(c)) return false;
-	if (c.left.has(c.by)) return false;
-	return !(c.joined.has(uid) && !c.left.has(uid));
-}
-/** Stop the ring if the call it's for has ended or been answered here. */
-function checkRinging() {
-	const r = ringing.value;
-	if (r && !stillRinging(r.conv, r.secret)) stopRinging();
-}
-function stopRinging() {
-	ringing.value = null;
-	clearTimeout(ringT);
-	stopRingtone();
-	setTrayCall(null);
-}
-/** The click on the ringing call's Join link. */
-function answerRing() {
-	const r = ringing.value;
-	if (!r) return;
-	stopRinging();
-	openConv(r.conv);
-	post(r.conv, evText("join", r.secret));
-	callOpened(r.secret, r.conv);
-}
-newMsgHooks.push((conv, m, text) => {
-	const e = m.ai ? null : callEvent(text);
-	if (!e) return false;
-	if (e.ev === "join" || e.ev === "end") {
-		if (m.by === me.value?.uid && ringing.value?.secret === e.secret) stopRinging();
-		if (e.ev === "end" && ringing.value?.secret === e.secret) setTimeout(checkRinging, 0);
-		if (e.ev === "end" && !e.of && Date.now() - m.st < 6e4 && (e.all || m.by === me.value?.uid) && convOfSecret.has(e.secret)) {
-			convOfSecret.delete(e.secret);
-			hangUp(e.secret, false);
-		}
-		return true;
-	}
-	if (Date.now() - m.st > RING_MS || chatMode(conv) === "mute" || convOfSecret.has(e.secret) || !stillRinging(conv, e.secret)) return true;
-	const c = convs.value[conv];
-	const who = nameOf(m.by);
-	const where = c && c.kind === "group" ? ` in ${convTitle(c)}` : "";
-	ringing.value = {
-		conv,
-		secret: e.secret,
-		by: m.by,
-		at: Date.now()
-	};
-	clearTimeout(ringT);
-	ringT = window.setTimeout(stopRinging, RING_MS);
-	if (!inQuiet(notifyPrefs.value.quiet, /* @__PURE__ */ new Date())) startRingtone();
-	const label = `📞 Join ${who}'s call`.slice(0, 60);
-	setTrayCall({
-		label,
-		href: joinLink(e.secret)
-	});
-	if (isAway()) systemNotify(`📞 ${who} is calling${where}. Open RoomTalk and press Join, or pick "${label}" on its tray icon.`);
-	return true;
-});
-window.addEventListener("message", (e) => {
-	if (!CALL_ORIGIN || e.origin !== CALL_ORIGIN || !e.source) return;
-	const m = e.data;
-	if (!m || typeof m !== "object" || typeof m.tag !== "string" || !/^[0-9a-f]{24}$/.test(m.tag)) return;
-	const src = e.source;
-	const known = windows.get(m.tag);
-	if (known && known !== src) return;
-	if (!known) {
-		if (!openedByLink(src)) return;
-		windows.set(m.tag, src);
-	}
-	if (m.mc === "bye") {
-		const secret = secretOfTag.get(m.tag);
-		if (secret) leftCall(secret);
-		return;
-	}
-	if (m.mc === "joined") {
-		const secret = secretOfTag.get(m.tag);
-		const conv = secret && chatOfCall.get(secret);
-		if (!secret || !conv) return;
-		setCallState(secret, "open");
-		convOfSecret.set(secret, conv);
-		const c = callsIn(conv).find((x) => x.secret === secret);
-		if (c && !inCall(c) && myRole.value !== "reader") post(conv, evText("join", secret));
-		updateOnCall();
-		return;
-	}
-	if (m.mc === "gone") {
-		const secret = secretOfTag.get(m.tag);
-		const conv = secret && chatOfCall.get(secret);
-		if (!secret || !conv || typeof m.w !== "string") return;
-		const c = callsIn(conv).find((x) => x.secret === secret);
-		const who = c?.marks.get(m.w);
-		if (c && who && who !== me.value?.uid && c.joined.has(who) && !c.left.has(who) && myRole.value !== "reader") post(conv, `${evText("end", secret)} for=${who}`);
-		return;
-	}
-	if (m.mc === "ready") {
-		const secret = secretOfTag.get(m.tag);
-		if (secret) setCallState(secret, "open");
-		src.postMessage({
-			mc: "ready",
-			name: me.value ? nameOf(me.value.uid) : ""
-		}, CALL_ORIGIN);
-		return;
-	}
-	if (m.mc === "signal" && typeof m.data === "string" && m.data.length <= MAX_SIGNAL) {
-		const room = platform()?.caps.room;
-		if (!room) return void src.postMessage({
-			mc: "error",
-			text: "Messenger isn't connected right now."
-		}, CALL_ORIGIN);
-		room.emit("post", { call: {
-			tag: m.tag,
-			data: m.data
-		} }).catch(() => {
-			src.postMessage({
-				mc: "error",
-				text: "Messenger couldn't pass the call setup on. Your access may not allow it."
-			}, CALL_ORIGIN);
-		});
-	}
-});
-/** Whether this window is a tab we opened (window.open or the rel=opener link). */
-function openedByLink(src) {
-	try {
-		return src.opener === window;
-	} catch {
-		return false;
-	}
-}
-roomHooks.push((_by, sameTab, data) => {
-	if (sameTab || !data || typeof data !== "object") return;
-	const c = data.call;
-	if (!c || typeof c.tag !== "string" || typeof c.data !== "string" || c.data.length > MAX_SIGNAL) return;
-	const w = windows.get(c.tag);
-	if (!w) return;
-	if (w.closed) return void windows.delete(c.tag);
-	w.postMessage({
-		mc: "signal",
-		data: c.data
-	}, CALL_ORIGIN);
-});
-setInterval(() => {
-	checkRinging();
-	for (const [tag, w] of windows) {
-		if (!w.closed) continue;
-		windows.delete(tag);
-		const secret = secretOfTag.get(tag);
-		if (secret) {
-			if (callState.value[secret] === "open") setCallState(secret, "quiet");
-			leftCall(secret);
-		}
-	}
-	updateOnCall();
-}, 3e3);
-/** Whether you're in a call: a call tab of this page is open, or a call you joined here has someone else in it. */
-function updateOnCall() {
-	const uid = me.value?.uid ?? "";
-	let on = procs.size > 0;
-	if (!on) for (const [secret, conv] of convOfSecret) {
-		if (callState.value[secret] === "open") {
-			on = true;
-			break;
-		}
-		const c = callsIn(conv).find((x) => x.secret === secret);
-		if (c && callLive(c) && [...c.joined.keys()].some((u) => u !== uid && !c.left.has(u))) {
-			on = true;
-			break;
-		}
-	}
-	if (onCall.value !== on) onCall.value = on;
-}
+import { $ as convTitle, An as staleBuckets, At as names, Cn as appendAudit, Dn as measure, En as exportMarkdown, Ht as platform, Ln as a, On as readAudit, Qt as roomHooks, Rt as peerHooks, Sn as allBuckets, Tn as dayStart, Un as MAX_FILE, V as adminDb, Wt as presenceExtra, Y as canSend, Zt as roleOf, ar as $, et as convs, ft as exportChats, ht as handleAs, jn as y, kn as runRetention, kt as nameOf, mt as givenName, nn as setPresence, on as submit, qn as isId, qt as relayOnline, rr as d, rt as database, tr as A, vn as ulid, vt as isLeader, wn as auditMonth, wt as me, xn as DOC_LIMIT } from "./app-core-DdGZL1yr.js";
 // src/app/connectors.ts
 var CALENDAR = "Google Calendar";
 var MAIL = "Gmail";
@@ -934,7 +264,109 @@ function fromB64(b64) {
 function cleanName(name) {
 	return name.replace(/[\u0000-\u001f\u007f/\\]/g, "_").trim().slice(-120) || "file";
 }
+var fileMode = y("auto");
+function readFileMode(v) {
+	const m = v?.mode;
+	fileMode.value = m === "assets" || m === "db" ? m : "auto";
+}
+/** Admins with a store page set where files go; everyone reads it (meta/files). */
+async function setFileMode(mode) {
+	const db = database();
+	if (!db || !me.value?.canStore) return "Only the owner or an Editor can change this.";
+	try {
+		await db.doc("meta/files").set({
+			mode,
+			by: me.value.uid,
+			at: Date.now()
+		});
+		fileMode.value = mode;
+		return "";
+	} catch (e) {
+		return `Couldn't save (${e?.code ?? "error"}).`;
+	}
+}
+var watchT = setInterval(() => {
+	const db = database();
+	if (!db) return;
+	clearInterval(watchT);
+	db.doc("meta/files").onSnapshot((s) => readFileMode(s.data()), () => {});
+}, 500);
+/** How full Claude's file storage is for this artifact, for the admin page. */
+async function assetUsage() {
+	const a = platform()?.caps.assets;
+	if (!a) return null;
+	try {
+		return (await a.list()).usage;
+	} catch {
+		return null;
+	}
+}
+/** Types Claude's file storage takes and serves as they are, by file name extension. */
+var ASSET_TYPES = {
+	png: "image/png",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	gif: "image/gif",
+	webp: "image/webp",
+	mp4: "video/mp4",
+	webm: "video/webm",
+	pdf: "application/pdf",
+	woff2: "font/woff2",
+	woff: "font/woff",
+	ttf: "font/ttf",
+	otf: "font/otf",
+	csv: "text/csv",
+	md: "text/markdown",
+	json: "application/json",
+	txt: "text/plain"
+};
+/** Base64 text is a third bigger, and an asset holds 20 MiB. */
+var MAX_WRAPPED = 15728640;
+function assetTypeOf(name, mime) {
+	const t = ASSET_TYPES[(name.match(/\.([A-Za-z0-9]+)$/)?.[1] ?? "").toLowerCase()];
+	return t && (mime === t || mime === "" || t === "image/jpeg" && mime === "image/jpg") ? t : null;
+}
+/** Should this chat's files go to assets? */
+function assetsFor(conv) {
+	if (fileMode.value === "db") return false;
+	if (fileMode.value === "assets") return true;
+	const c = convs.value[conv];
+	return !!c && c.members.every((u) => names.value[u] && !names.value[u].guest);
+}
+async function storeAsset(assets, name, mime, bytes) {
+	const t = assetTypeOf(name, mime);
+	if (!t && bytes.length > MAX_WRAPPED) return null;
+	const blob = t ? new Blob([bytes], { type: t }) : new Blob([toB64(bytes)], { type: "text/plain" });
+	try {
+		const r = await assets.upload(blob, { type: t ?? "text/plain" });
+		return t ? { asset: r.id } : {
+			asset: r.id,
+			wrap: "b64"
+		};
+	} catch {
+		return null;
+	}
+}
 async function storeBytes(db, id, by, conv, name, mime, bytes) {
+	const assets = platform()?.caps.assets;
+	const put = assets && assetsFor(conv) ? await storeAsset(assets, name, mime, bytes) : null;
+	if (put) {
+		const ref = {
+			id,
+			name,
+			mime: mime.slice(0, 100) || "application/octet-stream",
+			size: bytes.length,
+			parts: 0,
+			...put
+		};
+		await db.doc(`f/${id}`).set({
+			...ref,
+			by,
+			conv,
+			t: Date.now()
+		});
+		return ref;
+	}
 	const parts = Math.max(1, Math.ceil(bytes.length / DOC_RAW));
 	for (let k = 0; k < parts; k++) await db.doc(`fc/${id}.${k}`).set({ d: toB64(bytes.subarray(k * DOC_RAW, (k + 1) * DOC_RAW)) });
 	const ref = {
@@ -1252,6 +684,13 @@ function loadFile(f) {
 	let p = cache.get(f.id);
 	if (!p) {
 		p = (async () => {
+			if (f.asset) {
+				if (!/^[A-Za-z0-9_-]{8,64}$/.test(f.asset)) throw new Error("bad asset id");
+				const r = await fetch(`/_blob/${f.asset}`, { credentials: "include" });
+				if (!r.ok) throw new Error(`asset ${r.status}`);
+				if (f.wrap === "b64") return new Blob([fromB64((await r.text()).trim())], { type: safeMime(f.mime) });
+				return new Blob([await r.arrayBuffer()], { type: safeMime(f.mime) });
+			}
 			const db = database();
 			if (!db) throw new Error("no database");
 			const parts = [];
@@ -1357,6 +796,7 @@ function AdminPanel() {
 		class: "admin",
 		children: [
 			/* @__PURE__ */ a(StorageMeter, {}),
+			/* @__PURE__ */ a(FileStorage, {}),
 			/* @__PURE__ */ a(Export, {}),
 			me.value?.canStore && /* @__PURE__ */ a(Retention, {}),
 			/* @__PURE__ */ a(AuditLog, {})
@@ -1520,6 +960,69 @@ function Export() {
 		})
 	] });
 }
+function FileStorage() {
+	const [use, setUse] = d(null);
+	const [msg, setMsg] = d("");
+	A(() => {
+		assetUsage().then(setUse);
+	}, []);
+	const can = !!me.value?.canStore;
+	const pick = (m) => void setFileMode(m).then(setMsg);
+	return /* @__PURE__ */ a("section", { children: [
+		/* @__PURE__ */ a("h3", { children: "Files" }),
+		/* @__PURE__ */ a("p", {
+			class: "muted small",
+			children: "New files go to Claude's file storage for this artifact, not its database, where Claude allows it. Claude may not serve those files to guests from outside your organization, so by default a chat with such a guest keeps its files in the database. Files already shared stay where they are."
+		}),
+		/* @__PURE__ */ a("div", {
+			class: "row",
+			children: [
+				["auto", "File storage, database for chats with outside guests"],
+				["assets", "Always file storage"],
+				["db", "Always the database"]
+			].map(([m, label]) => /* @__PURE__ */ a("label", {
+				class: "small",
+				children: [
+					/* @__PURE__ */ a("input", {
+						type: "radio",
+						name: "filemode",
+						checked: fileMode.value === m,
+						disabled: !can,
+						onChange: () => pick(m)
+					}),
+					" ",
+					label
+				]
+			}, m))
+		}),
+		fileMode.value === "assets" && /* @__PURE__ */ a("p", {
+			class: "small warn-text",
+			children: "Check with one guest that they can open a new file. If they can't, switch back."
+		}),
+		!can && /* @__PURE__ */ a("p", {
+			class: "muted small",
+			children: "Only the owner or an Editor can change this."
+		}),
+		use && /* @__PURE__ */ a("p", {
+			class: "muted small",
+			children: [
+				"File storage: ",
+				use.files,
+				" of ",
+				use.maxFiles,
+				" files, ",
+				fmtSize(use.bytes),
+				" of ",
+				fmtSize(use.maxBytes),
+				"."
+			]
+		}),
+		msg && /* @__PURE__ */ a("p", {
+			class: "small",
+			children: msg
+		})
+	] });
+}
 function Retention() {
 	const [days, setDays] = d(180);
 	const [preview, setPreview] = d(null);
@@ -1549,7 +1052,7 @@ function Retention() {
 		if (!db || typed.trim() !== phrase) return;
 		setBusy(true);
 		try {
-			const r = await runRetention(db, days, Date.now());
+			const r = await runRetention(db, days, Date.now(), platform()?.caps.assets);
 			await appendAudit(db, {
 				t: Date.now(),
 				by: me.value.uid,
@@ -1658,8 +1161,8 @@ function AuditLog() {
 			" ",
 			nameOf(e.by),
 			" ",
-			e.what === "delete" ? `removed a message by ${nameOf(e.of ?? "")}${e.conv && convs.value[e.conv] ? ` in ${convTitle(convs.value[e.conv])}` : ""}` : e.what === "role" ? `set ${nameOf(e.of ?? "")} to ${String(e.detail ?? "")}` : e.what === "group" ? `deleted the group ${String(e.detail ?? "")}` : e.what === "rename" ? `renamed the group ${String(e.detail ?? "")}` : e.what === "name" ? `set a name for ${givenName(e.of ?? "") || "someone"}: ${String(e.detail ?? "") || "(cleared)"}` : `ran retention (${String(e.detail ?? "")})`
+			e.what === "delete" ? `removed a message by ${nameOf(e.of ?? "")}${e.conv && convs.value[e.conv] ? ` in ${convTitle(convs.value[e.conv])}` : ""}` : e.what === "role" ? `set ${nameOf(e.of ?? "")} to ${String(e.detail ?? "")}` : e.what === "group" ? `deleted the group ${String(e.detail ?? "")}` : e.what === "remove" ? `took ${nameOf(e.of ?? "")} out of ${e.conv && convs.value[e.conv] ? convTitle(convs.value[e.conv]) : "a group"}` : e.what === "rename" ? `renamed the group ${String(e.detail ?? "")}` : e.what === "name" ? `set a name for ${givenName(e.of ?? "") || "someone"}: ${String(e.detail ?? "") || "(cleared)"}` : `ran retention (${String(e.detail ?? "")})`
 		] }, i))
 	})] });
 }
-export { callsIn as A, CALL_URL as C, callLine as D, callEvent as E, personCallClicked as F, popCall as I, ringing as L, endLink as M, inCall as N, callLinked as O, joinLink as P, stopRinging as R, startAction as S, callClicked as T, listConnectors as _, isPreviewable as a, runTool as b, uploads as c, actionOpen as d, addEvent as f, inputOf as g, hasConnectors as h, fmtSize as i, endCall as j, callTarget as k, CALENDAR as l, describe as m, dismissUpload as n, loadFile as o, addresses as p, download as r, sendFile as s, AdminPanel as t, MAIL as u, plain as v, answerRing as w, sendMail as x, prefill as y };
+export { startAction as S, listConnectors as _, isPreviewable as a, runTool as b, uploads as c, actionOpen as d, addEvent as f, inputOf as g, hasConnectors as h, fmtSize as i, CALENDAR as l, describe as m, dismissUpload as n, loadFile as o, addresses as p, download as r, sendFile as s, AdminPanel as t, MAIL as u, plain as v, sendMail as x, prefill as y };
