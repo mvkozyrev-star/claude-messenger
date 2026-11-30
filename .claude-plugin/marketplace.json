@@ -10,7 +10,8 @@
     {
       "name": "roomtalk",
       "source": "./plugin/roomtalk",
-      "description": "A messenger for Claude: your own team chat with video calls, running as a Claude artifact."
+      "description": "A messenger for Claude: your own team chat with video calls, running as a Claude artifact.",
+      "version": "1.2.1"
     }
   ]
 }
