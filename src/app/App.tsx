@@ -1554,6 +1554,10 @@ function Invite({ onClose }: { onClose: () => void }) {
             </li>
             <li>Send them the link below. They only open it and sign in to Claude; then they appear in the sidebar under Everyone else.</li>
           </ol>
+          <p class="muted small">
+            Messages are saved only while the owner or an Editor has RoomTalk open. To keep a room saving when you're away, choose <strong>Can edit</strong>{" "}
+            for one or two people you trust instead. An Editor can also change or delete the app itself, and publish a new version of it.
+          </p>
         </>
       ) : (
         <p>Only the owner can let new people in. Ask them to share the app with the person's email ("Can interact"), then send this link:</p>

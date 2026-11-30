@@ -1,5 +1,5 @@
-import { $n as emptyBucket, Jn as classifyLink, Ln as a, Qn as bucketPath, Zn as bucketId, _n as unb64, ar as $, er as isoWeek, gn as seal, hn as open, ir as w, jn as y, mn as generateIdentity, nr as T, pn as b64, rr as d, tr as A, vn as ulid } from "./app-core-DdGZL1yr.js";
-import { n as boot } from "./app-ui-C1b74WNl.js";
+import { $n as emptyBucket, Jn as classifyLink, Ln as a, Qn as bucketPath, Zn as bucketId, _n as unb64, ar as $, er as isoWeek, gn as seal, hn as open, ir as w, jn as y, mn as generateIdentity, nr as T, pn as b64, rr as d, tr as A, vn as ulid } from "./app-core-qlBDSIJJ.js";
+import { n as boot } from "./app-ui-Bw3W5SQ4.js";
 import { n as allowed, t as DB_RULES } from "./platform-BxDNVfYQ.js";
 // src/spike/checks.ts
 var code = (e) => e?.code ?? String(e);

@@ -1,5 +1,5 @@
-import { $ as convTitle, $t as searchQ, A as previewRingtone, At as names, B as addMembers, Bn as matches, Bt as people, C as setStatusChoice, Ct as markRead, D as customName, Dt as myConvs, E as clearCustomRingtone, Et as messagesOf, F as soundBlocked, Fn as Markdown, Ft as openConv, G as canAsk, Gn as REACTIONS, Gt as reactionsOf, H as askAboutMsg, Hn as CARD_KINDS, Ht as platform, I as inAppCalls, In as mentionName, It as openDm, J as canRenameGroup, Jn as classifyLink, Jt as removeMember, K as canDeleteGroup, Kn as ROLES, Kt as ready, L as inAppOff, Ln as a, Lt as outbox, M as setCustomRingtone, Mn as activeQuery, Mt as notice, N as setMsgSound, Nn as fromTokens, Nt as notifyPrefs, O as msgSound, Ot as myRole, P as setRingChoice, Pn as toTokens, Pt as notifyState, Q as chatMode, R as inAppPossible, Rn as fold, S as myStatus, St as loadHistory, T as statusOf, Tt as mentionsOf, U as asking, Ut as post, Vn as parseQuery, Vt as plainText, W as badgeUnread, Wn as MAX_TEXT, X as carried, Xn as createPlatform, Xt as retry, Yn as findLinks, Yt as renameGroup, Z as catchUp, Zt as roleOf, _ as personCallClicked, _t as installState, a as CALL_URL, an as start, ar as $, at as deleteMsg, b as stopRinging, bn as callsClaude, bt as leave, c as callEvent, cn as toggleReact, ct as dmIdWith, d as callTarget, dn as updateTray, dt as encrypts, en as setChatMode, et as convs, f as callsIn, fn as missingKeys, g as joinLink, gt as install, h as inCall, i as InCall, in as setRole, ir as w, it as deleteGroup, j as ringChoice, jt as newerVersion, k as playChime, kt as nameOf, l as callLine, ln as typing, lt as editMsg, m as endLink, mt as givenName, n as contacts, nr as T, nt as current, o as answerRing, ot as dictation, p as endCall, pt as focusMsg, q as canRemove, qt as relayOnline, r as removeContact, rn as setQuiet, rr as d, s as callClicked, sn as toast, st as discard, t as addContact, tn as setNick, tr as A, tt as createGroup, u as callLinked, un as unreadOf, ut as enableNotifications, v as popCall, w as statusChoice, wt as me, x as STATUS_LABEL, xt as loadAllHistory, y as ringing, yn as MODES, yt as isOwnerUid, z as setInAppOff, zn as isEmpty, zt as peers } from "./app-core-DdGZL1yr.js";
-import { S as startAction, _ as listConnectors, a as isPreviewable, b as runTool, c as uploads, d as actionOpen, f as addEvent, g as inputOf, h as hasConnectors, i as fmtSize, l as CALENDAR, m as describe, n as dismissUpload, o as loadFile, p as addresses, r as download, s as sendFile, t as AdminPanel, u as MAIL, v as plain, x as sendMail, y as prefill } from "./app-features-BS3VVY6O.js";
+import { $ as convTitle, $t as searchQ, A as previewRingtone, At as names, B as addMembers, Bn as matches, Bt as people, C as setStatusChoice, Ct as markRead, D as customName, Dt as myConvs, E as clearCustomRingtone, Et as messagesOf, F as soundBlocked, Fn as Markdown, Ft as openConv, G as canAsk, Gn as REACTIONS, Gt as reactionsOf, H as askAboutMsg, Hn as CARD_KINDS, Ht as platform, I as inAppCalls, In as mentionName, It as openDm, J as canRenameGroup, Jn as classifyLink, Jt as removeMember, K as canDeleteGroup, Kn as ROLES, Kt as ready, L as inAppOff, Ln as a, Lt as outbox, M as setCustomRingtone, Mn as activeQuery, Mt as notice, N as setMsgSound, Nn as fromTokens, Nt as notifyPrefs, O as msgSound, Ot as myRole, P as setRingChoice, Pn as toTokens, Pt as notifyState, Q as chatMode, R as inAppPossible, Rn as fold, S as myStatus, St as loadHistory, T as statusOf, Tt as mentionsOf, U as asking, Ut as post, Vn as parseQuery, Vt as plainText, W as badgeUnread, Wn as MAX_TEXT, X as carried, Xn as createPlatform, Xt as retry, Yn as findLinks, Yt as renameGroup, Z as catchUp, Zt as roleOf, _ as personCallClicked, _t as installState, a as CALL_URL, an as start, ar as $, at as deleteMsg, b as stopRinging, bn as callsClaude, bt as leave, c as callEvent, cn as toggleReact, ct as dmIdWith, d as callTarget, dn as updateTray, dt as encrypts, en as setChatMode, et as convs, f as callsIn, fn as missingKeys, g as joinLink, gt as install, h as inCall, i as InCall, in as setRole, ir as w, it as deleteGroup, j as ringChoice, jt as newerVersion, k as playChime, kt as nameOf, l as callLine, ln as typing, lt as editMsg, m as endLink, mt as givenName, n as contacts, nr as T, nt as current, o as answerRing, ot as dictation, p as endCall, pt as focusMsg, q as canRemove, qt as relayOnline, r as removeContact, rn as setQuiet, rr as d, s as callClicked, sn as toast, st as discard, t as addContact, tn as setNick, tr as A, tt as createGroup, u as callLinked, un as unreadOf, ut as enableNotifications, v as popCall, w as statusChoice, wt as me, x as STATUS_LABEL, xt as loadAllHistory, y as ringing, yn as MODES, yt as isOwnerUid, z as setInAppOff, zn as isEmpty, zt as peers } from "./app-core-qlBDSIJJ.js";
+import { S as startAction, _ as listConnectors, a as isPreviewable, b as runTool, c as uploads, d as actionOpen, f as addEvent, g as inputOf, h as hasConnectors, i as fmtSize, l as CALENDAR, m as describe, n as dismissUpload, o as loadFile, p as addresses, r as download, s as sendFile, t as AdminPanel, u as MAIL, v as plain, x as sendMail, y as prefill } from "./app-features-DZe8i7F6.js";
 // src/platform/runtime.ts
 var CAP_NAMES = [
 	"db",
@@ -196,7 +196,7 @@ function Sidebar() {
 							/* @__PURE__ */ a("span", {
 								class: "version",
 								title: "This page's version of RoomTalk",
-								children: ["v", 49]
+								children: ["v", 50]
 							})
 						]
 					}),
@@ -1990,28 +1990,40 @@ function Invite({ onClose }) {
 				class: "warn",
 				children: "This copy of Messenger doesn't know its own link yet. Open its page in Claude and copy the address from there, or finish the last step of the setup note."
 			}),
-			isOwner ? /* @__PURE__ */ a($, { children: [SHARE_PAGE && /* @__PURE__ */ a("p", { children: /* @__PURE__ */ a("a", {
-				class: "btn primary",
-				href: SHARE_PAGE,
-				target: "_blank",
-				rel: "noopener noreferrer",
-				children: "Open the sharing page"
-			}) }), /* @__PURE__ */ a("ol", {
-				class: "steps",
-				children: [
-					/* @__PURE__ */ a("li", { children: [
-						"On the page that opens in your browser, click ",
-						/* @__PURE__ */ a("strong", { children: "Share" }),
-						" (top right). If nothing opens, copy the link below into your browser."
-					] }),
-					/* @__PURE__ */ a("li", { children: [
-						"Type the person's email and choose ",
-						/* @__PURE__ */ a("strong", { children: "Can interact" }),
-						". A free Claude account is enough, no organization needed."
-					] }),
-					/* @__PURE__ */ a("li", { children: "Send them the link below. They only open it and sign in to Claude; then they appear in the sidebar under Everyone else." })
-				]
-			})] }) : /* @__PURE__ */ a("p", { children: "Only the owner can let new people in. Ask them to share the app with the person's email (\"Can interact\"), then send this link:" }),
+			isOwner ? /* @__PURE__ */ a($, { children: [
+				SHARE_PAGE && /* @__PURE__ */ a("p", { children: /* @__PURE__ */ a("a", {
+					class: "btn primary",
+					href: SHARE_PAGE,
+					target: "_blank",
+					rel: "noopener noreferrer",
+					children: "Open the sharing page"
+				}) }),
+				/* @__PURE__ */ a("ol", {
+					class: "steps",
+					children: [
+						/* @__PURE__ */ a("li", { children: [
+							"On the page that opens in your browser, click ",
+							/* @__PURE__ */ a("strong", { children: "Share" }),
+							" (top right). If nothing opens, copy the link below into your browser."
+						] }),
+						/* @__PURE__ */ a("li", { children: [
+							"Type the person's email and choose ",
+							/* @__PURE__ */ a("strong", { children: "Can interact" }),
+							". A free Claude account is enough, no organization needed."
+						] }),
+						/* @__PURE__ */ a("li", { children: "Send them the link below. They only open it and sign in to Claude; then they appear in the sidebar under Everyone else." })
+					]
+				}),
+				/* @__PURE__ */ a("p", {
+					class: "muted small",
+					children: [
+						"Messages are saved only while the owner or an Editor has RoomTalk open. To keep a room saving when you're away, choose ",
+						/* @__PURE__ */ a("strong", { children: "Can edit" }),
+						" ",
+						"for one or two people you trust instead. An Editor can also change or delete the app itself, and publish a new version of it."
+					]
+				})
+			] }) : /* @__PURE__ */ a("p", { children: "Only the owner can let new people in. Ask them to share the app with the person's email (\"Can interact\"), then send this link:" }),
 			ARTIFACT_URL && /* @__PURE__ */ a("div", {
 				class: "copy-row",
 				children: [/* @__PURE__ */ a("code", {

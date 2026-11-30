@@ -11,8 +11,14 @@ import { fileURLToPath } from "node:url";
 
 const DIR = fileURLToPath(new URL(".", import.meta.url));
 const PORT = Number(process.env.PORT || 5300);
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
-const STATIC = new Set(["index.html", "call.js", "call.css", "share.html"]);
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+  ".png": "image/png",
+};
+const STATIC = new Set(["index.html", "call.js", "call.css", "share.html", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png"]);
 
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, "http://x").pathname.replace(/^\/+/, "");
