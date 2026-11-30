@@ -267,7 +267,6 @@ function PersonRow({ u, reader, children }: { u: string; reader: boolean; childr
       <button class="side-item" disabled={reader && !S.convs.value[S.dmIdWith(u)]} onClick={() => S.openConv(S.openDm(u))}>
         <StatusDot uid={u} />
         <span class="grow">{S.nameOf(u)}</span>
-        {statusOf(u) !== "offline" && statusOf(u) !== "online" && <span class={`tag st-text st-${statusOf(u)}`}>{STATUS_LABEL[statusOf(u)]}</span>}
         {S.roleOf(u) !== "member" && <span class="tag">{roleLabel(S.roleOf(u))}</span>}
         {S.names.value[u]?.guest && <span class="tag">guest</span>}
       </button>
