@@ -254,18 +254,6 @@ function Sidebar() {
 					!reader && /* @__PURE__ */ a("button", {
 						onClick: () => setShareUrl(""),
 						children: "Share a Claude link"
-					}),
-					/* @__PURE__ */ a("button", {
-						onClick: () => setDialog("invite"),
-						children: "Invite"
-					}),
-					/* @__PURE__ */ a("button", {
-						onClick: () => setDialog("notify"),
-						children: "Notifications"
-					}),
-					myRole.value === "admin" && /* @__PURE__ */ a("button", {
-						onClick: () => setDialog("admin"),
-						children: "Admin"
 					})
 				]
 			}),
@@ -290,9 +278,14 @@ function Sidebar() {
 					/* @__PURE__ */ a(PeopleLists, {
 						everyone: find ? everyone.filter((u) => nameHas(nameOf(u), find)) : everyone,
 						reader,
-						find
+						find,
+						onInvite: () => setDialog("invite")
 					})
 				]
+			}),
+			/* @__PURE__ */ a("footer", {
+				class: "side-foot",
+				children: /* @__PURE__ */ a(SettingsMenu, { onPick: setDialog })
 			}),
 			dialog === "group" && /* @__PURE__ */ a(NewGroup, {
 				people: everyone,
@@ -408,7 +401,7 @@ function ClaudeRow() {
 	});
 }
 /** Contacts (people you chat with, and people you added), then everyone else who has the page. */
-function PeopleLists({ everyone, reader, find }) {
+function PeopleLists({ everyone, reader, find, onInvite }) {
 	const [showRest, setShowRest] = d(false);
 	const mine = contacts.value;
 	const list = everyone.filter((u) => mine.has(u));
@@ -419,6 +412,12 @@ function PeopleLists({ everyone, reader, find }) {
 		count: list.length,
 		unread: 0,
 		open: !!find,
+		extra: /* @__PURE__ */ a("button", {
+			class: "side-invite",
+			title: "Invite people to this RoomTalk",
+			onClick: onInvite,
+			children: "Invite"
+		}),
 		children: list.length === 0 ? /* @__PURE__ */ a("p", {
 			class: "side-empty",
 			children: find ? "No contact by that name." : everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."
@@ -1889,7 +1888,7 @@ var folded = y((() => {
 	}
 })());
 /** A sidebar section whose title folds and unfolds it; folded, it shows how many unread messages it holds. */
-function Fold({ id, title, count, unread, open, children }) {
+function Fold({ id, title, count, unread, open, extra, children }) {
 	const shut = !open && !!folded.value[id];
 	const toggle = () => {
 		folded.value = {
@@ -1902,33 +1901,106 @@ function Fold({ id, title, count, unread, open, children }) {
 	};
 	return /* @__PURE__ */ a("section", { children: [/* @__PURE__ */ a("h2", {
 		class: "side-title",
-		children: [/* @__PURE__ */ a("button", {
-			class: "link side-toggle side-fold",
-			"aria-expanded": !shut,
-			title: shut ? `Show ${title}` : `Hide ${title}`,
-			onClick: toggle,
-			children: [
-				/* @__PURE__ */ a("span", {
-					class: "fold-arrow",
-					"aria-hidden": "true",
-					children: shut ? "▸" : "▾"
-				}),
-				" ",
-				title,
-				count > 0 && /* @__PURE__ */ a("span", {
-					class: "fold-count",
-					children: [
-						" (",
-						count,
-						")"
-					]
-				})
-			]
-		}), shut && unread > 0 && /* @__PURE__ */ a("span", {
-			class: "badge",
-			children: unread
-		})]
+		children: [
+			/* @__PURE__ */ a("button", {
+				class: "link side-toggle side-fold",
+				"aria-expanded": !shut,
+				title: shut ? `Show ${title}` : `Hide ${title}`,
+				onClick: toggle,
+				children: [
+					/* @__PURE__ */ a("span", {
+						class: "fold-arrow",
+						"aria-hidden": "true",
+						children: shut ? "▸" : "▾"
+					}),
+					" ",
+					title,
+					count > 0 && /* @__PURE__ */ a("span", {
+						class: "fold-count",
+						children: [
+							" (",
+							count,
+							")"
+						]
+					})
+				]
+			}),
+			extra,
+			shut && unread > 0 && /* @__PURE__ */ a("span", {
+				class: "badge",
+				children: unread
+			})
+		]
 	}), !shut && children] });
+}
+/** The gear at the bottom of the sidebar: Notifications, and Admin for admins. */
+function SettingsMenu({ onPick }) {
+	const [at, setAt] = d(null);
+	const btn = T(null);
+	const box = T(null);
+	const close = () => setAt(null);
+	A(() => {
+		if (!at) return;
+		const away = (e) => {
+			const t = e.target;
+			if (!box.current?.contains(t) && !btn.current?.contains(t)) close();
+		};
+		const key = (e) => e.key === "Escape" && (close(), btn.current?.focus());
+		document.addEventListener("pointerdown", away, true);
+		document.addEventListener("keydown", key);
+		window.addEventListener("resize", close);
+		return () => {
+			document.removeEventListener("pointerdown", away, true);
+			document.removeEventListener("keydown", key);
+			window.removeEventListener("resize", close);
+		};
+	}, [at]);
+	const open = () => {
+		if (at) return close();
+		const r = btn.current.getBoundingClientRect();
+		setAt({
+			bottom: window.innerHeight - r.top + 4,
+			left: Math.max(8, Math.min(r.left, window.innerWidth - 240))
+		});
+	};
+	const pick = (d) => (close(), onPick(d));
+	return /* @__PURE__ */ a($, { children: [/* @__PURE__ */ a("button", {
+		ref: btn,
+		class: "side-gear",
+		title: "Settings",
+		"aria-label": "Settings",
+		"aria-haspopup": "menu",
+		"aria-expanded": !!at,
+		onClick: open,
+		children: [/* @__PURE__ */ a("span", {
+			"aria-hidden": "true",
+			children: "⚙"
+		}), " Settings"]
+	}), at && /* @__PURE__ */ a("div", {
+		ref: box,
+		class: "menu",
+		role: "menu",
+		style: {
+			bottom: `${at.bottom}px`,
+			left: `${at.left}px`
+		},
+		children: [
+			/* @__PURE__ */ a("div", {
+				class: "menu-head",
+				children: "Settings"
+			}),
+			/* @__PURE__ */ a("button", {
+				role: "menuitem",
+				onClick: () => pick("notify"),
+				children: "Notifications"
+			}),
+			myRole.value === "admin" && /* @__PURE__ */ a("button", {
+				role: "menuitem",
+				onClick: () => pick("admin"),
+				children: "Admin"
+			})
+		]
+	})] });
 }
 /** The words of the search box that name a chat or a person (search operators like from: are left out). */
 function nameFilter(q) {

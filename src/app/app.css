@@ -1414,3 +1414,9 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
 .st-text.st-offline { color: var(--call-off); }
 .tag.st-text { border-color: currentColor; }
 .my-status.st-text select { color: inherit; }
+/* Invite beside Contacts, and the Settings gear at the bottom of the sidebar (version 52). */
+.side-invite { font-size: 0.72rem; padding: 1px 8px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.side-foot { flex: none; border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
+.side-gear { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--muted); padding: 6px 8px; border-radius: 6px; font-size: 0.88rem; }
+.side-gear span { font-size: 1.15rem; line-height: 1; }
+.side-gear:hover, .side-gear:focus-visible, .side-gear[aria-expanded="true"] { background: var(--hover); color: var(--ink); }

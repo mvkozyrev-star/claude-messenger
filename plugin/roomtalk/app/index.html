@@ -7,9 +7,9 @@
     <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications", "menu-bar"]}</script>
     <link rel="modulepreload" crossorigin href="./assets/app-core-DRBIpu3g.js">
     <link rel="modulepreload" crossorigin href="./assets/app-features-BcvLm0rz.js">
-    <link rel="modulepreload" crossorigin href="./assets/app-ui-C5zyjW4_.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-ui-czjekR2V.js">
     <link rel="modulepreload" crossorigin href="./assets/platform-BxDNVfYQ.js">
-    <link rel="modulepreload" crossorigin href="./assets/spike-z_FvZsiS.js">
+    <link rel="modulepreload" crossorigin href="./assets/spike-wttDbdWX.js">
     <style>
 /* Messenger layout. Colour tokens and base controls come from styles.css. */
 :root {
@@ -1427,6 +1427,12 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
 .st-text.st-offline { color: var(--call-off); }
 .tag.st-text { border-color: currentColor; }
 .my-status.st-text select { color: inherit; }
+/* Invite beside Contacts, and the Settings gear at the bottom of the sidebar (version 52). */
+.side-invite { font-size: 0.72rem; padding: 1px 8px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.side-foot { flex: none; border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
+.side-gear { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--muted); padding: 6px 8px; border-radius: 6px; font-size: 0.88rem; }
+.side-gear span { font-size: 1.15rem; line-height: 1; }
+.side-gear:hover, .side-gear:focus-visible, .side-gear[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
 /* Layout: one readable column of check rows, then live panels; a
    test sheet more than a dashboard. */
 :root {
@@ -1607,4 +1613,4 @@ a { color: var(--accent); }
 /*$vite$:1*/
 </style>
 <div id="app"></div>
-<script type="module" src="./assets/index-CZutgunH.js"></script>
+<script type="module" src="./assets/index-Dok_r5vv.js"></script>

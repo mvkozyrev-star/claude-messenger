@@ -213,17 +213,18 @@ function Sidebar() {
         )}
         {!reader && <button onClick={() => setDialog("dm")}>New message</button>}
         {!reader && <button onClick={() => setShareUrl("")}>Share a Claude link</button>}
-        <button onClick={() => setDialog("invite")}>Invite</button>
-        <button onClick={() => setDialog("notify")}>Notifications</button>
-        {S.myRole.value === "admin" && <button onClick={() => setDialog("admin")}>Admin</button>}
       </div>
 
       <nav class="side-lists">
         {S.canAsk() && !reader && <ClaudeRow />}
         <ConvList fold="groups" title="Groups" items={groups} empty={find ? "No group by that name." : "No groups yet."} find={find} />
         <ConvList fold="dms" title="Direct messages" items={dms} empty={find ? "No direct message by that name." : "No direct messages yet."} find={find} />
-        <PeopleLists everyone={find ? everyone.filter((u) => nameHas(S.nameOf(u), find)) : everyone} reader={reader} find={find} />
+        <PeopleLists everyone={find ? everyone.filter((u) => nameHas(S.nameOf(u), find)) : everyone} reader={reader} find={find} onInvite={() => setDialog("invite")} />
       </nav>
+
+      <footer class="side-foot">
+        <SettingsMenu onPick={setDialog} />
+      </footer>
 
       {dialog === "group" && <NewGroup people={everyone} onClose={() => setDialog(null)} />}
       {dialog === "dm" && <NewDm people={everyone} onClose={() => setDialog(null)} />}
@@ -296,14 +297,25 @@ function ClaudeRow() {
 }
 
 /** Contacts (people you chat with, and people you added), then everyone else who has the page. */
-function PeopleLists({ everyone, reader, find }: { everyone: string[]; reader: boolean; find: string }) {
+function PeopleLists({ everyone, reader, find, onInvite }: { everyone: string[]; reader: boolean; find: string; onInvite: () => void }) {
   const [showRest, setShowRest] = useState(false);
   const mine = contacts.value;
   const list = everyone.filter((u) => mine.has(u));
   const rest = everyone.filter((u) => !mine.has(u));
   return (
     <>
-      <Fold id="contacts" title="Contacts" count={list.length} unread={0} open={!!find}>
+      <Fold
+        id="contacts"
+        title="Contacts"
+        count={list.length}
+        unread={0}
+        open={!!find}
+        extra={
+          <button class="side-invite" title="Invite people to this RoomTalk" onClick={onInvite}>
+            Invite
+          </button>
+        }
+      >
         {list.length === 0 ? (
           <p class="side-empty">{find ? "No contact by that name." : everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."}</p>
         ) : (
@@ -1433,7 +1445,7 @@ const folded = signal<Record<string, boolean>>((() => {
 })());
 
 /** A sidebar section whose title folds and unfolds it; folded, it shows how many unread messages it holds. */
-function Fold({ id, title, count, unread, open, children }: { id: string; title: string; count: number; unread: number; open: boolean; children: preact.ComponentChildren }) {
+function Fold({ id, title, count, unread, open, extra, children }: { id: string; title: string; count: number; unread: number; open: boolean; extra?: preact.ComponentChildren; children: preact.ComponentChildren }) {
   const shut = !open && !!folded.value[id];
   const toggle = () => {
     folded.value = { ...folded.value, [id]: !shut };
@@ -1448,10 +1460,62 @@ function Fold({ id, title, count, unread, open, children }: { id: string; title:
           <span class="fold-arrow" aria-hidden="true">{shut ? "▸" : "▾"}</span> {title}
           {count > 0 && <span class="fold-count"> ({count})</span>}
         </button>
+        {extra}
         {shut && unread > 0 && <span class="badge">{unread}</span>}
       </h2>
       {!shut && children}
     </section>
+  );
+}
+
+/** The gear at the bottom of the sidebar: Notifications, and Admin for admins. */
+function SettingsMenu({ onPick }: { onPick: (d: "notify" | "admin") => void }) {
+  const [at, setAt] = useState<{ bottom: number; left: number } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const close = () => setAt(null);
+  useEffect(() => {
+    if (!at) return;
+    const away = (e: Event) => {
+      const t = e.target as Node;
+      if (!box.current?.contains(t) && !btn.current?.contains(t)) close();
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (close(), btn.current?.focus());
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", key);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", away, true);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("resize", close);
+    };
+  }, [at]);
+  const open = () => {
+    if (at) return close();
+    const r = btn.current!.getBoundingClientRect();
+    // Above the gear, kept inside the window.
+    setAt({ bottom: window.innerHeight - r.top + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 240)) });
+  };
+  const pick = (d: "notify" | "admin") => (close(), onPick(d));
+  return (
+    <>
+      <button ref={btn} class="side-gear" title="Settings" aria-label="Settings" aria-haspopup="menu" aria-expanded={!!at} onClick={open}>
+        <span aria-hidden="true">⚙</span> Settings
+      </button>
+      {at && (
+        <div ref={box} class="menu" role="menu" style={{ bottom: `${at.bottom}px`, left: `${at.left}px` }}>
+          <div class="menu-head">Settings</div>
+          <button role="menuitem" onClick={() => pick("notify")}>
+            Notifications
+          </button>
+          {S.myRole.value === "admin" && (
+            <button role="menuitem" onClick={() => pick("admin")}>
+              Admin
+            </button>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
