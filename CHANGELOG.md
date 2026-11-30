@@ -1,6 +1,6 @@
 # Changelog
 
-## Versions 49 to 53 (2026-11-30)
+## Versions 49 to 55 (2026-11-30)
 
 - Version 55. Pictures in a chat stand alone, with rounded corners and no box: name, size and Download sit on one small gray line under the picture. Other files keep their row. Fix: the attachment wrapper used the class `file`, which `styles.css` styles as a button (the upload label), so every attachment had an extra gray box; it is now `attach`.
 - Version 54. Sidebar rows show only the status lamp, no Away / Busy / On a call word (hover the lamp for it). The chat header still says the status in words.
