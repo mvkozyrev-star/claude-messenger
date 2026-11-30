@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { signal } from "@preact/signals";
 import { boot } from "../platform/boot";
 import type { Conv } from "./model";
 import { CARD_KINDS, MAX_DEVICES, MAX_TEXT, REACTIONS, ROLES, type CardKind, type LinkCard, type Role } from "./model";
@@ -164,8 +165,9 @@ function Sidebar() {
     return [...ids].sort((a, b) => Number(online(b)) - Number(online(a)) || S.nameOf(a).localeCompare(S.nameOf(b)));
   }, [S.people.value, S.peers.value, S.names.value]);
 
-  const groups = S.myConvs.value.filter((c) => c.kind === "group" && c.id !== S.claudeChat.value?.id);
-  const dms = S.myConvs.value.filter((c) => c.kind === "dm");
+  const find = nameFilter(S.searchQ.value);
+  const groups = S.myConvs.value.filter((c) => c.kind === "group" && c.id !== S.claudeChat.value?.id && nameHas(S.convTitle(c), find));
+  const dms = S.myConvs.value.filter((c) => c.kind === "dm" && nameHas(S.convTitle(c), find));
 
   return (
     <aside class="side" aria-label="Conversations">
@@ -193,8 +195,8 @@ function Sidebar() {
       <div class="search-box">
         <input
           type="search"
-          placeholder="Search messages"
-          aria-label="Search messages"
+          placeholder="Search chats, people and messages"
+          aria-label="Search chats, people and messages"
           value={S.searchQ.value}
           onInput={(e) => (S.searchQ.value = (e.target as HTMLInputElement).value)}
           onKeyDown={(e) => e.key === "Escape" && (S.searchQ.value = "")}
@@ -217,9 +219,9 @@ function Sidebar() {
       </div>
 
       <nav class="side-lists">
-        <ConvList title="Groups" items={groups} empty="No groups yet." />
-        <ConvList title="Direct messages" items={dms} empty="No direct messages yet." />
-        <PeopleLists everyone={everyone} reader={reader} />
+        <ConvList fold="groups" title="Groups" items={groups} empty={find ? "No group by that name." : "No groups yet."} find={find} />
+        <ConvList fold="dms" title="Direct messages" items={dms} empty={find ? "No direct message by that name." : "No direct messages yet."} find={find} />
+        <PeopleLists everyone={find ? everyone.filter((u) => nameHas(S.nameOf(u), find)) : everyone} reader={reader} find={find} />
       </nav>
 
       {dialog === "group" && <NewGroup people={everyone} onClose={() => setDialog(null)} />}
@@ -293,18 +295,17 @@ function ClaudeRow() {
 }
 
 /** Contacts (people you chat with, and people you added), then everyone else who has the page. */
-function PeopleLists({ everyone, reader }: { everyone: string[]; reader: boolean }) {
+function PeopleLists({ everyone, reader, find }: { everyone: string[]; reader: boolean; find: string }) {
   const [showRest, setShowRest] = useState(false);
   const mine = contacts.value;
   const list = everyone.filter((u) => mine.has(u));
   const rest = everyone.filter((u) => !mine.has(u));
   return (
     <>
-      <section>
-        <h2 class="side-title">Contacts</h2>
-        {S.canAsk() && !reader && <ClaudeRow />}
+      <Fold id="contacts" title="Contacts" count={list.length} unread={claudeUnread()} open={!!find}>
+        {S.canAsk() && !reader && nameHas("Claude", find) && <ClaudeRow />}
         {list.length === 0 ? (
-          <p class="side-empty">{everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."}</p>
+          <p class="side-empty">{find ? "No contact by that name." : everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."}</p>
         ) : (
           <ul class="side-list">
             {list.map((u) => (
@@ -315,7 +316,7 @@ function PeopleLists({ everyone, reader }: { everyone: string[]; reader: boolean
             ))}
           </ul>
         )}
-      </section>
+      </Fold>
       {rest.length > 0 && (
         <section>
           <h2 class="side-title">
@@ -323,7 +324,7 @@ function PeopleLists({ everyone, reader }: { everyone: string[]; reader: boolean
               {showRest ? "▾" : "▸"} Everyone else ({rest.length})
             </button>
           </h2>
-          {showRest && (
+          {(showRest || !!find) && (
             <ul class="side-list">
               {rest.map((u) => (
                 <PersonRow key={u} u={u} reader={reader}>
@@ -1388,10 +1389,10 @@ function GroupMenu({ c }: { c: Conv }) {
   );
 }
 
-function ConvList({ title, items, empty }: { title: string; items: Conv[]; empty: string }) {
+function ConvList({ fold, title, items, empty, find }: { fold: string; title: string; items: Conv[]; empty: string; find: string }) {
+  const unread = items.reduce((t, c) => t + (S.chatMode(c.id) === "mute" ? 0 : S.unreadOf(c.id)), 0);
   return (
-    <section>
-      <h2 class="side-title">{title}</h2>
+    <Fold id={fold} title={title} count={items.length} unread={unread} open={!!find}>
       {items.length === 0 ? (
         <p class="side-empty">{empty}</p>
       ) : (
@@ -1418,8 +1419,58 @@ function ConvList({ title, items, empty }: { title: string; items: Conv[]; empty
           })}
         </ul>
       )}
+    </Fold>
+  );
+}
+
+/** Which sidebar sections are folded, kept on this device. */
+const folded = signal<Record<string, boolean>>((() => {
+  try {
+    return JSON.parse(localStorage.getItem("cm.fold") ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+})());
+
+/** A sidebar section whose title folds and unfolds it; folded, it shows how many unread messages it holds. */
+function Fold({ id, title, count, unread, open, children }: { id: string; title: string; count: number; unread: number; open: boolean; children: preact.ComponentChildren }) {
+  const shut = !open && !!folded.value[id];
+  const toggle = () => {
+    folded.value = { ...folded.value, [id]: !shut };
+    try {
+      localStorage.setItem("cm.fold", JSON.stringify(folded.value));
+    } catch {}
+  };
+  return (
+    <section>
+      <h2 class="side-title">
+        <button class="link side-toggle side-fold" aria-expanded={!shut} title={shut ? `Show ${title}` : `Hide ${title}`} onClick={toggle}>
+          <span class="fold-arrow" aria-hidden="true">{shut ? "▸" : "▾"}</span> {title}
+          {count > 0 && <span class="fold-count"> ({count})</span>}
+        </button>
+        {shut && unread > 0 && <span class="badge">{unread}</span>}
+      </h2>
+      {!shut && children}
     </section>
   );
+}
+
+/** The words of the search box that name a chat or a person (search operators like from: are left out). */
+function nameFilter(q: string): string {
+  return q
+    .split(/\s+/)
+    .filter((w) => w && !w.includes(":"))
+    .join(" ")
+    .toLowerCase();
+}
+
+function nameHas(name: string, find: string): boolean {
+  return !find || name.toLowerCase().includes(find);
+}
+
+function claudeUnread(): number {
+  const c = S.claudeChat.value;
+  return c ? S.unreadOf(c.id) : 0;
 }
 
 function SystemBar() {

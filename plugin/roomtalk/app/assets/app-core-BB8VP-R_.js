@@ -433,6 +433,651 @@ function E(n, t) {
 function G(n, t) {
 	return "function" == typeof t ? t(n) : t;
 }
+// node_modules/@preact/signals-core/dist/signals-core.module.js
+var i = Symbol.for("preact-signals");
+function t() {
+	if (!(v > 1)) {
+		var i, t = !1;
+		(function() {
+			var i = c;
+			c = void 0;
+			while (void 0 !== i) {
+				var t = i.S;
+				if (t.v === i.v) {
+					for (var r = t.t; void 0 !== r; r = r.x) if (r.i === i.i) r.i = t.i;
+				}
+				i = i.o;
+			}
+		})();
+		while (void 0 !== h$1) {
+			var r = h$1;
+			h$1 = void 0;
+			s++;
+			while (void 0 !== r) {
+				var n = r.u;
+				r.u = void 0;
+				r.f &= -3;
+				if (!(8 & r.f) && w$1(r)) try {
+					r.c();
+				} catch (r) {
+					if (!t) {
+						i = r;
+						t = !0;
+					}
+				}
+				r = n;
+			}
+		}
+		s = 0;
+		v--;
+		if (t) throw i;
+	} else v--;
+}
+function r(i) {
+	if (v > 0) return i();
+	u$1 = ++e;
+	v++;
+	try {
+		return i();
+	} finally {
+		t();
+	}
+}
+var n;
+var o$1 = void 0;
+function f$1(i) {
+	var t = o$1, r = n;
+	o$1 = void 0;
+	n = void 0;
+	try {
+		return i();
+	} finally {
+		o$1 = t;
+		n = r;
+	}
+}
+var h$1 = void 0;
+var v = 0;
+var s = 0;
+var e = 0;
+var u$1 = 0;
+var c = void 0;
+var a$1 = 0;
+function d$1(i) {
+	if (void 0 !== o$1) {
+		var t = i.n;
+		if (void 0 === t || t.t !== o$1) {
+			t = {
+				i: 0,
+				S: i,
+				p: o$1.s,
+				n: void 0,
+				t: o$1,
+				e: void 0,
+				x: void 0,
+				r: t
+			};
+			if (void 0 !== o$1.s) o$1.s.n = t;
+			o$1.s = t;
+			i.n = t;
+			if (32 & o$1.f) i.S(t);
+			return t;
+		} else if (-1 === t.i) {
+			t.i = 0;
+			if (void 0 !== t.n) {
+				t.n.p = t.p;
+				if (void 0 !== t.p) t.p.n = t.n;
+				t.p = o$1.s;
+				t.n = void 0;
+				o$1.s.n = t;
+				o$1.s = t;
+			}
+			return t;
+		}
+	}
+}
+function l(i, t) {
+	this.v = i;
+	this.i = 0;
+	this.n = void 0;
+	this.t = void 0;
+	this.l = 0;
+	this.W = null == t ? void 0 : t.watched;
+	this.Z = null == t ? void 0 : t.unwatched;
+	this.name = null == t ? void 0 : t.name;
+}
+l.prototype.brand = i;
+l.prototype.h = function() {
+	return !0;
+};
+l.prototype.S = function(i) {
+	var t = this, r = this.t;
+	if (r !== i && void 0 === i.e) {
+		i.x = r;
+		this.t = i;
+		if (void 0 !== r) r.e = i;
+		else f$1(function() {
+			var i;
+			null == (i = t.W) || i.call(t);
+		});
+	}
+};
+l.prototype.U = function(i) {
+	var t = this;
+	if (void 0 !== this.t) {
+		var r = i.e, n = i.x;
+		if (void 0 !== r) {
+			r.x = n;
+			i.e = void 0;
+		}
+		if (void 0 !== n) {
+			n.e = r;
+			i.x = void 0;
+		}
+		if (i === this.t) {
+			this.t = n;
+			if (void 0 === n) f$1(function() {
+				var i;
+				null == (i = t.Z) || i.call(t);
+			});
+		}
+	}
+};
+l.prototype.subscribe = function(i) {
+	var t = this;
+	return x(function() {
+		var r = t.value;
+		f$1(function() {
+			return i(r);
+		});
+	}, { name: "sub" });
+};
+l.prototype.valueOf = function() {
+	return this.value;
+};
+l.prototype.toString = function() {
+	return this.value + "";
+};
+l.prototype.toJSON = function() {
+	return this.value;
+};
+l.prototype.peek = function() {
+	var i = this;
+	return f$1(function() {
+		return i.value;
+	});
+};
+Object.defineProperty(l.prototype, "value", {
+	get: function() {
+		var i = d$1(this);
+		if (void 0 !== i) i.i = this.i;
+		return this.v;
+	},
+	set: function(i) {
+		if (i !== this.v) {
+			if (s > 100) throw new Error("Cycle detected");
+			(function(i) {
+				if (0 !== v && 0 === s) {
+					if (i.l !== u$1) {
+						i.l = u$1;
+						c = {
+							S: i,
+							v: i.v,
+							i: i.i,
+							o: c
+						};
+					}
+				}
+			})(this);
+			this.v = i;
+			this.i++;
+			a$1++;
+			v++;
+			try {
+				for (var r = this.t; void 0 !== r; r = r.x) r.t.N();
+			} finally {
+				t();
+			}
+		}
+	}
+});
+function y$1(i, t) {
+	return new l(i, t);
+}
+function w$1(i) {
+	for (var t = i.s; void 0 !== t; t = t.n) if (t.S.i !== t.i || !t.S.h() || t.S.i !== t.i) return !0;
+	return !1;
+}
+function b$1(i) {
+	for (var t = i.s; void 0 !== t; t = t.n) {
+		var r = t.S.n;
+		if (void 0 !== r) t.r = r;
+		t.S.n = t;
+		t.i = -1;
+		if (void 0 === t.n) {
+			i.s = t;
+			break;
+		}
+	}
+}
+function _(i) {
+	var t = i.s, r = void 0;
+	while (void 0 !== t) {
+		var n = t.p;
+		if (-1 === t.i) {
+			t.S.U(t);
+			if (void 0 !== n) n.n = t.n;
+			if (void 0 !== t.n) t.n.p = n;
+		} else r = t;
+		t.S.n = t.r;
+		if (void 0 !== t.r) t.r = void 0;
+		t = n;
+	}
+	i.s = r;
+}
+function j(i, t) {
+	l.call(this, void 0, t);
+	this.x = i;
+	this.s = void 0;
+	this.g = a$1 - 1;
+	this.f = 4;
+}
+j.prototype = new l();
+j.prototype.h = function() {
+	this.f &= -3;
+	if (1 & this.f) return !1;
+	if (32 == (36 & this.f)) return !0;
+	this.f &= -5;
+	if (this.g === a$1) return !0;
+	this.g = a$1;
+	this.f |= 1;
+	if (this.i > 0 && !w$1(this)) {
+		this.f &= -2;
+		return !0;
+	}
+	var i = o$1;
+	try {
+		b$1(this);
+		o$1 = this;
+		var t = this.x();
+		if (16 & this.f || this.v !== t || 0 === this.i) {
+			this.v = t;
+			this.f &= -17;
+			this.i++;
+		}
+	} catch (i) {
+		this.v = i;
+		this.f |= 16;
+		this.i++;
+	}
+	o$1 = i;
+	_(this);
+	this.f &= -2;
+	return !0;
+};
+j.prototype.S = function(i) {
+	if (void 0 === this.t) {
+		this.f |= 36;
+		for (var t = this.s; void 0 !== t; t = t.n) t.S.S(t);
+	}
+	l.prototype.S.call(this, i);
+};
+j.prototype.U = function(i) {
+	if (void 0 !== this.t) {
+		l.prototype.U.call(this, i);
+		if (void 0 === this.t) {
+			this.f &= -33;
+			for (var t = this.s; void 0 !== t; t = t.n) t.S.U(t);
+		}
+	}
+};
+j.prototype.N = function() {
+	if (!(2 & this.f)) {
+		this.f |= 6;
+		for (var i = this.t; void 0 !== i; i = i.x) i.t.N();
+	}
+};
+Object.defineProperty(j.prototype, "value", { get: function() {
+	if (1 & this.f) throw new Error("Cycle detected");
+	var i = d$1(this);
+	this.h();
+	if (void 0 !== i) i.i = this.i;
+	if (16 & this.f) throw this.v;
+	return this.v;
+} });
+function O(i, t) {
+	return new j(i, t);
+}
+function p$1(i) {
+	var r = i.j;
+	i.j = void 0;
+	if ("function" == typeof r) {
+		v++;
+		var n = o$1;
+		o$1 = void 0;
+		try {
+			r();
+		} catch (t) {
+			i.f &= -2;
+			i.f |= 8;
+			g$1(i);
+			throw t;
+		} finally {
+			o$1 = n;
+			t();
+		}
+	}
+}
+function g$1(i) {
+	for (var t = i.s; void 0 !== t; t = t.n) t.S.U(t);
+	i.x = void 0;
+	i.s = void 0;
+	p$1(i);
+}
+function S(i) {
+	if (o$1 !== this) throw new Error("Out-of-order effect");
+	_(this);
+	o$1 = i;
+	this.f &= -2;
+	try {
+		if (8 & this.f) g$1(this);
+	} finally {
+		t();
+	}
+}
+function m$1(i, t) {
+	this.x = i;
+	this.j = void 0;
+	this.s = void 0;
+	this.u = void 0;
+	this.f = 32;
+	this.name = null == t ? void 0 : t.name;
+	if (n) n.push(this);
+}
+m$1.prototype.c = function() {
+	var i = this.S();
+	try {
+		if (8 & this.f) return;
+		if (void 0 === this.x) return;
+		var t = this.x();
+		if ("function" == typeof t) this.j = t;
+	} finally {
+		i();
+	}
+};
+m$1.prototype.S = function() {
+	if (1 & this.f) throw new Error("Cycle detected");
+	this.f |= 1;
+	this.f &= -9;
+	p$1(this);
+	b$1(this);
+	v++;
+	var i = o$1;
+	o$1 = this;
+	return S.bind(this, i);
+};
+m$1.prototype.N = function() {
+	if (!(2 & this.f)) {
+		this.f |= 2;
+		this.u = h$1;
+		h$1 = this;
+	}
+};
+m$1.prototype.d = function() {
+	this.f |= 8;
+	if (!(1 & this.f)) g$1(this);
+};
+m$1.prototype.dispose = function() {
+	this.d();
+};
+function x(i, t) {
+	var r = new m$1(i, t);
+	try {
+		r.c();
+	} catch (i) {
+		r.d();
+		throw i;
+	}
+	var n = r.d.bind(r);
+	n[Symbol.dispose] = n;
+	return n;
+}
+// node_modules/@preact/signals/dist/signals.module.js
+var h;
+var p;
+var m = "undefined" != typeof window && !!window.__PREACT_SIGNALS_DEVTOOLS__;
+var g = [];
+x(function() {
+	h = this.N;
+})();
+function b(i, n) {
+	n$1[i] = n.bind(null, n$1[i] || function() {});
+}
+function y(i) {
+	if (p) {
+		var n = p;
+		p = void 0;
+		n();
+	}
+	p = i && i.S();
+}
+function w(i) {
+	var n = this, r = i.data, t = useSignal(r);
+	t.name = "ReactiveDom";
+	t.value = r;
+	var e = w$2(function() {
+		var i = n, r = n.__v;
+		while (r = r.__) if (r.__c) {
+			r.__c.__$f |= 4;
+			break;
+		}
+		var o = O(function() {
+			var i = t.value.value;
+			return 0 === i ? 0 : !0 === i ? "" : i || "";
+		}), e = O(function() {
+			return !Array.isArray(o.value) && !r$2(o.value);
+		}), u = x(function() {
+			this.N = M;
+			if (e.value) {
+				var n = o.value;
+				if (i.__v && i.__v.__e && 3 === i.__v.__e.nodeType) i.__v.__e.data = n;
+			}
+		}), c = n.__$u.d;
+		n.__$u.d = function() {
+			u();
+			c.call(this);
+		};
+		return [e, o];
+	}, []), u = e[0], c = e[1];
+	return u.value ? c.peek() : c.value;
+}
+w.displayName = "ReactiveTextNode";
+Object.defineProperties(l.prototype, {
+	constructor: {
+		configurable: !0,
+		value: k$3($, null).constructor
+	},
+	type: {
+		configurable: !0,
+		value: w
+	},
+	props: {
+		configurable: !0,
+		get: function() {
+			var i = this;
+			return { data: { get value() {
+				return i.value;
+			} } };
+		}
+	},
+	__b: {
+		configurable: !0,
+		value: 1
+	}
+});
+b("__b", function(i, n) {
+	y();
+	if ("string" == typeof n.type) {
+		var r, t = n.props;
+		for (var f in t) if ("children" !== f) {
+			var o = t[f];
+			if (o instanceof l) {
+				if (!r) n.__np = r = {};
+				r[f] = o;
+				t[f] = o.peek();
+			}
+		}
+	}
+	i(n);
+});
+b("__r", function(i, r) {
+	i(r);
+	if (r.type !== $) {
+		y();
+		var t, f = r.__c;
+		if (f) {
+			f.__$f &= -2;
+			if (void 0 === (t = f.__$u)) f.__$u = t = function(i, n) {
+				var r;
+				x(function() {
+					r = this;
+				}, { name: n });
+				r.c = i;
+				return r;
+			}(function(i) {
+				return function() {
+					var n;
+					if (m) null == (n = this.y) || n.call(this);
+					i.__$f |= 1;
+					i.setState({});
+				};
+			}(f), "function" == typeof r.type ? r.type.displayName || r.type.name : "");
+		}
+		y(t);
+	}
+});
+b("__e", function(i, n, r, t) {
+	y();
+	i(n, r, t);
+});
+b("diffed", function(i, n) {
+	y();
+	var r;
+	if ("string" == typeof n.type && (r = n.__e)) {
+		var t = n.__np, f = n.props, o = r.U;
+		if (o) for (var e in o) {
+			var u = o[e];
+			if (!(void 0 === u || t && e in t)) {
+				u.d();
+				o[e] = void 0;
+			}
+		}
+		if (t) {
+			if (!o) {
+				o = {};
+				r.U = o;
+			}
+			for (var a in t) {
+				var c = o[a], v = t[a];
+				if (void 0 === c) {
+					c = k$1(r, a, v, f);
+					o[a] = c;
+				} else c.o(v, f);
+			}
+		}
+	}
+	i(n);
+});
+function k$1(i, n, r, t) {
+	var f = n in i && void 0 === i.ownerSVGElement, o = y$1(r);
+	return {
+		o: function(i, n) {
+			o.value = i;
+			t = n;
+		},
+		d: x(function() {
+			this.N = M;
+			var r = o.value.value;
+			if (t[n] !== r) {
+				t[n] = r;
+				if (f) i[n] = r;
+				else if (null != r && (!1 !== r || "-" === n[4])) i.setAttribute(n, r);
+				else i.removeAttribute(n);
+			}
+		})
+	};
+}
+b("unmount", function(i, n) {
+	if ("string" == typeof n.type) {
+		var r = n.__e;
+		if (r) {
+			var t = r.U;
+			if (t) {
+				r.U = void 0;
+				for (var f in t) {
+					var o = t[f];
+					if (o) o.d();
+				}
+			}
+		}
+		var e = n.__np;
+		if (e) {
+			var u = n.props;
+			for (var a in e) u[a] = e[a];
+		}
+		n.__np = void 0;
+	} else {
+		var c = n.__c;
+		if (c) {
+			c.__$f |= 8;
+			var v = c.__$u;
+			if (v) {
+				c.__$u = void 0;
+				v.d();
+			}
+		}
+	}
+	i(n);
+});
+b("__h", function(i, n, r, t) {
+	if (t < 3) n.__$f |= 2;
+	i(n, r, t);
+});
+x$1.prototype.shouldComponentUpdate = function(i, n) {
+	if (this.__R) return !0;
+	var r = this.__$u, t = r && void 0 !== r.s;
+	for (var f in n) return !0;
+	if (this.__f || "boolean" == typeof this.u && !0 === this.u) {
+		var o = 2 & this.__$f;
+		if (!(t || o || 4 & this.__$f)) return !0;
+		if (1 & this.__$f) return !0;
+	} else {
+		if (!(t || 4 & this.__$f)) return !0;
+		if (3 & this.__$f) return !0;
+	}
+	for (var e in i) if ("__source" !== e && i[e] !== this.props[e]) return !0;
+	for (var u in this.props) if (!(u in i)) return !0;
+	return !1;
+};
+function useSignal(i, n) {
+	return w$2(function() {
+		return y$1(i, n);
+	}, []);
+}
+var A = function(i) {
+	queueMicrotask(function() {
+		queueMicrotask(i);
+	});
+};
+function F() {
+	r(function() {
+		var i;
+		while (i = g.shift()) h.call(i);
+	});
+}
+function M() {
+	if (1 === g.push(this)) (n$1.requestAnimationFrame || A)(F);
+}
 // src/domain/buckets.ts
 /** ISO-8601 week id of a date, e.g. "2026-W48" (UTC). */
 function isoWeek(d = Date.now()) {
@@ -876,10 +1521,10 @@ function matches(q, m, plain, chatName, authorName) {
 	return q.terms.every((t) => h.includes(t));
 }
 // node_modules/preact/jsx-runtime/dist/jsxRuntime.mjs
-var f$1 = Symbol.for("pv");
-var o$1 = 0;
+var f = Symbol.for("pv");
+var o = 0;
 Array.isArray;
-function a$1(t, e, n, u, a, i) {
+function a(t, e, n, u, a, i) {
 	e || (e = {});
 	var c, l, p = e;
 	if ("ref" in p && "function" != typeof t) for (l in p = {}, e) "ref" == l ? c = e[l] : p[l] = e[l];
@@ -893,8 +1538,8 @@ function a$1(t, e, n, u, a, i) {
 		__b: 0,
 		__e: null,
 		__c: null,
-		constructor: f$1,
-		__v: --o$1,
+		constructor: f,
+		__v: --o,
 		__i: -1,
 		__u: 0
 	};
@@ -915,15 +1560,15 @@ function inline(text, key = 0) {
 		const at = m.index ?? 0;
 		if (at > last) out.push(text.slice(last, at));
 		const s = m[0];
-		if (m[1]) out.push(/* @__PURE__ */ a$1("code", { children: s.slice(1, -1) }, i++));
-		else if (m[2]) out.push(/* @__PURE__ */ a$1("strong", { children: inline(s.slice(2, -2), i * 100) }, i++));
-		else if (m[3]) out.push(/* @__PURE__ */ a$1("s", { children: inline(s.slice(2, -2), i * 100) }, i++));
-		else if (m[4]) out.push(/* @__PURE__ */ a$1("em", { children: inline(s.slice(1, -1), i * 100) }, i++));
+		if (m[1]) out.push(/* @__PURE__ */ a("code", { children: s.slice(1, -1) }, i++));
+		else if (m[2]) out.push(/* @__PURE__ */ a("strong", { children: inline(s.slice(2, -2), i * 100) }, i++));
+		else if (m[3]) out.push(/* @__PURE__ */ a("s", { children: inline(s.slice(2, -2), i * 100) }, i++));
+		else if (m[4]) out.push(/* @__PURE__ */ a("em", { children: inline(s.slice(1, -1), i * 100) }, i++));
 		else if (m[5]) {
 			const close = s.indexOf("](");
 			const label = s.slice(1, close);
 			const href = s.slice(close + 2, -1);
-			out.push(/* @__PURE__ */ a$1("a", {
+			out.push(/* @__PURE__ */ a("a", {
 				href,
 				target: "_blank",
 				rel: "noopener noreferrer",
@@ -932,11 +1577,11 @@ function inline(text, key = 0) {
 		} else if (m[7]) {
 			const uid = s.slice(2, -1);
 			const label = uid === "all" ? "everyone" : mentionName.of(uid);
-			out.push(/* @__PURE__ */ a$1("span", {
+			out.push(/* @__PURE__ */ a("span", {
 				class: `mention ${mentionName.isMe(uid) || uid === "all" ? "me" : ""}`,
 				children: ["@", label]
 			}, i++));
-		} else if (m[6]) out.push(/* @__PURE__ */ a$1("a", {
+		} else if (m[6]) out.push(/* @__PURE__ */ a("a", {
 			href: s,
 			target: "_blank",
 			rel: "noopener noreferrer",
@@ -959,30 +1604,30 @@ function Markdown({ text }) {
 			i++;
 			while (i < lines.length && !lines[i].startsWith("```")) body.push(lines[i++]);
 			i++;
-			blocks.push(/* @__PURE__ */ a$1("pre", {
+			blocks.push(/* @__PURE__ */ a("pre", {
 				class: "md-pre",
-				children: /* @__PURE__ */ a$1("code", { children: body.join("\n") })
+				children: /* @__PURE__ */ a("code", { children: body.join("\n") })
 			}, key++));
 			continue;
 		}
 		if (/^>\s?/.test(line)) {
 			const body = [];
 			while (i < lines.length && /^>\s?/.test(lines[i])) body.push(lines[i++].replace(/^>\s?/, ""));
-			blocks.push(/* @__PURE__ */ a$1("blockquote", { children: withBreaks(body) }, key++));
+			blocks.push(/* @__PURE__ */ a("blockquote", { children: withBreaks(body) }, key++));
 			continue;
 		}
 		if (/^\s*[-*]\s+/.test(line)) {
 			const items = [];
 			while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*[-*]\s+/, ""));
-			blocks.push(/* @__PURE__ */ a$1("ul", { children: items.map((t, j) => /* @__PURE__ */ a$1("li", { children: inline(t) }, j)) }, key++));
+			blocks.push(/* @__PURE__ */ a("ul", { children: items.map((t, j) => /* @__PURE__ */ a("li", { children: inline(t) }, j)) }, key++));
 			continue;
 		}
 		const para = [];
 		while (i < lines.length && !lines[i].startsWith("```") && !/^>\s?/.test(lines[i]) && !/^\s*[-*]\s+/.test(lines[i])) para.push(lines[i++]);
 		while (para.length && para[para.length - 1] === "") para.pop();
-		if (para.length) blocks.push(/* @__PURE__ */ a$1("p", { children: withBreaks(para) }, key++));
+		if (para.length) blocks.push(/* @__PURE__ */ a("p", { children: withBreaks(para) }, key++));
 	}
-	return /* @__PURE__ */ a$1("div", {
+	return /* @__PURE__ */ a("div", {
 		class: "md",
 		children: blocks
 	});
@@ -990,7 +1635,7 @@ function Markdown({ text }) {
 function withBreaks(lines) {
 	const out = [];
 	lines.forEach((l, j) => {
-		if (j > 0) out.push(/* @__PURE__ */ a$1("br", {}, `br${j}`));
+		if (j > 0) out.push(/* @__PURE__ */ a("br", {}, `br${j}`));
 		out.push(...inline(l, j * 1e3));
 	});
 	return out;
@@ -1018,651 +1663,6 @@ function activeQuery(text, caret) {
 		start: caret - m[2].length - 1,
 		q: m[2]
 	};
-}
-// node_modules/@preact/signals-core/dist/signals-core.module.js
-var i = Symbol.for("preact-signals");
-function t() {
-	if (!(v > 1)) {
-		var i, t = !1;
-		(function() {
-			var i = c;
-			c = void 0;
-			while (void 0 !== i) {
-				var t = i.S;
-				if (t.v === i.v) {
-					for (var r = t.t; void 0 !== r; r = r.x) if (r.i === i.i) r.i = t.i;
-				}
-				i = i.o;
-			}
-		})();
-		while (void 0 !== h$1) {
-			var r = h$1;
-			h$1 = void 0;
-			s++;
-			while (void 0 !== r) {
-				var n = r.u;
-				r.u = void 0;
-				r.f &= -3;
-				if (!(8 & r.f) && w$1(r)) try {
-					r.c();
-				} catch (r) {
-					if (!t) {
-						i = r;
-						t = !0;
-					}
-				}
-				r = n;
-			}
-		}
-		s = 0;
-		v--;
-		if (t) throw i;
-	} else v--;
-}
-function r(i) {
-	if (v > 0) return i();
-	u = ++e;
-	v++;
-	try {
-		return i();
-	} finally {
-		t();
-	}
-}
-var n;
-var o = void 0;
-function f(i) {
-	var t = o, r = n;
-	o = void 0;
-	n = void 0;
-	try {
-		return i();
-	} finally {
-		o = t;
-		n = r;
-	}
-}
-var h$1 = void 0;
-var v = 0;
-var s = 0;
-var e = 0;
-var u = 0;
-var c = void 0;
-var a = 0;
-function d$1(i) {
-	if (void 0 !== o) {
-		var t = i.n;
-		if (void 0 === t || t.t !== o) {
-			t = {
-				i: 0,
-				S: i,
-				p: o.s,
-				n: void 0,
-				t: o,
-				e: void 0,
-				x: void 0,
-				r: t
-			};
-			if (void 0 !== o.s) o.s.n = t;
-			o.s = t;
-			i.n = t;
-			if (32 & o.f) i.S(t);
-			return t;
-		} else if (-1 === t.i) {
-			t.i = 0;
-			if (void 0 !== t.n) {
-				t.n.p = t.p;
-				if (void 0 !== t.p) t.p.n = t.n;
-				t.p = o.s;
-				t.n = void 0;
-				o.s.n = t;
-				o.s = t;
-			}
-			return t;
-		}
-	}
-}
-function l(i, t) {
-	this.v = i;
-	this.i = 0;
-	this.n = void 0;
-	this.t = void 0;
-	this.l = 0;
-	this.W = null == t ? void 0 : t.watched;
-	this.Z = null == t ? void 0 : t.unwatched;
-	this.name = null == t ? void 0 : t.name;
-}
-l.prototype.brand = i;
-l.prototype.h = function() {
-	return !0;
-};
-l.prototype.S = function(i) {
-	var t = this, r = this.t;
-	if (r !== i && void 0 === i.e) {
-		i.x = r;
-		this.t = i;
-		if (void 0 !== r) r.e = i;
-		else f(function() {
-			var i;
-			null == (i = t.W) || i.call(t);
-		});
-	}
-};
-l.prototype.U = function(i) {
-	var t = this;
-	if (void 0 !== this.t) {
-		var r = i.e, n = i.x;
-		if (void 0 !== r) {
-			r.x = n;
-			i.e = void 0;
-		}
-		if (void 0 !== n) {
-			n.e = r;
-			i.x = void 0;
-		}
-		if (i === this.t) {
-			this.t = n;
-			if (void 0 === n) f(function() {
-				var i;
-				null == (i = t.Z) || i.call(t);
-			});
-		}
-	}
-};
-l.prototype.subscribe = function(i) {
-	var t = this;
-	return x(function() {
-		var r = t.value;
-		f(function() {
-			return i(r);
-		});
-	}, { name: "sub" });
-};
-l.prototype.valueOf = function() {
-	return this.value;
-};
-l.prototype.toString = function() {
-	return this.value + "";
-};
-l.prototype.toJSON = function() {
-	return this.value;
-};
-l.prototype.peek = function() {
-	var i = this;
-	return f(function() {
-		return i.value;
-	});
-};
-Object.defineProperty(l.prototype, "value", {
-	get: function() {
-		var i = d$1(this);
-		if (void 0 !== i) i.i = this.i;
-		return this.v;
-	},
-	set: function(i) {
-		if (i !== this.v) {
-			if (s > 100) throw new Error("Cycle detected");
-			(function(i) {
-				if (0 !== v && 0 === s) {
-					if (i.l !== u) {
-						i.l = u;
-						c = {
-							S: i,
-							v: i.v,
-							i: i.i,
-							o: c
-						};
-					}
-				}
-			})(this);
-			this.v = i;
-			this.i++;
-			a++;
-			v++;
-			try {
-				for (var r = this.t; void 0 !== r; r = r.x) r.t.N();
-			} finally {
-				t();
-			}
-		}
-	}
-});
-function y$1(i, t) {
-	return new l(i, t);
-}
-function w$1(i) {
-	for (var t = i.s; void 0 !== t; t = t.n) if (t.S.i !== t.i || !t.S.h() || t.S.i !== t.i) return !0;
-	return !1;
-}
-function b$1(i) {
-	for (var t = i.s; void 0 !== t; t = t.n) {
-		var r = t.S.n;
-		if (void 0 !== r) t.r = r;
-		t.S.n = t;
-		t.i = -1;
-		if (void 0 === t.n) {
-			i.s = t;
-			break;
-		}
-	}
-}
-function _(i) {
-	var t = i.s, r = void 0;
-	while (void 0 !== t) {
-		var n = t.p;
-		if (-1 === t.i) {
-			t.S.U(t);
-			if (void 0 !== n) n.n = t.n;
-			if (void 0 !== t.n) t.n.p = n;
-		} else r = t;
-		t.S.n = t.r;
-		if (void 0 !== t.r) t.r = void 0;
-		t = n;
-	}
-	i.s = r;
-}
-function j(i, t) {
-	l.call(this, void 0, t);
-	this.x = i;
-	this.s = void 0;
-	this.g = a - 1;
-	this.f = 4;
-}
-j.prototype = new l();
-j.prototype.h = function() {
-	this.f &= -3;
-	if (1 & this.f) return !1;
-	if (32 == (36 & this.f)) return !0;
-	this.f &= -5;
-	if (this.g === a) return !0;
-	this.g = a;
-	this.f |= 1;
-	if (this.i > 0 && !w$1(this)) {
-		this.f &= -2;
-		return !0;
-	}
-	var i = o;
-	try {
-		b$1(this);
-		o = this;
-		var t = this.x();
-		if (16 & this.f || this.v !== t || 0 === this.i) {
-			this.v = t;
-			this.f &= -17;
-			this.i++;
-		}
-	} catch (i) {
-		this.v = i;
-		this.f |= 16;
-		this.i++;
-	}
-	o = i;
-	_(this);
-	this.f &= -2;
-	return !0;
-};
-j.prototype.S = function(i) {
-	if (void 0 === this.t) {
-		this.f |= 36;
-		for (var t = this.s; void 0 !== t; t = t.n) t.S.S(t);
-	}
-	l.prototype.S.call(this, i);
-};
-j.prototype.U = function(i) {
-	if (void 0 !== this.t) {
-		l.prototype.U.call(this, i);
-		if (void 0 === this.t) {
-			this.f &= -33;
-			for (var t = this.s; void 0 !== t; t = t.n) t.S.U(t);
-		}
-	}
-};
-j.prototype.N = function() {
-	if (!(2 & this.f)) {
-		this.f |= 6;
-		for (var i = this.t; void 0 !== i; i = i.x) i.t.N();
-	}
-};
-Object.defineProperty(j.prototype, "value", { get: function() {
-	if (1 & this.f) throw new Error("Cycle detected");
-	var i = d$1(this);
-	this.h();
-	if (void 0 !== i) i.i = this.i;
-	if (16 & this.f) throw this.v;
-	return this.v;
-} });
-function O(i, t) {
-	return new j(i, t);
-}
-function p$1(i) {
-	var r = i.j;
-	i.j = void 0;
-	if ("function" == typeof r) {
-		v++;
-		var n = o;
-		o = void 0;
-		try {
-			r();
-		} catch (t) {
-			i.f &= -2;
-			i.f |= 8;
-			g$1(i);
-			throw t;
-		} finally {
-			o = n;
-			t();
-		}
-	}
-}
-function g$1(i) {
-	for (var t = i.s; void 0 !== t; t = t.n) t.S.U(t);
-	i.x = void 0;
-	i.s = void 0;
-	p$1(i);
-}
-function S(i) {
-	if (o !== this) throw new Error("Out-of-order effect");
-	_(this);
-	o = i;
-	this.f &= -2;
-	try {
-		if (8 & this.f) g$1(this);
-	} finally {
-		t();
-	}
-}
-function m$1(i, t) {
-	this.x = i;
-	this.j = void 0;
-	this.s = void 0;
-	this.u = void 0;
-	this.f = 32;
-	this.name = null == t ? void 0 : t.name;
-	if (n) n.push(this);
-}
-m$1.prototype.c = function() {
-	var i = this.S();
-	try {
-		if (8 & this.f) return;
-		if (void 0 === this.x) return;
-		var t = this.x();
-		if ("function" == typeof t) this.j = t;
-	} finally {
-		i();
-	}
-};
-m$1.prototype.S = function() {
-	if (1 & this.f) throw new Error("Cycle detected");
-	this.f |= 1;
-	this.f &= -9;
-	p$1(this);
-	b$1(this);
-	v++;
-	var i = o;
-	o = this;
-	return S.bind(this, i);
-};
-m$1.prototype.N = function() {
-	if (!(2 & this.f)) {
-		this.f |= 2;
-		this.u = h$1;
-		h$1 = this;
-	}
-};
-m$1.prototype.d = function() {
-	this.f |= 8;
-	if (!(1 & this.f)) g$1(this);
-};
-m$1.prototype.dispose = function() {
-	this.d();
-};
-function x(i, t) {
-	var r = new m$1(i, t);
-	try {
-		r.c();
-	} catch (i) {
-		r.d();
-		throw i;
-	}
-	var n = r.d.bind(r);
-	n[Symbol.dispose] = n;
-	return n;
-}
-// node_modules/@preact/signals/dist/signals.module.js
-var h;
-var p;
-var m = "undefined" != typeof window && !!window.__PREACT_SIGNALS_DEVTOOLS__;
-var g = [];
-x(function() {
-	h = this.N;
-})();
-function b(i, n) {
-	n$1[i] = n.bind(null, n$1[i] || function() {});
-}
-function y(i) {
-	if (p) {
-		var n = p;
-		p = void 0;
-		n();
-	}
-	p = i && i.S();
-}
-function w(i) {
-	var n = this, r = i.data, t = useSignal(r);
-	t.name = "ReactiveDom";
-	t.value = r;
-	var e = w$2(function() {
-		var i = n, r = n.__v;
-		while (r = r.__) if (r.__c) {
-			r.__c.__$f |= 4;
-			break;
-		}
-		var o = O(function() {
-			var i = t.value.value;
-			return 0 === i ? 0 : !0 === i ? "" : i || "";
-		}), e = O(function() {
-			return !Array.isArray(o.value) && !r$2(o.value);
-		}), u = x(function() {
-			this.N = M;
-			if (e.value) {
-				var n = o.value;
-				if (i.__v && i.__v.__e && 3 === i.__v.__e.nodeType) i.__v.__e.data = n;
-			}
-		}), c = n.__$u.d;
-		n.__$u.d = function() {
-			u();
-			c.call(this);
-		};
-		return [e, o];
-	}, []), u = e[0], c = e[1];
-	return u.value ? c.peek() : c.value;
-}
-w.displayName = "ReactiveTextNode";
-Object.defineProperties(l.prototype, {
-	constructor: {
-		configurable: !0,
-		value: k$3($, null).constructor
-	},
-	type: {
-		configurable: !0,
-		value: w
-	},
-	props: {
-		configurable: !0,
-		get: function() {
-			var i = this;
-			return { data: { get value() {
-				return i.value;
-			} } };
-		}
-	},
-	__b: {
-		configurable: !0,
-		value: 1
-	}
-});
-b("__b", function(i, n) {
-	y();
-	if ("string" == typeof n.type) {
-		var r, t = n.props;
-		for (var f in t) if ("children" !== f) {
-			var o = t[f];
-			if (o instanceof l) {
-				if (!r) n.__np = r = {};
-				r[f] = o;
-				t[f] = o.peek();
-			}
-		}
-	}
-	i(n);
-});
-b("__r", function(i, r) {
-	i(r);
-	if (r.type !== $) {
-		y();
-		var t, f = r.__c;
-		if (f) {
-			f.__$f &= -2;
-			if (void 0 === (t = f.__$u)) f.__$u = t = function(i, n) {
-				var r;
-				x(function() {
-					r = this;
-				}, { name: n });
-				r.c = i;
-				return r;
-			}(function(i) {
-				return function() {
-					var n;
-					if (m) null == (n = this.y) || n.call(this);
-					i.__$f |= 1;
-					i.setState({});
-				};
-			}(f), "function" == typeof r.type ? r.type.displayName || r.type.name : "");
-		}
-		y(t);
-	}
-});
-b("__e", function(i, n, r, t) {
-	y();
-	i(n, r, t);
-});
-b("diffed", function(i, n) {
-	y();
-	var r;
-	if ("string" == typeof n.type && (r = n.__e)) {
-		var t = n.__np, f = n.props, o = r.U;
-		if (o) for (var e in o) {
-			var u = o[e];
-			if (!(void 0 === u || t && e in t)) {
-				u.d();
-				o[e] = void 0;
-			}
-		}
-		if (t) {
-			if (!o) {
-				o = {};
-				r.U = o;
-			}
-			for (var a in t) {
-				var c = o[a], v = t[a];
-				if (void 0 === c) {
-					c = k$1(r, a, v, f);
-					o[a] = c;
-				} else c.o(v, f);
-			}
-		}
-	}
-	i(n);
-});
-function k$1(i, n, r, t) {
-	var f = n in i && void 0 === i.ownerSVGElement, o = y$1(r);
-	return {
-		o: function(i, n) {
-			o.value = i;
-			t = n;
-		},
-		d: x(function() {
-			this.N = M;
-			var r = o.value.value;
-			if (t[n] !== r) {
-				t[n] = r;
-				if (f) i[n] = r;
-				else if (null != r && (!1 !== r || "-" === n[4])) i.setAttribute(n, r);
-				else i.removeAttribute(n);
-			}
-		})
-	};
-}
-b("unmount", function(i, n) {
-	if ("string" == typeof n.type) {
-		var r = n.__e;
-		if (r) {
-			var t = r.U;
-			if (t) {
-				r.U = void 0;
-				for (var f in t) {
-					var o = t[f];
-					if (o) o.d();
-				}
-			}
-		}
-		var e = n.__np;
-		if (e) {
-			var u = n.props;
-			for (var a in e) u[a] = e[a];
-		}
-		n.__np = void 0;
-	} else {
-		var c = n.__c;
-		if (c) {
-			c.__$f |= 8;
-			var v = c.__$u;
-			if (v) {
-				c.__$u = void 0;
-				v.d();
-			}
-		}
-	}
-	i(n);
-});
-b("__h", function(i, n, r, t) {
-	if (t < 3) n.__$f |= 2;
-	i(n, r, t);
-});
-x$1.prototype.shouldComponentUpdate = function(i, n) {
-	if (this.__R) return !0;
-	var r = this.__$u, t = r && void 0 !== r.s;
-	for (var f in n) return !0;
-	if (this.__f || "boolean" == typeof this.u && !0 === this.u) {
-		var o = 2 & this.__$f;
-		if (!(t || o || 4 & this.__$f)) return !0;
-		if (1 & this.__$f) return !0;
-	} else {
-		if (!(t || 4 & this.__$f)) return !0;
-		if (3 & this.__$f) return !0;
-	}
-	for (var e in i) if ("__source" !== e && i[e] !== this.props[e]) return !0;
-	for (var u in this.props) if (!(u in i)) return !0;
-	return !1;
-};
-function useSignal(i, n) {
-	return w$2(function() {
-		return y$1(i, n);
-	}, []);
-}
-var A = function(i) {
-	queueMicrotask(function() {
-		queueMicrotask(i);
-	});
-};
-function F() {
-	r(function() {
-		var i;
-		while (i = g.shift()) h.call(i);
-	});
-}
-function M() {
-	if (1 === g.push(this)) (n$1.requestAnimationFrame || A)(F);
 }
 // src/app/admin.ts
 var DOC_LIMIT = 25e3;
@@ -6256,14 +6256,14 @@ function updateOnCall() {
 }
 // src/app/Phone.tsx
 function Phone({ tone = "ok" }) {
-	return /* @__PURE__ */ a$1("svg", {
+	return /* @__PURE__ */ a("svg", {
 		class: `phone phone-${tone}`,
 		viewBox: "0 0 24 24",
 		width: "1em",
 		height: "1em",
 		"aria-hidden": "true",
 		focusable: "false",
-		children: /* @__PURE__ */ a$1("path", {
+		children: /* @__PURE__ */ a("path", {
 			fill: "currentColor",
 			d: "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"
 		})
@@ -6278,7 +6278,7 @@ function Video({ stream, muted, mirror }) {
 		if (v.srcObject !== stream) v.srcObject = stream;
 		v.play().catch(() => {});
 	});
-	return /* @__PURE__ */ a$1("video", {
+	return /* @__PURE__ */ a("video", {
 		ref,
 		autoplay: true,
 		playsInline: true,
@@ -6293,34 +6293,34 @@ function InCall() {
 	const title = c ? convTitle(c) : "Call";
 	const me$3 = me.value ? nameOf(me.value.uid) : "You";
 	const n = l.tiles.length;
-	return /* @__PURE__ */ a$1("div", {
+	return /* @__PURE__ */ a("div", {
 		class: "incall",
 		role: "dialog",
 		"aria-label": `Call in ${title}`,
 		children: [
-			/* @__PURE__ */ a$1("div", {
+			/* @__PURE__ */ a("div", {
 				class: "incall-head",
-				children: [/* @__PURE__ */ a$1("strong", { children: [
-					/* @__PURE__ */ a$1(Phone, {}),
+				children: [/* @__PURE__ */ a("strong", { children: [
+					/* @__PURE__ */ a(Phone, {}),
 					" ",
 					title
-				] }), /* @__PURE__ */ a$1("span", {
+				] }), /* @__PURE__ */ a("span", {
 					class: "small",
 					children: n === 0 ? "Waiting for the others to join…" : `${n + 1} in the call`
 				})]
 			}),
-			/* @__PURE__ */ a$1("div", {
+			/* @__PURE__ */ a("div", {
 				class: `incall-grid n${Math.min(n + 1, 6)}`,
-				children: [/* @__PURE__ */ a$1("div", {
+				children: [/* @__PURE__ */ a("div", {
 					class: "incall-tile me",
-					children: [l.local?.getVideoTracks().length && l.cam ? /* @__PURE__ */ a$1(Video, {
+					children: [l.local?.getVideoTracks().length && l.cam ? /* @__PURE__ */ a(Video, {
 						stream: l.local,
 						muted: true,
 						mirror: true
-					}) : /* @__PURE__ */ a$1("div", {
+					}) : /* @__PURE__ */ a("div", {
 						class: "incall-face",
 						children: me$3.slice(0, 1).toUpperCase()
-					}), /* @__PURE__ */ a$1("span", {
+					}), /* @__PURE__ */ a("span", {
 						class: "incall-name",
 						children: [
 							me$3,
@@ -6328,41 +6328,41 @@ function InCall() {
 							l.mic ? "" : " · muted"
 						]
 					})]
-				}), l.tiles.map((t) => /* @__PURE__ */ a$1("div", {
+				}), l.tiles.map((t) => /* @__PURE__ */ a("div", {
 					class: "incall-tile",
 					children: [
-						/* @__PURE__ */ a$1(Video, { stream: t.stream }),
-						!t.video && /* @__PURE__ */ a$1("div", {
+						/* @__PURE__ */ a(Video, { stream: t.stream }),
+						!t.video && /* @__PURE__ */ a("div", {
 							class: "incall-face",
 							children: t.name.slice(0, 1).toUpperCase()
 						}),
-						/* @__PURE__ */ a$1("span", {
+						/* @__PURE__ */ a("span", {
 							class: "incall-name",
 							children: [t.name, t.state === "connecting" ? " · connecting…" : t.state === "failed" ? " · couldn't connect" : ""]
 						})
 					]
 				}, t.id))]
 			}),
-			l.note && /* @__PURE__ */ a$1("p", {
+			l.note && /* @__PURE__ */ a("p", {
 				class: "incall-note small",
 				children: l.note
 			}),
-			/* @__PURE__ */ a$1("div", {
+			/* @__PURE__ */ a("div", {
 				class: "incall-bar",
 				children: [
-					/* @__PURE__ */ a$1("button", {
+					/* @__PURE__ */ a("button", {
 						onClick: () => toggle("audio"),
 						disabled: !l.local?.getAudioTracks().length,
 						"aria-pressed": !l.mic,
 						children: l.mic ? "🎙 Mute" : "🔇 Unmute"
 					}),
-					/* @__PURE__ */ a$1("button", {
+					/* @__PURE__ */ a("button", {
 						onClick: () => toggle("video"),
 						disabled: !l.local?.getVideoTracks().length,
 						"aria-pressed": !l.cam,
 						children: l.cam ? "📷 Camera off" : "📷 Camera on"
 					}),
-					/* @__PURE__ */ a$1("a", {
+					/* @__PURE__ */ a("a", {
 						class: "btn",
 						href: joinLink(l.secret, l.pair),
 						target: "_blank",
@@ -6371,7 +6371,7 @@ function InCall() {
 						onClick: () => toBrowser(l.secret),
 						children: "Open in browser"
 					}),
-					/* @__PURE__ */ a$1("button", {
+					/* @__PURE__ */ a("button", {
 						class: "danger",
 						onClick: () => leave(l.pair, true),
 						title: l.pair ? "Ends the call for both of you" : "Takes you out; the call carries on for the others",
@@ -6448,4 +6448,4 @@ function removeContact(uid) {
 		hide: chatPartners.value.has(uid) && !v.hide.includes(uid) ? [...v.hide, uid] : v.hide
 	});
 }
-export { chatMode as $, findLinks as $n, retry as $t, playChime as A, exportMarkdown as An, myRole as At, setInAppOff as B, mentionName as Bn, outbox as Bt, myStatus as C, MODES as Cn, loadAllHistory as Ct, clearCustomRingtone as D, appendAudit as Dn, mentionsOf as Dt, statusOf as E, allBuckets as En, me as Et, setRingChoice as F, y$1 as Fn, notifyPrefs as Ft, badgeUnread as G, parseQuery as Gn, platform as Gt, adminDb as H, fold as Hn, peers$1 as Ht, soundBlocked as I, activeQuery as In, notifyState as It, canRemove as J, MAX_TEXT as Jn, reactionsOf as Jt, canAsk as K, CARD_KINDS as Kn, post as Kt, inAppCalls as L, fromTokens as Ln, openClaudeChat as Lt, ringChoice as M, readAudit as Mn, names as Mt, setCustomRingtone as N, runRetention as Nn, newerVersion as Nt, customName as O, auditMonth as On, messagesOf as Ot, setMsgSound as P, staleBuckets as Pn, notice as Pt, catchUp as Q, classifyLink as Qn, renameGroup as Qt, inAppOff as R, toTokens as Rn, openConv as Rt, STATUS_LABEL as S, ulid as Sn, leave$1 as St, statusChoice as T, DOC_LIMIT as Tn, markRead as Tt, askAboutMsg as U, isEmpty as Un, people as Ut, addMembers as V, a$1 as Vn, peerHooks as Vt, asking as W, matches as Wn, plainText as Wt, canSend as X, ROLES as Xn, relayOnline as Xt, canRenameGroup as Y, REACTIONS as Yn, ready as Yt, carried as Z, isId as Zn, removeMember as Zt, joinLink as _, b64$1 as _n, handleAs as _t, Phone as a, setNick as an, A$1 as ar, database as at, ringing as b, seal as bn, isLeader as bt, callClicked as c, setRole as cn, w$2 as cr, dictation as ct, callLinked as d, toast as dn, editMsg as dt, roleOf as en, createPlatform as er, claudeChat as et, callTarget as f, toggleReact as fn, enableNotifications as ft, inCall as g, missingKeys as gn, givenName as gt, endLink as h, updateTray as hn, focusMsg as ht, InCall as i, setClaude as in, isoWeek as ir, current as it, previewRingtone as j, measure as jn, nameOf as jt, msgSound as k, dayStart as kn, myConvs as kt, callEvent as l, start as ln, $ as lr, discard as lt, endCall as m, unreadOf as mn, exportChats as mt, contacts as n, searchQ as nn, bucketPath as nr, convs as nt, CALL_URL as o, setPresence as on, T as or, deleteGroup as ot, callsIn as p, typing as pn, encrypts as pt, canDeleteGroup as q, MAX_FILE as qn, presenceExtra as qt, removeContact as r, setChatMode as rn, emptyBucket as rr, createGroup as rt, answerRing as s, setQuiet as sn, d$2 as sr, deleteMsg as st, addContact as t, roomHooks as tn, bucketId as tr, convTitle as tt, callLine as u, submit as un, Q as ur, dmIdWith as ut, personCallClicked as v, generateIdentity as vn, install as vt, setStatusChoice as w, callsClaude as wn, loadHistory as wt, stopRinging as x, unb64$1 as xn, isOwnerUid as xt, popCall as y, open as yn, installState as yt, inAppPossible as z, Markdown as zn, openDm as zt };
+export { chatMode as $, createPlatform as $n, retry as $t, playChime as A, exportMarkdown as An, myRole as At, setInAppOff as B, a as Bn, outbox as Bt, myStatus as C, MODES as Cn, loadAllHistory as Ct, clearCustomRingtone as D, appendAudit as Dn, mentionsOf as Dt, statusOf as E, allBuckets as En, me as Et, setRingChoice as F, activeQuery as Fn, notifyPrefs as Ft, badgeUnread as G, CARD_KINDS as Gn, platform as Gt, adminDb as H, isEmpty as Hn, peers$1 as Ht, soundBlocked as I, fromTokens as In, notifyState as It, canRemove as J, REACTIONS as Jn, reactionsOf as Jt, canAsk as K, MAX_FILE as Kn, post as Kt, inAppCalls as L, toTokens as Ln, openClaudeChat as Lt, ringChoice as M, readAudit as Mn, names as Mt, setCustomRingtone as N, runRetention as Nn, newerVersion as Nt, customName as O, auditMonth as On, messagesOf as Ot, setMsgSound as P, staleBuckets as Pn, notice as Pt, catchUp as Q, findLinks as Qn, renameGroup as Qt, inAppOff as R, Markdown as Rn, openConv as Rt, STATUS_LABEL as S, ulid as Sn, leave$1 as St, statusChoice as T, DOC_LIMIT as Tn, markRead as Tt, askAboutMsg as U, matches as Un, people as Ut, addMembers as V, fold as Vn, peerHooks as Vt, asking as W, parseQuery as Wn, plainText as Wt, canSend as X, isId as Xn, relayOnline as Xt, canRenameGroup as Y, ROLES as Yn, ready as Yt, carried as Z, classifyLink as Zn, removeMember as Zt, joinLink as _, b64$1 as _n, handleAs as _t, Phone as a, setNick as an, A$1 as ar, database as at, ringing as b, seal as bn, isLeader as bt, callClicked as c, setRole as cn, w$2 as cr, dictation as ct, callLinked as d, toast as dn, editMsg as dt, roleOf as en, bucketId as er, claudeChat as et, callTarget as f, toggleReact as fn, enableNotifications as ft, inCall as g, missingKeys as gn, givenName as gt, endLink as h, updateTray as hn, focusMsg as ht, InCall as i, setClaude as in, y$1 as ir, current as it, previewRingtone as j, measure as jn, nameOf as jt, msgSound as k, dayStart as kn, myConvs as kt, callEvent as l, start as ln, $ as lr, discard as lt, endCall as m, unreadOf as mn, exportChats as mt, contacts as n, searchQ as nn, emptyBucket as nr, convs as nt, CALL_URL as o, setPresence as on, T as or, deleteGroup as ot, callsIn as p, typing as pn, encrypts as pt, canDeleteGroup as q, MAX_TEXT as qn, presenceExtra as qt, removeContact as r, setChatMode as rn, isoWeek as rr, createGroup as rt, answerRing as s, setQuiet as sn, d$2 as sr, deleteMsg as st, addContact as t, roomHooks as tn, bucketPath as tr, convTitle as tt, callLine as u, submit as un, Q as ur, dmIdWith as ut, personCallClicked as v, generateIdentity as vn, install as vt, setStatusChoice as w, callsClaude as wn, loadHistory as wt, stopRinging as x, unb64$1 as xn, isOwnerUid as xt, popCall as y, open as yn, installState as yt, inAppPossible as z, mentionName as zn, openDm as zt };

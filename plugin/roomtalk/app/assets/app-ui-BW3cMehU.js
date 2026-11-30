@@ -1,5 +1,5 @@
-import { $ as chatMode, $n as findLinks, $t as retry, A as playChime, At as myRole, B as setInAppOff, Bn as mentionName, Bt as outbox, C as myStatus, Cn as MODES, Ct as loadAllHistory, D as clearCustomRingtone, Dt as mentionsOf, E as statusOf, Et as me, F as setRingChoice, Ft as notifyPrefs, G as badgeUnread, Gn as parseQuery, Gt as platform, Hn as fold, Ht as peers, I as soundBlocked, In as activeQuery, It as notifyState, J as canRemove, Jn as MAX_TEXT, Jt as reactionsOf, K as canAsk, Kn as CARD_KINDS, Kt as post, L as inAppCalls, Ln as fromTokens, Lt as openClaudeChat, M as ringChoice, Mt as names, N as setCustomRingtone, Nt as newerVersion, O as customName, Ot as messagesOf, P as setMsgSound, Pt as notice, Q as catchUp, Qn as classifyLink, Qt as renameGroup, R as inAppOff, Rn as toTokens, Rt as openConv, S as STATUS_LABEL, St as leave, T as statusChoice, Tt as markRead, U as askAboutMsg, Un as isEmpty, Ut as people, V as addMembers, Vn as a, W as asking, Wn as matches, Wt as plainText, Xn as ROLES, Xt as relayOnline, Y as canRenameGroup, Yn as REACTIONS, Yt as ready, Z as carried, Zt as removeMember, _ as joinLink, a as Phone, an as setNick, ar as A, b as ringing, c as callClicked, cn as setRole, cr as w, ct as dictation, d as callLinked, dn as toast, dt as editMsg, en as roleOf, er as createPlatform, et as claudeChat, f as callTarget, fn as toggleReact, ft as enableNotifications, g as inCall, gn as missingKeys, gt as givenName, h as endLink, hn as updateTray, ht as focusMsg, i as InCall, in as setClaude, it as current, j as previewRingtone, jt as nameOf, k as msgSound, kt as myConvs, l as callEvent, ln as start, lr as $, lt as discard, m as endCall, mn as unreadOf, n as contacts, nn as searchQ, nt as convs, o as CALL_URL, or as T, ot as deleteGroup, p as callsIn, pn as typing, pt as encrypts, q as canDeleteGroup, r as removeContact, rn as setChatMode, rt as createGroup, s as answerRing, sn as setQuiet, sr as d, st as deleteMsg, t as addContact, tt as convTitle, u as callLine, ut as dmIdWith, v as personCallClicked, vt as install, w as setStatusChoice, wn as callsClaude, wt as loadHistory, x as stopRinging, xt as isOwnerUid, y as popCall, yt as installState, z as inAppPossible, zn as Markdown, zt as openDm } from "./app-core-kYpIOM35.js";
-import { S as startAction, _ as listConnectors, a as isPreviewable, b as runTool, c as uploads, d as actionOpen, f as addEvent, g as inputOf, h as hasConnectors, i as fmtSize, l as CALENDAR, m as describe, n as dismissUpload, o as loadFile, p as addresses, r as download, s as sendFile, t as AdminPanel, u as MAIL, v as plain, x as sendMail, y as prefill } from "./app-features-CLZFdjoO.js";
+import { $ as chatMode, $n as createPlatform, $t as retry, A as playChime, At as myRole, B as setInAppOff, Bn as a, Bt as outbox, C as myStatus, Cn as MODES, Ct as loadAllHistory, D as clearCustomRingtone, Dt as mentionsOf, E as statusOf, Et as me, F as setRingChoice, Fn as activeQuery, Ft as notifyPrefs, G as badgeUnread, Gn as CARD_KINDS, Gt as platform, Hn as isEmpty, Ht as peers, I as soundBlocked, In as fromTokens, It as notifyState, J as canRemove, Jn as REACTIONS, Jt as reactionsOf, K as canAsk, Kt as post, L as inAppCalls, Ln as toTokens, Lt as openClaudeChat, M as ringChoice, Mt as names, N as setCustomRingtone, Nt as newerVersion, O as customName, Ot as messagesOf, P as setMsgSound, Pt as notice, Q as catchUp, Qn as findLinks, Qt as renameGroup, R as inAppOff, Rn as Markdown, Rt as openConv, S as STATUS_LABEL, St as leave, T as statusChoice, Tt as markRead, U as askAboutMsg, Un as matches, Ut as people, V as addMembers, Vn as fold, W as asking, Wn as parseQuery, Wt as plainText, Xt as relayOnline, Y as canRenameGroup, Yn as ROLES, Yt as ready, Z as carried, Zn as classifyLink, Zt as removeMember, _ as joinLink, a as Phone, an as setNick, ar as A, b as ringing, c as callClicked, cn as setRole, cr as w, ct as dictation, d as callLinked, dn as toast, dt as editMsg, en as roleOf, et as claudeChat, f as callTarget, fn as toggleReact, ft as enableNotifications, g as inCall, gn as missingKeys, gt as givenName, h as endLink, hn as updateTray, ht as focusMsg, i as InCall, in as setClaude, ir as y, it as current, j as previewRingtone, jt as nameOf, k as msgSound, kt as myConvs, l as callEvent, ln as start, lr as $, lt as discard, m as endCall, mn as unreadOf, n as contacts, nn as searchQ, nt as convs, o as CALL_URL, or as T, ot as deleteGroup, p as callsIn, pn as typing, pt as encrypts, q as canDeleteGroup, qn as MAX_TEXT, r as removeContact, rn as setChatMode, rt as createGroup, s as answerRing, sn as setQuiet, sr as d, st as deleteMsg, t as addContact, tt as convTitle, u as callLine, ut as dmIdWith, v as personCallClicked, vt as install, w as setStatusChoice, wn as callsClaude, wt as loadHistory, x as stopRinging, xt as isOwnerUid, y as popCall, yt as installState, z as inAppPossible, zn as mentionName, zt as openDm } from "./app-core-BB8VP-R_.js";
+import { S as startAction, _ as listConnectors, a as isPreviewable, b as runTool, c as uploads, d as actionOpen, f as addEvent, g as inputOf, h as hasConnectors, i as fmtSize, l as CALENDAR, m as describe, n as dismissUpload, o as loadFile, p as addresses, r as download, s as sendFile, t as AdminPanel, u as MAIL, v as plain, x as sendMail, y as prefill } from "./app-features-DdNCOji3.js";
 // src/platform/runtime.ts
 var CAP_NAMES = [
 	"db",
@@ -175,8 +175,9 @@ function Sidebar() {
 		peers.value,
 		names.value
 	]);
-	const groups = myConvs.value.filter((c) => c.kind === "group" && c.id !== claudeChat.value?.id);
-	const dms = myConvs.value.filter((c) => c.kind === "dm");
+	const find = nameFilter(searchQ.value);
+	const groups = myConvs.value.filter((c) => c.kind === "group" && c.id !== claudeChat.value?.id && nameHas(convTitle(c), find));
+	const dms = myConvs.value.filter((c) => c.kind === "dm" && nameHas(convTitle(c), find));
 	return /* @__PURE__ */ a("aside", {
 		class: "side",
 		"aria-label": "Conversations",
@@ -230,8 +231,8 @@ function Sidebar() {
 				class: "search-box",
 				children: /* @__PURE__ */ a("input", {
 					type: "search",
-					placeholder: "Search messages",
-					"aria-label": "Search messages",
+					placeholder: "Search chats, people and messages",
+					"aria-label": "Search chats, people and messages",
 					value: searchQ.value,
 					onInput: (e) => searchQ.value = e.target.value,
 					onKeyDown: (e) => e.key === "Escape" && (searchQ.value = "")
@@ -272,18 +273,23 @@ function Sidebar() {
 				class: "side-lists",
 				children: [
 					/* @__PURE__ */ a(ConvList, {
+						fold: "groups",
 						title: "Groups",
 						items: groups,
-						empty: "No groups yet."
+						empty: find ? "No group by that name." : "No groups yet.",
+						find
 					}),
 					/* @__PURE__ */ a(ConvList, {
+						fold: "dms",
 						title: "Direct messages",
 						items: dms,
-						empty: "No direct messages yet."
+						empty: find ? "No direct message by that name." : "No direct messages yet.",
+						find
 					}),
 					/* @__PURE__ */ a(PeopleLists, {
-						everyone,
-						reader
+						everyone: find ? everyone.filter((u) => nameHas(nameOf(u), find)) : everyone,
+						reader,
+						find
 					})
 				]
 			}),
@@ -401,20 +407,20 @@ function ClaudeRow() {
 	});
 }
 /** Contacts (people you chat with, and people you added), then everyone else who has the page. */
-function PeopleLists({ everyone, reader }) {
+function PeopleLists({ everyone, reader, find }) {
 	const [showRest, setShowRest] = d(false);
 	const mine = contacts.value;
 	const list = everyone.filter((u) => mine.has(u));
 	const rest = everyone.filter((u) => !mine.has(u));
-	return /* @__PURE__ */ a($, { children: [/* @__PURE__ */ a("section", { children: [
-		/* @__PURE__ */ a("h2", {
-			class: "side-title",
-			children: "Contacts"
-		}),
-		canAsk() && !reader && /* @__PURE__ */ a(ClaudeRow, {}),
-		list.length === 0 ? /* @__PURE__ */ a("p", {
+	return /* @__PURE__ */ a($, { children: [/* @__PURE__ */ a(Fold, {
+		id: "contacts",
+		title: "Contacts",
+		count: list.length,
+		unread: claudeUnread(),
+		open: !!find,
+		children: [canAsk() && !reader && nameHas("Claude", find) && /* @__PURE__ */ a(ClaudeRow, {}), list.length === 0 ? /* @__PURE__ */ a("p", {
 			class: "side-empty",
-			children: everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."
+			children: find ? "No contact by that name." : everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."
 		}) : /* @__PURE__ */ a("ul", {
 			class: "side-list",
 			children: list.map((u) => /* @__PURE__ */ a(PersonRow, {
@@ -422,8 +428,8 @@ function PeopleLists({ everyone, reader }) {
 				reader,
 				children: [CALL_URL && !reader && /* @__PURE__ */ a(PersonCall, { uid: u }), /* @__PURE__ */ a(PersonMenu, { u })]
 			}, u))
-		})
-	] }), rest.length > 0 && /* @__PURE__ */ a("section", { children: [/* @__PURE__ */ a("h2", {
+		})]
+	}), rest.length > 0 && /* @__PURE__ */ a("section", { children: [/* @__PURE__ */ a("h2", {
 		class: "side-title",
 		children: /* @__PURE__ */ a("button", {
 			class: "link side-toggle",
@@ -436,7 +442,7 @@ function PeopleLists({ everyone, reader }) {
 				")"
 			]
 		})
-	}), showRest && /* @__PURE__ */ a("ul", {
+	}), (showRest || !!find) && /* @__PURE__ */ a("ul", {
 		class: "side-list",
 		children: rest.map((u) => /* @__PURE__ */ a(PersonRow, {
 			u,
@@ -1809,64 +1815,130 @@ function GroupMenu({ c }) {
 		})
 	] });
 }
-function ConvList({ title, items, empty }) {
+function ConvList({ fold, title, items, empty, find }) {
+	const unread = items.reduce((t, c) => t + (chatMode(c.id) === "mute" ? 0 : unreadOf(c.id)), 0);
+	return /* @__PURE__ */ a(Fold, {
+		id: fold,
+		title,
+		count: items.length,
+		unread,
+		open: !!find,
+		children: items.length === 0 ? /* @__PURE__ */ a("p", {
+			class: "side-empty",
+			children: empty
+		}) : /* @__PURE__ */ a("ul", {
+			class: "side-list",
+			children: items.map((c) => {
+				const n = unreadOf(c.id);
+				const at = mentionsOf(c.id);
+				const typing = peers.value.some((p) => p.typing === c.id && !p.isMe);
+				return /* @__PURE__ */ a("li", {
+					class: "side-row",
+					children: [
+						/* @__PURE__ */ a("button", {
+							class: `side-item ${current.value === c.id ? "active" : ""} ${n ? "unread" : ""}`,
+							onClick: () => openConv(c.id),
+							children: [
+								c.kind === "group" ? /* @__PURE__ */ a("span", {
+									class: "hash",
+									"aria-hidden": "true",
+									children: "#"
+								}) : /* @__PURE__ */ a(StatusDot, { uid: c.members.find((u) => u !== me.value?.uid) ?? "" }),
+								/* @__PURE__ */ a("span", {
+									class: "grow",
+									children: convTitle(c)
+								}),
+								typing && /* @__PURE__ */ a("span", {
+									class: "typing-dot",
+									title: "typing",
+									children: "…"
+								}),
+								at > 0 && /* @__PURE__ */ a("span", {
+									class: "badge at",
+									title: `${at} mention${at === 1 ? "" : "s"}`,
+									children: "@"
+								}),
+								chatMode(c.id) === "mute" && /* @__PURE__ */ a("span", {
+									class: "muted-mark",
+									title: "Muted",
+									"aria-label": "muted",
+									children: "🔕"
+								}),
+								n > 0 && /* @__PURE__ */ a("span", {
+									class: `badge ${chatMode(c.id) === "mute" ? "quiet" : ""}`,
+									children: n
+								})
+							]
+						}),
+						CALL_URL && myRole.value !== "reader" && c.kind === "dm" && /* @__PURE__ */ a(PersonCall, { uid: c.members.find((u) => u !== me.value?.uid) ?? "" }),
+						c.kind === "group" && /* @__PURE__ */ a(GroupMenu, { c }),
+						c.kind === "dm" && c.members.some((u) => u !== me.value?.uid) && /* @__PURE__ */ a(PersonMenu, { u: c.members.find((u) => u !== me.value?.uid) })
+					]
+				}, c.id);
+			})
+		})
+	});
+}
+/** Which sidebar sections are folded, kept on this device. */
+var folded = y((() => {
+	try {
+		return JSON.parse(localStorage.getItem("cm.fold") ?? "{}") ?? {};
+	} catch {
+		return {};
+	}
+})());
+/** A sidebar section whose title folds and unfolds it; folded, it shows how many unread messages it holds. */
+function Fold({ id, title, count, unread, open, children }) {
+	const shut = !open && !!folded.value[id];
+	const toggle = () => {
+		folded.value = {
+			...folded.value,
+			[id]: !shut
+		};
+		try {
+			localStorage.setItem("cm.fold", JSON.stringify(folded.value));
+		} catch {}
+	};
 	return /* @__PURE__ */ a("section", { children: [/* @__PURE__ */ a("h2", {
 		class: "side-title",
-		children: title
-	}), items.length === 0 ? /* @__PURE__ */ a("p", {
-		class: "side-empty",
-		children: empty
-	}) : /* @__PURE__ */ a("ul", {
-		class: "side-list",
-		children: items.map((c) => {
-			const n = unreadOf(c.id);
-			const at = mentionsOf(c.id);
-			const typing = peers.value.some((p) => p.typing === c.id && !p.isMe);
-			return /* @__PURE__ */ a("li", {
-				class: "side-row",
-				children: [
-					/* @__PURE__ */ a("button", {
-						class: `side-item ${current.value === c.id ? "active" : ""} ${n ? "unread" : ""}`,
-						onClick: () => openConv(c.id),
-						children: [
-							c.kind === "group" ? /* @__PURE__ */ a("span", {
-								class: "hash",
-								"aria-hidden": "true",
-								children: "#"
-							}) : /* @__PURE__ */ a(StatusDot, { uid: c.members.find((u) => u !== me.value?.uid) ?? "" }),
-							/* @__PURE__ */ a("span", {
-								class: "grow",
-								children: convTitle(c)
-							}),
-							typing && /* @__PURE__ */ a("span", {
-								class: "typing-dot",
-								title: "typing",
-								children: "…"
-							}),
-							at > 0 && /* @__PURE__ */ a("span", {
-								class: "badge at",
-								title: `${at} mention${at === 1 ? "" : "s"}`,
-								children: "@"
-							}),
-							chatMode(c.id) === "mute" && /* @__PURE__ */ a("span", {
-								class: "muted-mark",
-								title: "Muted",
-								"aria-label": "muted",
-								children: "🔕"
-							}),
-							n > 0 && /* @__PURE__ */ a("span", {
-								class: `badge ${chatMode(c.id) === "mute" ? "quiet" : ""}`,
-								children: n
-							})
-						]
-					}),
-					CALL_URL && myRole.value !== "reader" && c.kind === "dm" && /* @__PURE__ */ a(PersonCall, { uid: c.members.find((u) => u !== me.value?.uid) ?? "" }),
-					c.kind === "group" && /* @__PURE__ */ a(GroupMenu, { c }),
-					c.kind === "dm" && c.members.some((u) => u !== me.value?.uid) && /* @__PURE__ */ a(PersonMenu, { u: c.members.find((u) => u !== me.value?.uid) })
-				]
-			}, c.id);
-		})
-	})] });
+		children: [/* @__PURE__ */ a("button", {
+			class: "link side-toggle side-fold",
+			"aria-expanded": !shut,
+			title: shut ? `Show ${title}` : `Hide ${title}`,
+			onClick: toggle,
+			children: [
+				/* @__PURE__ */ a("span", {
+					class: "fold-arrow",
+					"aria-hidden": "true",
+					children: shut ? "▸" : "▾"
+				}),
+				" ",
+				title,
+				count > 0 && /* @__PURE__ */ a("span", {
+					class: "fold-count",
+					children: [
+						" (",
+						count,
+						")"
+					]
+				})
+			]
+		}), shut && unread > 0 && /* @__PURE__ */ a("span", {
+			class: "badge",
+			children: unread
+		})]
+	}), !shut && children] });
+}
+/** The words of the search box that name a chat or a person (search operators like from: are left out). */
+function nameFilter(q) {
+	return q.split(/\s+/).filter((w) => w && !w.includes(":")).join(" ").toLowerCase();
+}
+function nameHas(name, find) {
+	return !find || name.toLowerCase().includes(find);
+}
+function claudeUnread() {
+	const c = claudeChat.value;
+	return c ? unreadOf(c.id) : 0;
 }
 function SystemBar() {
 	const [inst, setInst] = d("");

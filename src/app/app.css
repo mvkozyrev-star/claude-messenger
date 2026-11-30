@@ -1400,3 +1400,10 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
 .phone-missed { color: var(--call-red); }
 .phone-off { color: var(--call-off); }
 .call-notice.missed { color: var(--call-red); }
+/* Folding sidebar sections (version 51) */
+.side-title { display: flex; align-items: center; gap: 6px; }
+.side-fold { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.side-fold:hover { color: var(--ink); }
+.fold-arrow { width: 0.9em; display: inline-block; }
+.fold-count { font-weight: 400; }
+.side-title .badge { margin-left: auto; text-transform: none; letter-spacing: 0; }
