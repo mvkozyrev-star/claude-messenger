@@ -2843,13 +2843,27 @@ function Attachment({ f }: { f: FileRef }) {
     }
     setBusy(false);
   };
-  return (
-    <div class="file">
-      {preview && src && (
+  if (preview && src)
+    // A picture stands alone: no box, just the picture and one small line under it.
+    return (
+      <div class="attach">
         <button class="file-open" title="Open bigger" aria-label={`Open ${f.name} bigger`} onClick={() => openPicture(f)}>
           <img class="file-img" src={src} alt={f.name} />
         </button>
-      )}
+        <div class="pic-line">
+          <span class="file-name" title={f.name}>
+            {f.name}
+          </span>
+          <span>· {F.fmtSize(f.size)} ·</span>
+          <button class="pic-dl" onClick={save} disabled={busy}>
+            {busy ? "Loading…" : "Download"}
+          </button>
+        </div>
+        {msg && <span class="error small">{msg}</span>}
+      </div>
+    );
+  return (
+    <div class="attach">
       <div class="file-row">
         <span class="file-name" title={f.name}>
           📄 {f.name}

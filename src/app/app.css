@@ -543,17 +543,40 @@ button.mic.on {
 }
 
 /* ---- files ---- */
-.file {
+.attach {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   justify-items: start;
   max-width: min(420px, 100%);
 }
 .file-img {
+  display: block;
   max-width: 100%;
   max-height: 320px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.pic-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.pic-line .file-name {
+  max-width: 260px;
+}
+.pic-line .pic-dl {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.pic-line .pic-dl:hover:not(:disabled) {
+  color: var(--accent);
 }
 .file-row {
   display: flex;
