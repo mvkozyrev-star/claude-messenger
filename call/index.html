@@ -27,7 +27,7 @@
 <body>
 <header class="bar">
   <strong>📞 RoomTalk call</strong>
-  <button id="install" class="install" hidden>Install as an app</button>
+  <button id="install" class="install" hidden title="Optional. Calls work in a tab without it.">Open calls in their own window</button>
   <span id="status" class="muted" aria-live="polite">Not joined</span>
 </header>
 
@@ -43,8 +43,8 @@
   <p id="lobbyNote" class="muted"></p>
   <p id="lobbyErr" class="err" role="alert"></p>
   <p class="muted small">Up to 12 people. With more than 6, cameras pause and sound stays. People who join later reach you through Messenger or the relay.</p>
-  <p id="tabNote" class="muted small" hidden>To move this call into the RoomTalk call app, click Use app in the address bar. To skip this step for good, open chrome://apps, right-click RoomTalk call, choose App settings and turn on Open supported links.</p>
-  <p id="installNote" class="muted small" hidden>Installed. For call links to open in that window instead of a browser tab: in Chrome, open chrome://apps, right-click RoomTalk call, choose App settings and turn on Open supported links.</p>
+  <p id="tabNote" class="muted small" hidden>Click Use app in the address bar to move this call into its own window. To skip that step: chrome://apps, right-click RoomTalk call, App settings, turn on Open supported links.</p>
+  <p id="installNote" class="muted small" hidden>Done. One more step so calls open there by themselves: chrome://apps, right-click RoomTalk call, App settings, turn on Open supported links.</p>
 </section>
 
 <main id="stage" class="stage" hidden>
