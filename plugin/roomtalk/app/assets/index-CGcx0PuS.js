@@ -1,6 +1,6 @@
-import { Un as a, dr as Q } from "./app-core-1JSASVOQ.js";
-import { t as App } from "./app-ui--3avQfJr.js";
-import { t as SpikeApp } from "./spike-B9SPd2si.js";
+import { Un as a, dr as Q } from "./app-core-BjiZ7YaH.js";
+import { t as App } from "./app-ui-BFMgvq3J.js";
+import { t as SpikeApp } from "./spike-CyzJKm3C.js";
 // src/main.tsx
 function mount() {
 	const spike = location.hash === "#spike";

@@ -33,7 +33,7 @@ RoomTalk is an independent project. It is not made, endorsed or supported by Ant
 
 Each copy is separate and private until you share it.
 
-## What's new in versions 49 to 53
+## What's new in versions 49 to 55
 
 Versions 49 and 50 change how RoomTalk stores and secures data. It uses only free features of Claude artifacts: no paid servers.
 

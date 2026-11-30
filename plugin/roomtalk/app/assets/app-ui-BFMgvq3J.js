@@ -1,5 +1,5 @@
-import { $ as addMembers, $n as findLinks, $t as post, A as personCallClicked, At as leave, B as customName, Bn as toTokens, Bt as names, C as callLinked, Ct as encrypts, D as endLink, Dn as callsClaude, Dt as install, E as endCall, En as MODES, Et as givenName, F as myStatus, Ft as mentionsOf, G as setCustomRingtone, Gn as isEmpty, Gt as openClaudeChat, H as playChime, Hn as mentionName, Ht as notice, I as setStatusChoice, It as messagesOf, J as soundBlocked, Jn as CARD_KINDS, Jt as outbox, K as setMsgSound, Kn as matches, Kt as openConv, L as statusChoice, Lt as myConvs, M as ringing, Mt as loadHistory, N as stopRinging, Nt as markRead, O as inCall, Ot as installState, P as STATUS_LABEL, Pt as me, Q as setInAppOff, Qn as classifyLink, Qt as platform, R as statusOf, Rn as activeQuery, Rt as myRole, S as callLine, St as enableNotifications, T as callsIn, Tt as focusMsg, U as previewRingtone, Un as a, Ut as notifyPrefs, V as msgSound, Vn as Markdown, Vt as newerVersion, W as ringChoice, Wn as fold, Wt as notifyState, X as inAppOff, Xn as REACTIONS, Xt as people, Y as inAppCalls, Yn as MAX_TEXT, Yt as peers, Z as inAppPossible, Zn as ROLES, Zt as plainText, _ as Phone, _n as unreadOf, _t as deleteMsg, a as openPicture, an as retry, ar as y, at as canDeleteGroup, b as callClicked, bt as dmIdWith, c as download, cn as setChatMode, cr as d, ct as carried, d as isPreviewable, dn as setQuiet, dt as claudeChat, en as reactionsOf, er as createPlatform, f as loadFile, fn as setRole, ft as convTitle, g as InCall, gn as typing, gt as deleteGroup, h as uploads, hn as toggleReact, ht as current, i as Viewer, in as renameGroup, it as canAsk, j as popCall, jt as loadAllHistory, k as joinLink, kt as isOwnerUid, ln as setClaude, lr as w, lt as catchUp, mn as toast, mt as createGroup, n as contacts, nn as relayOnline, nt as asking, on as roleOf, or as A, ot as canRemove, p as sendFile, pn as start, pt as convs, q as setRingChoice, qn as parseQuery, qt as openDm, r as removeContact, rn as removeMember, rt as badgeUnread, s as dismissUpload, sn as searchQ, sr as T, st as canRenameGroup, t as addContact, tn as ready, tt as askAboutMsg, u as fmtSize, un as setNick, ur as $, ut as chatMode, v as CALL_URL, vn as updateTray, vt as dictation, w as callTarget, x as callEvent, xt as editMsg, y as answerRing, yn as missingKeys, yt as discard, z as clearCustomRingtone, zn as fromTokens, zt as nameOf } from "./app-core-1JSASVOQ.js";
-import { a as addEvent, c as hasConnectors, d as plain, f as prefill, h as startAction, i as actionOpen, l as inputOf, m as sendMail, n as CALENDAR, o as addresses, p as runTool, r as MAIL, s as describe, t as AdminPanel, u as listConnectors } from "./app-features-DqKpicnH.js";
+import { $ as addMembers, $n as findLinks, $t as post, A as personCallClicked, At as leave, B as customName, Bn as toTokens, Bt as names, C as callLinked, Ct as encrypts, D as endLink, Dn as callsClaude, Dt as install, E as endCall, En as MODES, Et as givenName, F as myStatus, Ft as mentionsOf, G as setCustomRingtone, Gn as isEmpty, Gt as openClaudeChat, H as playChime, Hn as mentionName, Ht as notice, I as setStatusChoice, It as messagesOf, J as soundBlocked, Jn as CARD_KINDS, Jt as outbox, K as setMsgSound, Kn as matches, Kt as openConv, L as statusChoice, Lt as myConvs, M as ringing, Mt as loadHistory, N as stopRinging, Nt as markRead, O as inCall, Ot as installState, P as STATUS_LABEL, Pt as me, Q as setInAppOff, Qn as classifyLink, Qt as platform, R as statusOf, Rn as activeQuery, Rt as myRole, S as callLine, St as enableNotifications, T as callsIn, Tt as focusMsg, U as previewRingtone, Un as a, Ut as notifyPrefs, V as msgSound, Vn as Markdown, Vt as newerVersion, W as ringChoice, Wn as fold, Wt as notifyState, X as inAppOff, Xn as REACTIONS, Xt as people, Y as inAppCalls, Yn as MAX_TEXT, Yt as peers, Z as inAppPossible, Zn as ROLES, Zt as plainText, _ as Phone, _n as unreadOf, _t as deleteMsg, a as openPicture, an as retry, ar as y, at as canDeleteGroup, b as callClicked, bt as dmIdWith, c as download, cn as setChatMode, cr as d, ct as carried, d as isPreviewable, dn as setQuiet, dt as claudeChat, en as reactionsOf, er as createPlatform, f as loadFile, fn as setRole, ft as convTitle, g as InCall, gn as typing, gt as deleteGroup, h as uploads, hn as toggleReact, ht as current, i as Viewer, in as renameGroup, it as canAsk, j as popCall, jt as loadAllHistory, k as joinLink, kt as isOwnerUid, ln as setClaude, lr as w, lt as catchUp, mn as toast, mt as createGroup, n as contacts, nn as relayOnline, nt as asking, on as roleOf, or as A, ot as canRemove, p as sendFile, pn as start, pt as convs, q as setRingChoice, qn as parseQuery, qt as openDm, r as removeContact, rn as removeMember, rt as badgeUnread, s as dismissUpload, sn as searchQ, sr as T, st as canRenameGroup, t as addContact, tn as ready, tt as askAboutMsg, u as fmtSize, un as setNick, ur as $, ut as chatMode, v as CALL_URL, vn as updateTray, vt as dictation, w as callTarget, x as callEvent, xt as editMsg, y as answerRing, yn as missingKeys, yt as discard, z as clearCustomRingtone, zn as fromTokens, zt as nameOf } from "./app-core-BjiZ7YaH.js";
+import { a as addEvent, c as hasConnectors, d as plain, f as prefill, h as startAction, i as actionOpen, l as inputOf, m as sendMail, n as CALENDAR, o as addresses, p as runTool, r as MAIL, s as describe, t as AdminPanel, u as listConnectors } from "./app-features-B03sqmO8.js";
 // src/platform/runtime.ts
 var CAP_NAMES = [
 	"db",
@@ -198,7 +198,7 @@ function Sidebar() {
 							/* @__PURE__ */ a("span", {
 								class: "version",
 								title: "This page's version of RoomTalk",
-								children: ["v", 53]
+								children: ["v", 55]
 							})
 						]
 					}),
@@ -352,10 +352,6 @@ function PersonRow({ u, reader, children }) {
 				/* @__PURE__ */ a("span", {
 					class: "grow",
 					children: nameOf(u)
-				}),
-				statusOf(u) !== "offline" && statusOf(u) !== "online" && /* @__PURE__ */ a("span", {
-					class: `tag st-text st-${statusOf(u)}`,
-					children: STATUS_LABEL[statusOf(u)]
 				}),
 				roleOf(u) !== "member" && /* @__PURE__ */ a("span", {
 					class: "tag",
@@ -3568,10 +3564,10 @@ function Attachment({ f }) {
 		}
 		setBusy(false);
 	};
-	return /* @__PURE__ */ a("div", {
-		class: "file",
+	if (preview && src) return /* @__PURE__ */ a("div", {
+		class: "attach",
 		children: [
-			preview && src && /* @__PURE__ */ a("button", {
+			/* @__PURE__ */ a("button", {
 				class: "file-open",
 				title: "Open bigger",
 				"aria-label": `Open ${f.name} bigger`,
@@ -3583,18 +3579,20 @@ function Attachment({ f }) {
 				})
 			}),
 			/* @__PURE__ */ a("div", {
-				class: "file-row",
+				class: "pic-line",
 				children: [
 					/* @__PURE__ */ a("span", {
 						class: "file-name",
 						title: f.name,
-						children: ["📄 ", f.name]
+						children: f.name
 					}),
-					/* @__PURE__ */ a("span", {
-						class: "muted small",
-						children: fmtSize(f.size)
-					}),
+					/* @__PURE__ */ a("span", { children: [
+						"· ",
+						fmtSize(f.size),
+						" ·"
+					] }),
 					/* @__PURE__ */ a("button", {
+						class: "pic-dl",
 						onClick: save,
 						disabled: busy,
 						children: busy ? "Loading…" : "Download"
@@ -3606,6 +3604,31 @@ function Attachment({ f }) {
 				children: msg
 			})
 		]
+	});
+	return /* @__PURE__ */ a("div", {
+		class: "attach",
+		children: [/* @__PURE__ */ a("div", {
+			class: "file-row",
+			children: [
+				/* @__PURE__ */ a("span", {
+					class: "file-name",
+					title: f.name,
+					children: ["📄 ", f.name]
+				}),
+				/* @__PURE__ */ a("span", {
+					class: "muted small",
+					children: fmtSize(f.size)
+				}),
+				/* @__PURE__ */ a("button", {
+					onClick: save,
+					disabled: busy,
+					children: busy ? "Loading…" : "Download"
+				})
+			]
+		}), msg && /* @__PURE__ */ a("span", {
+			class: "error small",
+			children: msg
+		})]
 	});
 }
 function Dictate({ onText }) {
