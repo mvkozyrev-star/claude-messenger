@@ -1402,10 +1402,13 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
 .call-notice.missed { color: var(--call-red); }
 /* Folding sidebar sections (version 51) */
 .side-title { display: flex; align-items: center; gap: 6px; }
-.side-fold { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.side-fold:hover { color: var(--ink); }
-.fold-arrow { width: 0.9em; display: inline-block; }
-.fold-count { font-weight: 400; }
+/* Section titles stay plain gray uppercase text; only a small arrow shows they fold. */
+.side-title button.side-toggle { color: inherit; text-decoration: none; font-weight: inherit; }
+.side-fold { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.side-title button.side-fold:hover, .side-title button.side-fold:focus-visible { color: var(--ink); }
+.fold-arrow { font-size: 0.8em; opacity: 0; transition: opacity 0.15s; }
+.side-fold[aria-expanded="false"] .fold-arrow, .side-fold:hover .fold-arrow, .side-fold:focus-visible .fold-arrow { opacity: 0.8; }
+@media (hover: none) { .fold-arrow { opacity: 0.6; } }
 .side-title .badge { margin-left: auto; text-transform: none; letter-spacing: 0; }
 /* Status words take their lamp's colour (version 51). */
 .st-text.st-online { color: var(--online); }

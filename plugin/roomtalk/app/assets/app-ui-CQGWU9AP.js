@@ -260,7 +260,6 @@ function Sidebar() {
 			/* @__PURE__ */ a("nav", {
 				class: "side-lists",
 				children: [
-					canAsk() && !reader && /* @__PURE__ */ a(ClaudeRow, {}),
 					/* @__PURE__ */ a(ConvList, {
 						fold: "groups",
 						title: "Groups",
@@ -369,7 +368,7 @@ function PersonRow({ u, reader, children }) {
 		}), children]
 	});
 }
-/** @Claude, pinned at the very top of the sidebar: opens your own chat with Claude. */
+/** @Claude, always the first contact: opens your own chat with Claude. */
 function ClaudeRow() {
 	const c = claudeChat.value;
 	const n = c ? unreadOf(c.id) : 0;
@@ -418,7 +417,7 @@ function PeopleLists({ everyone, reader, find, onInvite }) {
 			onClick: onInvite,
 			children: "Invite"
 		}),
-		children: list.length === 0 ? /* @__PURE__ */ a("p", {
+		children: [canAsk() && !reader && /* @__PURE__ */ a(ClaudeRow, {}), list.length === 0 ? /* @__PURE__ */ a("p", {
 			class: "side-empty",
 			children: find ? "No contact by that name." : everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."
 		}) : /* @__PURE__ */ a("ul", {
@@ -428,7 +427,7 @@ function PeopleLists({ everyone, reader, find, onInvite }) {
 				reader,
 				children: [CALL_URL && !reader && /* @__PURE__ */ a(PersonCall, { uid: u }), /* @__PURE__ */ a(PersonMenu, { u })]
 			}, u))
-		})
+		})]
 	}), rest.length > 0 && /* @__PURE__ */ a("section", { children: [/* @__PURE__ */ a("h2", {
 		class: "side-title",
 		children: /* @__PURE__ */ a("button", {
@@ -1905,25 +1904,13 @@ function Fold({ id, title, count, unread, open, extra, children }) {
 			/* @__PURE__ */ a("button", {
 				class: "link side-toggle side-fold",
 				"aria-expanded": !shut,
-				title: shut ? `Show ${title}` : `Hide ${title}`,
+				title: shut ? `Show ${title}${count ? ` (${count})` : ""}` : `Hide ${title}`,
 				onClick: toggle,
-				children: [
-					/* @__PURE__ */ a("span", {
-						class: "fold-arrow",
-						"aria-hidden": "true",
-						children: shut ? "▸" : "▾"
-					}),
-					" ",
-					title,
-					count > 0 && /* @__PURE__ */ a("span", {
-						class: "fold-count",
-						children: [
-							" (",
-							count,
-							")"
-						]
-					})
-				]
+				children: [title, /* @__PURE__ */ a("span", {
+					class: "fold-arrow",
+					"aria-hidden": "true",
+					children: shut ? "▸" : "▾"
+				})]
 			}),
 			extra,
 			shut && unread > 0 && /* @__PURE__ */ a("span", {

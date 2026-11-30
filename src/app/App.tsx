@@ -216,7 +216,6 @@ function Sidebar() {
       </div>
 
       <nav class="side-lists">
-        {S.canAsk() && !reader && <ClaudeRow />}
         <ConvList fold="groups" title="Groups" items={groups} empty={find ? "No group by that name." : "No groups yet."} find={find} />
         <ConvList fold="dms" title="Direct messages" items={dms} empty={find ? "No direct message by that name." : "No direct messages yet."} find={find} />
         <PeopleLists everyone={find ? everyone.filter((u) => nameHas(S.nameOf(u), find)) : everyone} reader={reader} find={find} onInvite={() => setDialog("invite")} />
@@ -275,7 +274,7 @@ function PersonRow({ u, reader, children }: { u: string; reader: boolean; childr
   );
 }
 
-/** @Claude, pinned at the very top of the sidebar: opens your own chat with Claude. */
+/** @Claude, always the first contact: opens your own chat with Claude. */
 function ClaudeRow() {
   const c = S.claudeChat.value;
   const n = c ? S.unreadOf(c.id) : 0;
@@ -316,6 +315,7 @@ function PeopleLists({ everyone, reader, find, onInvite }: { everyone: string[];
           </button>
         }
       >
+        {S.canAsk() && !reader && <ClaudeRow />}
         {list.length === 0 ? (
           <p class="side-empty">{find ? "No contact by that name." : everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."}</p>
         ) : (
@@ -1456,9 +1456,9 @@ function Fold({ id, title, count, unread, open, extra, children }: { id: string;
   return (
     <section>
       <h2 class="side-title">
-        <button class="link side-toggle side-fold" aria-expanded={!shut} title={shut ? `Show ${title}` : `Hide ${title}`} onClick={toggle}>
-          <span class="fold-arrow" aria-hidden="true">{shut ? "▸" : "▾"}</span> {title}
-          {count > 0 && <span class="fold-count"> ({count})</span>}
+        <button class="link side-toggle side-fold" aria-expanded={!shut} title={shut ? `Show ${title}${count ? ` (${count})` : ""}` : `Hide ${title}`} onClick={toggle}>
+          {title}
+          <span class="fold-arrow" aria-hidden="true">{shut ? "▸" : "▾"}</span>
         </button>
         {extra}
         {shut && unread > 0 && <span class="badge">{unread}</span>}
