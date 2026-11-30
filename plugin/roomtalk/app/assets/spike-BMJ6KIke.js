@@ -1,5 +1,5 @@
 import { Bn as a, Sn as ulid, Zn as classifyLink, _n as b64, ar as A, bn as seal, cr as w, er as bucketId, ir as y, lr as $, nr as emptyBucket, or as T, rr as isoWeek, sr as d, tr as bucketPath, vn as generateIdentity, xn as unb64, yn as open } from "./app-core-BB8VP-R_.js";
-import { n as boot } from "./app-ui-BW3cMehU.js";
+import { n as boot } from "./app-ui-ByQ00vHr.js";
 import { n as allowed, t as DB_RULES } from "./platform-BxDNVfYQ.js";
 // src/spike/checks.ts
 var code = (e) => e?.code ?? String(e);

@@ -219,6 +219,7 @@ function Sidebar() {
       </div>
 
       <nav class="side-lists">
+        {S.canAsk() && !reader && <ClaudeRow />}
         <ConvList fold="groups" title="Groups" items={groups} empty={find ? "No group by that name." : "No groups yet."} find={find} />
         <ConvList fold="dms" title="Direct messages" items={dms} empty={find ? "No direct message by that name." : "No direct messages yet."} find={find} />
         <PeopleLists everyone={find ? everyone.filter((u) => nameHas(S.nameOf(u), find)) : everyone} reader={reader} find={find} />
@@ -273,7 +274,7 @@ function PersonRow({ u, reader, children }: { u: string; reader: boolean; childr
   );
 }
 
-/** Claude, always first in Contacts: opens your own chat with Claude. */
+/** @Claude, pinned at the very top of the sidebar: opens your own chat with Claude. */
 function ClaudeRow() {
   const c = S.claudeChat.value;
   const n = c ? S.unreadOf(c.id) : 0;
@@ -286,7 +287,7 @@ function ClaudeRow() {
           onClick={() => S.openConv(S.openClaudeChat())}
         >
           <span class="ai-dot" aria-hidden="true">✨</span>
-          <span class="grow">Claude</span>
+          <span class="grow">@Claude</span>
           {n > 0 && <span class="badge">{n}</span>}
         </button>
       </li>
@@ -302,8 +303,7 @@ function PeopleLists({ everyone, reader, find }: { everyone: string[]; reader: b
   const rest = everyone.filter((u) => !mine.has(u));
   return (
     <>
-      <Fold id="contacts" title="Contacts" count={list.length} unread={claudeUnread()} open={!!find}>
-        {S.canAsk() && !reader && nameHas("Claude", find) && <ClaudeRow />}
+      <Fold id="contacts" title="Contacts" count={list.length} unread={0} open={!!find}>
         {list.length === 0 ? (
           <p class="side-empty">{find ? "No contact by that name." : everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."}</p>
         ) : (
@@ -1468,11 +1468,6 @@ function nameHas(name: string, find: string): boolean {
   return !find || name.toLowerCase().includes(find);
 }
 
-function claudeUnread(): number {
-  const c = S.claudeChat.value;
-  return c ? S.unreadOf(c.id) : 0;
-}
-
 function SystemBar() {
   const [inst, setInst] = useState<string>("");
   useEffect(() => {
@@ -1756,7 +1751,7 @@ function ConvView({ conv }: { conv: Conv }) {
           ‹
         </button>
         <div class="grow">
-          <h1>{conv.id === S.claudeChat.value?.id ? "✨ Claude" : conv.kind === "group" ? `# ${conv.name}` : S.convTitle(conv)}</h1>
+          <h1>{conv.id === S.claudeChat.value?.id ? "✨ @Claude" : conv.kind === "group" ? `# ${conv.name}` : S.convTitle(conv)}</h1>
           <p class="muted small">
             {conv.id === S.claudeChat.value?.id
               ? "Only you and Claude. Each answer uses your Claude usage"
@@ -2864,7 +2859,7 @@ function Members({ conv, onClose, startDeleting }: { conv: Conv; onClose: () => 
         {conv.claude && (
           <li class="member-row">
             <span class="ai-dot" aria-hidden="true">✨</span>
-            <span class="grow">Claude</span>
+            <span class="grow">@Claude</span>
             <span class="muted small">answers every message</span>
             {S.myRole.value !== "reader" && (
               <button class="link small" onClick={() => S.setClaude(conv.id, false)}>
