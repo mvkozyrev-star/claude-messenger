@@ -56,7 +56,7 @@ So the call page needs its own HTTPS address.
 
 ## Hosting
 
-In this fork the page is at https://parasite-call.vercel.app/ (Vercel project `parasite-call`, created 2026-11-30): the page's files plus one server function, `api/turn.js` (fetched at start by `relays.js`), which hands out short-lived TURN passwords from the Metered and Xirsys keys in the project's environment variables (see the fork's README, Call limits). `server.mjs` and this README are not deployed.
+In this fork the page is at https://parasite-call.vercel.app/ (Vercel project `parasite-call`, created 2026-11-30): the page's files plus one server function, `api/turn.js` (fetched at start by `relays.js`), which hands out TURN relay passwords from the Metered and Xirsys keys in the project's environment variables (see the fork's README, Call limits). `server.mjs` and this README are not deployed.
 
 Before that, since 2026-11-28, the original's page is a static Vercel site, https://messenger-call-eight.vercel.app/ (project `messenger-call`, the three files only, no build). `.env.production` points Messenger's build at it. Tested there with two Messenger tabs in the real claude.ai artifact (version 22): the call page got its name from Messenger and the two connected host-to-host. Version 23 and the relay version of the page went live the same day; two pages opened with no opener connected through the relay there.
 

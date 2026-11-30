@@ -6,7 +6,10 @@
 // so no account key ever reaches a browser, RoomTalk or a call link.
 //
 //   METERED_DOMAIN      the Metered domain from Developers, e.g. myapp.metered.live
-//   METERED_SECRET_KEY  the Secret key from Developers
+//   METERED_API_KEY     the API key of one credential made under TURN Server, Credentials
+//                       (works on the free plan; its relay password does not expire)
+//   METERED_SECRET_KEY  or, on a paid plan only, the Secret key from Developers: then
+//                       a new password is made every 3 hours and each lasts 6
 //   XIRSYS_IDENT        from Connect, Channel Credentials, Dynamic: "ident"
 //   XIRSYS_SECRET       from the same place: "secret"
 //   XIRSYS_CHANNEL      from the same place: "channel"
@@ -21,7 +24,12 @@ const turnUrl = (u) => typeof u === "string" && /^turns?:[^\s]+$/.test(u);
 
 async function getJson(url, init) {
   const r = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT) });
-  if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
+  if (!r.ok) {
+    // Pass on the provider's own short reason (a fixed message, never a key).
+    const why = await r.json().then((j) => (j && (j.message || j.error || j.v)) || "", () => "");
+    const u = new URL(url);
+    throw new Error(`${u.host}${u.pathname} answered ${r.status}${why ? `: ${String(why).slice(0, 100)}` : ""}`);
+  }
   return r.json();
 }
 
@@ -38,10 +46,24 @@ function relayOf(name, servers) {
   return urls.length ? { name, urls, username: first.username, credential: first.credential } : null;
 }
 
-async function metered(domain, secret) {
+function meteredBase(domain) {
   const host = domain.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   const base = `https://${host.includes(".") ? host : `${host}.metered.live`}`;
   if (!/^https:\/\/[a-z0-9-]{1,63}\.metered\.live$/.test(base)) throw new Error("METERED_DOMAIN should look like myapp.metered.live");
+  return base;
+}
+
+/** Free plan: one credential made in the dashboard, looked up by its API key. */
+async function meteredByKey(domain, apiKey) {
+  const base = meteredBase(domain);
+  const servers = await getJson(`${base}/api/v1/turn/credentials?apiKey=${encodeURIComponent(apiKey.trim())}`);
+  const r = relayOf("Metered", servers);
+  return r ? [r] : [];
+}
+
+/** Paid plans: passwords that expire, made with the account Secret key. */
+async function metered(domain, secret) {
+  const base = meteredBase(domain);
   const key = encodeURIComponent(secret.trim());
   const now = Math.floor(Date.now() / 1000 / BUCKET);
   const label = (b) => `roomtalk-call-${b}`;
@@ -88,14 +110,18 @@ export async function GET(request) {
   if (site && site !== "same-origin" && site !== "none") return new Response("Not here", { status: 403 });
   const env = process.env;
   const jobs = [];
-  if (env.METERED_DOMAIN && env.METERED_SECRET_KEY) jobs.push(metered(env.METERED_DOMAIN, env.METERED_SECRET_KEY));
+  if (env.METERED_DOMAIN && env.METERED_API_KEY) jobs.push(meteredByKey(env.METERED_DOMAIN, env.METERED_API_KEY));
+  else if (env.METERED_DOMAIN && env.METERED_SECRET_KEY) jobs.push(metered(env.METERED_DOMAIN, env.METERED_SECRET_KEY));
   if (env.XIRSYS_IDENT && env.XIRSYS_SECRET && env.XIRSYS_CHANNEL) jobs.push(xirsys(env.XIRSYS_IDENT, env.XIRSYS_SECRET, env.XIRSYS_CHANNEL));
   const results = await Promise.allSettled(jobs);
   const relays = [];
   const problems = [];
   for (const r of results) {
     if (r.status === "fulfilled") relays.push(...r.value);
-    else problems.push(String((r.reason && r.reason.message) || r.reason).slice(0, 120));
+    else {
+      const m = String((r.reason && r.reason.message) || r.reason).slice(0, 160);
+      problems.push(/Free Tier|free plan/i.test(m) ? `${m} Add METERED_API_KEY instead (see README).` : m);
+    }
   }
   if (problems.length) console.warn("relays", problems);
   return Response.json(

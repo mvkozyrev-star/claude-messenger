@@ -51,19 +51,20 @@ This fork (ParasiteMessenger) changes how RoomTalk stores and secures data. It u
 
 Calls go directly between people's devices (WebRTC). They use public STUN servers only, so:
 
-- On strict networks (some offices, hotels, mobile carriers) people may not connect without a TURN relay. The fork's call page gets relays from its own small server, `call/api/turn.js` on Vercel (project `parasite-call`). The Metered and Xirsys account keys are kept only in that project's **Settings, Environment Variables**, which only you can see. The server uses them to get relay passwords that expire within hours and gives the call page only those. The keys are never in RoomTalk, in the artifact, in a call link or in the page. Anyone who can open the call page can get one of the short-lived passwords, so use free plans with no card on file; the worst case is that the free monthly amount runs out.
+- On strict networks (some offices, hotels, mobile carriers) people may not connect without a TURN relay. The fork's call page gets relays from its own small server, `call/api/turn.js` on Vercel (project `parasite-call`). The Metered and Xirsys account keys are kept only in that project's **Settings, Environment Variables**, which only you can see. The server uses them to get relay passwords and gives the call page only those (Xirsys passwords expire within hours; on Metered's free plan the one relay password does not expire, but it is for relaying only and you can delete it on Metered at any time). The account keys are never in RoomTalk, in the artifact, in a call link or in the page. Anyone who can open the call page can get the relay passwords, so use free plans with no card on file; the worst case is that the free monthly amount runs out.
 
   To set them, open https://vercel.com, project **parasite-call**, **Settings**, **Environment Variables**, and add these (each for Production):
 
   | Name | Where to find the value |
   | --- | --- |
   | `METERED_DOMAIN` | Metered dashboard, **Developers**: the Metered domain, for example `myapp.metered.live` |
-  | `METERED_SECRET_KEY` | Same page: **Secret key**, **Reveal** |
+  | `METERED_API_KEY` | Free plan: Metered dashboard, **TURN Server**, **Credentials**, make one credential (no expiry), then copy its **API key** |
+  | `METERED_SECRET_KEY` | Paid plans only, instead of `METERED_API_KEY`: **Developers**, **Secret key**. Then passwords are made every 3 hours and last 6. The free plan refuses this ("not available with the Free Tier") |
   | `XIRSYS_IDENT` | Xirsys dashboard, **Connect**, **Channel Credentials** card, **Dynamic** tab: `ident` |
   | `XIRSYS_SECRET` | Same place: `secret` |
   | `XIRSYS_CHANNEL` | Same place: `channel` (make one in the **Channel** card with the plus button if there is none) |
 
-  Then redeploy once (**Deployments**, the latest one, **...**, **Redeploy**), because new values only reach new deployments. Either provider can be left out. To check, open https://parasite-call.vercel.app/api/turn in a browser: `set` shows which providers are filled in, `relays` lists the short-lived passwords and `problems` says what failed. Free tiers found on 2026-11-30: Metered 500 MB a month (no card), Xirsys 500 MB a month (no card).
+  Then redeploy once (**Deployments**, the latest one, **...**, **Redeploy**), because new values only reach new deployments. Either provider can be left out. To check, open https://parasite-call.vercel.app/api/turn in a browser: `set` shows which providers are filled in, `relays` lists the short-lived passwords and `problems` says what failed. Free tiers found on 2026-11-30: Metered 20 GB a month on TURN Free (overage comes from any top-up balance), Xirsys 500 MB a month (no card).
 - The public relays that carry call setup (a WebTorrent tracker and three MQTT brokers) are on in this fork. They see a hashed call id, each browser's network address and encrypted setup, never the call itself.
 - Every person sends their video to every other person. Above 6 people cameras pause; a bigger call with video for everyone needs a media server (an SFU such as LiveKit or mediasoup), which costs money to host.
 
