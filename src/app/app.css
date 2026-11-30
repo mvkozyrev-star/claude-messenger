@@ -1377,3 +1377,10 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
   color: #fff;
   border-color: #c62828;
 }
+
+/* Claude in Contacts and in a members list. */
+.ai-dot {
+  width: 1.1em;
+  text-align: center;
+  flex: none;
+}

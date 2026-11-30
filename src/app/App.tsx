@@ -163,7 +163,7 @@ function Sidebar() {
     return [...ids].sort((a, b) => Number(online(b)) - Number(online(a)) || S.nameOf(a).localeCompare(S.nameOf(b)));
   }, [S.people.value, S.peers.value, S.names.value]);
 
-  const groups = S.myConvs.value.filter((c) => c.kind === "group");
+  const groups = S.myConvs.value.filter((c) => c.kind === "group" && c.id !== S.claudeChat.value?.id);
   const dms = S.myConvs.value.filter((c) => c.kind === "dm");
 
   return (
@@ -270,6 +270,27 @@ function PersonRow({ u, reader, children }: { u: string; reader: boolean; childr
   );
 }
 
+/** Claude, always first in Contacts: opens your own chat with Claude. */
+function ClaudeRow() {
+  const c = S.claudeChat.value;
+  const n = c ? S.unreadOf(c.id) : 0;
+  return (
+    <ul class="side-list">
+      <li class="side-row">
+        <button
+          class={`side-item ${c && S.current.value === c.id ? "active" : ""} ${n ? "unread" : ""}`}
+          title="Your own chat with Claude. To bring Claude into another chat, use Add Claude there, or type @Claude."
+          onClick={() => S.openConv(S.openClaudeChat())}
+        >
+          <span class="ai-dot" aria-hidden="true">✨</span>
+          <span class="grow">Claude</span>
+          {n > 0 && <span class="badge">{n}</span>}
+        </button>
+      </li>
+    </ul>
+  );
+}
+
 /** Contacts (people you chat with, and people you added), then everyone else who has the page. */
 function PeopleLists({ everyone, reader }: { everyone: string[]; reader: boolean }) {
   const [showRest, setShowRest] = useState(false);
@@ -280,6 +301,7 @@ function PeopleLists({ everyone, reader }: { everyone: string[]; reader: boolean
     <>
       <section>
         <h2 class="side-title">Contacts</h2>
+        {S.canAsk() && !reader && <ClaudeRow />}
         {list.length === 0 ? (
           <p class="side-empty">{everyone.length ? "People you chat with show here. Add others from the list below." : "Nobody else yet. Use Invite to add people."}</p>
         ) : (
@@ -1678,11 +1700,13 @@ function ConvView({ conv }: { conv: Conv }) {
           ‹
         </button>
         <div class="grow">
-          <h1>{conv.kind === "group" ? `# ${conv.name}` : S.convTitle(conv)}</h1>
+          <h1>{conv.id === S.claudeChat.value?.id ? "✨ Claude" : conv.kind === "group" ? `# ${conv.name}` : S.convTitle(conv)}</h1>
           <p class="muted small">
-            {conv.kind === "group"
-              ? `${conv.members.length} member${conv.members.length === 1 ? "" : "s"}`
-              : STATUS_LABEL[statusOf(others[0] ?? "")]}
+            {conv.id === S.claudeChat.value?.id
+              ? "Only you and Claude. Each answer uses your Claude usage"
+              : conv.kind === "group"
+                ? `${conv.members.length} member${conv.members.length === 1 ? "" : "s"}${conv.claude ? " and Claude" : ""}`
+                : `${STATUS_LABEL[statusOf(others[0] ?? "")]}${conv.claude ? " · Claude is here" : ""}`}
             {(
               <>
                 {" · "}
@@ -1712,8 +1736,20 @@ function ConvView({ conv }: { conv: Conv }) {
             ✨ Catch me up
           </button>
         )}
+        {S.canAsk() && S.myRole.value !== "reader" && conv.id !== S.claudeChat.value?.id && conv.members.includes(S.me.value?.uid ?? "") && (
+          <button
+            title={
+              conv.claude
+                ? "Claude answers every message here, using the sender's Claude usage. Take Claude out; @Claude still works."
+                : "Claude will answer every message here, from each sender's device and Claude usage. For one question, type @Claude instead."
+            }
+            onClick={() => S.setClaude(conv.id, !conv.claude)}
+          >
+            {conv.claude ? "✨ Remove Claude" : "✨ Add Claude"}
+          </button>
+        )}
         <BellSelect conv={conv} />
-        {conv.kind === "group" && <button onClick={() => setShowMembers(true)}>Members</button>}
+        {conv.kind === "group" && conv.id !== S.claudeChat.value?.id && <button onClick={() => setShowMembers(true)}>Members</button>}
       </header>
 
       {catching && <CatchUpPanel conv={conv} onClose={() => setCatching(false)} />}
@@ -2785,7 +2821,27 @@ function Members({ conv, onClose, startDeleting }: { conv: Conv; onClose: () => 
             )}
           </li>
         ))}
+        {conv.claude && (
+          <li class="member-row">
+            <span class="ai-dot" aria-hidden="true">✨</span>
+            <span class="grow">Claude</span>
+            <span class="muted small">answers every message</span>
+            {S.myRole.value !== "reader" && (
+              <button class="link small" onClick={() => S.setClaude(conv.id, false)}>
+                Remove
+              </button>
+            )}
+          </li>
+        )}
       </ul>
+      {!conv.claude && S.canAsk() && S.myRole.value !== "reader" && (
+        <p class="small">
+          <button class="link" onClick={() => S.setClaude(conv.id, true)}>
+            ✨ Add Claude to this group
+          </button>{" "}
+          <span class="muted">It answers every message, using the sender's Claude usage.</span>
+        </p>
+      )}
       {candidates.length > 0 && (
         <>
           <p class="label">Add people</p>

@@ -432,7 +432,7 @@ export async function start(p: Platform) {
 }
 
 /** This build's version. The store page records it in meta/app; older pages then offer a reload. */
-export const APP_VERSION = 50;
+export const APP_VERSION = 51;
 /** A newer version someone has opened, or 0. */
 export const newerVersion = signal(0);
 
@@ -549,6 +549,7 @@ function applyConvs(s: QuerySnap) {
       members: v.members.map(String),
       createdBy: String(v.createdBy ?? ""),
       createdAt: Number(v.createdAt ?? 0),
+      ...(v.claude === true ? { claude: true } : {}),
     };
   }
   const gone = Object.keys(convs.value).filter((id) => !next[id]);
@@ -883,6 +884,7 @@ function settleOutbox() {
     if (r.type === "hello") return r.name ? people.value[uid]?.self !== cleanNick(r.name) : !people.value[uid];
     if (r.type === "nick") return (people.value[r.uid]?.nick ?? "") !== cleanNick(r.name);
     if (r.type === "delconv") return !!convs.value[r.conv];
+    if (r.type === "claude") return !!convs.value[r.conv] && !!convs.value[r.conv]?.claude !== r.on;
     if (r.type === "renconv") return !!convs.value[r.conv] && convs.value[r.conv]?.name !== r.name.trim();
     if (r.type === "key") return !pubKeys.value[uid]?.[r.kid] || (!!r.spub && !sigKeys.value[uid]?.[r.kid]);
     if (r.type === "role") return (people.value[r.uid]?.role ?? "member") !== r.role;
@@ -1044,7 +1046,8 @@ export function post(conv: string, text: string, thr?: string, card?: LinkCard, 
   if (!t) return;
   // "@Claude" asks Claude once, with only the last few messages. Read before
   // posting, so the context is what the sender saw.
-  const askCtx = !ai && callsClaude(plainText(t)) ? recentItems(conv, thr) : null;
+  // With Claude in the chat, every message asks it the same way.
+  const askCtx = !ai && (callsClaude(plainText(t)) || !!convs.value[conv]?.claude) ? recentItems(conv, thr) : null;
   if (askCtx) void askRecent(conv, t, thr, askCtx);
   if (encrypts(conv)) {
     stopTyping();
@@ -1366,6 +1369,28 @@ export function openDm(other: string): string {
   return id;
 }
 
+/** Your own chat with Claude: a group with only you in it, with Claude in it. */
+export const claudeChat = computed(() => {
+  const uid = me.value?.uid;
+  return myConvs.value.find((c) => c.kind === "group" && c.claude && c.createdBy === uid && c.members.length === 1 && c.members[0] === uid) ?? null;
+});
+let claudeChatAsked = "";
+/** Open your chat with Claude, making it the first time. */
+export function openClaudeChat(): string {
+  const have = claudeChat.value;
+  if (have) return have.id;
+  const uid = me.value!.uid;
+  if (!claudeChatAsked) {
+    claudeChatAsked = shortId("g", 10);
+    submit({ type: "conv", id: claudeChatAsked, kind: "group", name: "Claude", members: [uid], claude: true });
+  }
+  return claudeChatAsked;
+}
+/** Add Claude to a chat, or take it out. */
+export function setClaude(conv: string, on: boolean) {
+  submit({ type: "claude", id: ulid(), conv, on });
+}
+
 export function addMembers(conv: string, members: string[]) {
   submit({ type: "addm", id: ulid(), conv, members });
 }
@@ -1427,7 +1452,7 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
   try {
     await touchPerson(db, by);
     const role = roleOf(by);
-    if (role === "reader" && (req.type === "post" || req.type === "edit" || req.type === "react" || req.type === "conv" || req.type === "addm"))
+    if (role === "reader" && (req.type === "post" || req.type === "edit" || req.type === "react" || req.type === "conv" || req.type === "addm" || req.type === "claude"))
       throw "you're read-only here; ask an admin to make you a member";
     switch (req.type) {
       case "role": {
@@ -1540,6 +1565,7 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
               members: [...new Set(req.members)],
               createdBy: by,
               createdAt: Date.now(),
+              ...(req.claude ? { claude: true } : {}),
             });
           });
         }
@@ -1568,6 +1594,17 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
           const top = Math.max(0, ...all.docs.map((d) => Number(d.data()?.v ?? 0)));
           if (req.v !== top + 1) throw "stale-key";
           await ref.set({ conv: req.conv, v: req.v, fp: req.fp, by, t: Date.now(), parts: [req.part] });
+        });
+        break;
+      }
+      case "claude": {
+        const ref = db.doc(`conv/${req.conv}`);
+        await queue.run(ref.path, async () => {
+          const c = (await ref.get()).data() as Conv | undefined;
+          if (!c) throw "no such chat";
+          if (!c.members.includes(by)) throw "only someone in this chat can add or remove Claude";
+          if (!!c.claude === req.on) return;
+          await ref.update({ claude: req.on });
         });
         break;
       }

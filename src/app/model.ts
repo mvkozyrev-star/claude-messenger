@@ -29,6 +29,8 @@ export interface Conv {
   members: string[];
   createdBy: string;
   createdAt: number;
+  /** Claude is in this chat: it answers every message, from the sender's device and Claude usage. */
+  claude?: boolean;
 }
 
 /** A file shared in a message. Its bytes live in `fc/<id>.<k>` documents (base64). */
@@ -204,7 +206,8 @@ export type Req =
   | { type: "gkey"; id: string; conv: string; v: number; fp: string; part: Sealed }
   | { type: "rmm"; id: string; conv: string; uid: string }
   | { type: "del"; id: string; conv: string; msg: string; wk: string; n: number }
-  | { type: "conv"; id: string; kind: ConvKind; name: string; members: string[] }
+  | { type: "conv"; id: string; kind: ConvKind; name: string; members: string[]; claude?: true }
+  | { type: "claude"; id: string; conv: string; on: boolean }
   | { type: "addm"; id: string; conv: string; members: string[] }
   | { type: "leave"; id: string; conv: string }
   | { type: "hello"; id: string; name?: string }
@@ -261,7 +264,10 @@ export function parseReq(v: unknown): Req | null {
     case "del":
       return isId(r.conv) && isId(r.msg) && str("wk", 10) && typeof r.n === "number" ? (r as unknown as Req) : null;
     case "conv":
+      if (r.claude !== undefined && (r.claude !== true || r.kind !== "group")) return null;
       return (r.kind === "group" || r.kind === "dm") && str("name", MAX_NAME) && uids("members") ? (r as unknown as Req) : null;
+    case "claude":
+      return isId(r.conv) && typeof r.on === "boolean" ? (r as unknown as Req) : null;
     case "addm":
       return isId(r.conv) && uids("members") ? (r as unknown as Req) : null;
     case "leave":
