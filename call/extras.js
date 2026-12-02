@@ -19,9 +19,64 @@
 // file (in parts when it outgrows one file). Everyone in the call sees that it is
 // recording and who started it.
 //
-// Uses call.js's own state (me, peers, hooks, toMessenger, keys, $, status), as
-// the two files share one page.
+// Uses call.js's own state (me, peers, toMessenger, keys, $, notice), as the two
+// files share one page, and hooks into it by wrapping a few of its top-level
+// functions, so call.js itself stays as it is.
 "use strict";
+
+/** Hooks into call.js. direct(id, p, data) returns true when it took a data channel message. */
+const hooks = { direct: [], open: [], track: [], leave: [], messenger: [], join: [] };
+const runHooks = (name, ...args) => {
+  for (const h of hooks[name]) {
+    try {
+      if (h(...args) === true) return true;
+    } catch (err) {
+      console.warn(name, err);
+    }
+  }
+  return false;
+};
+(() => {
+  // call.js's top-level functions are global bindings, and its call sites look them up each time.
+  const origDirect = onDirect;
+  onDirect = function (id, p, data) {
+    if (data && typeof data === "object" && runHooks("direct", id, p, data)) return Promise.resolve();
+    return origDirect(id, p, data);
+  };
+  const origAdopt = adopt;
+  adopt = function (id, pc, dc) {
+    origAdopt(id, pc, dc);
+    pc.addEventListener("track", (e) => {
+      const p = peers.get(id);
+      if (p && p.pc === pc) runHooks("track", p, e.track);
+    });
+  };
+  const origAttach = attachChannel;
+  attachChannel = function (id, pc, dc) {
+    origAttach(id, pc, dc);
+    const fire = () =>
+      setTimeout(() => {
+        const p = peers.get(id);
+        if (p && p.dc === dc && p.open) runHooks("open", id, p);
+      });
+    if (dc.readyState === "open") fire();
+    else dc.addEventListener("open", fire);
+  };
+  const origLeave = leaveCall;
+  leaveCall = function (quiet, why) {
+    runHooks("leave", quiet);
+    return origLeave(quiet, why);
+  };
+  const origJoin = $("join").onclick;
+  $("join").onclick = async function (e) {
+    await origJoin.call(this, e);
+    if (me.joined) runHooks("join");
+  };
+  window.addEventListener("message", (e) => {
+    if (e.source !== messenger || !e.data || typeof e.data !== "object") return;
+    runHooks("messenger", e.data);
+  });
+})();
 
 (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
