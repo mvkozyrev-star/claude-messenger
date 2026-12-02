@@ -91,10 +91,12 @@ const pairCalls = new Set<string>();
  * The link you open to join a call: the call link with your mark, and "p=1"
  * for a call between two people, so the call page ends it when either leaves.
  */
-export function joinLink(secret: string, pair?: boolean, calling?: boolean): string {
+export function joinLink(secret: string, pair?: boolean, calling?: boolean, withClaude?: boolean): string {
   if (pair) pairCalls.add(secret);
   // "o=1": you're the one calling, so the call page plays the ringing tone until someone answers.
-  return `${callLink(secret)}&w=${markOf(secret)}${pairCalls.has(secret) ? "&p=1" : ""}${calling ? "&o=1" : ""}`;
+  // "c=1": the chat has Claude, so Claude is in the call (its tile shows and the transcript starts), also on a call page with no link back here.
+  const claude = withClaude ?? !!S.convs.value[chatOfCall.get(secret) ?? ""]?.claude;
+  return `${callLink(secret)}&w=${markOf(secret)}${pairCalls.has(secret) ? "&p=1" : ""}${calling ? "&o=1" : ""}${claude ? "&c=1" : ""}`;
 }
 /**
  * A link that ends the call in the browser it opens in: the call page it loads
@@ -750,8 +752,10 @@ async function fromCallPage(tag: string, src: Window, m: Record<string, unknown>
     const q = typeof m.q === "string" ? m.q.trim().slice(0, 300) : "";
     if (!q) return;
     const people = Array.isArray(m.people) ? m.people.filter((x): x is string => typeof x === "string").slice(0, 12) : [];
+    // A question passed on from someone else in the call (their call page has no RoomTalk behind it): it is asked in their name.
+    const asker = typeof m.asker === "string" ? m.asker.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 40) : "";
     try {
-      answer({ mc: "answer", text: await S.askInCall(conv, q, cleanLines(m.lines), people) });
+      answer({ mc: "answer", text: await S.askInCall(conv, q, cleanLines(m.lines), people, asker || undefined) });
     } catch (e) {
       answer({ mc: "answer", err: String(e) });
     }

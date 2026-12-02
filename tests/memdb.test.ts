@@ -14,7 +14,7 @@ function two() {
   };
 }
 
-const caps = (db: ShimDb): Caps => ({ db, user: null, room: null, assets: null, sample: null, downloads: null, desktop: null, dictation: null, mcp: null });
+const caps = (db: ShimDb): Caps => ({ db, user: null, room: null, assets: null, sample: null, downloads: null, desktop: null, dictation: null, tts: null, mcp: null });
 
 describe("shim db", () => {
   it("enforces path grammar", () => {

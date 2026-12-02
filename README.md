@@ -33,6 +33,13 @@ RoomTalk is an independent project. It is not made, endorsed or supported by Ant
 
 Each copy is separate and private until you share it.
 
+## What's new in version 57
+
+- **Talk to Claude by voice.** Press **🎙 Talk to Claude** in a chat that has Claude (or in your own Claude chat), speak, and Claude answers aloud. Each turn is kept in the chat as ordinary messages. This runs inside RoomTalk, so it works in the Claude desktop app, where calls open in your browser and can't reach Claude by themselves.
+- **Claude joins every call page** when the chat has Claude, also for people who joined from the desktop app.
+- **Ask Claude through a teammate.** If your call page was opened from the desktop app, you can still ask Claude once someone in the call joined from RoomTalk in Chrome or Edge: your question goes through their RoomTalk and uses their Claude usage. They see a notice and can turn it off.
+- **Ask by voice** in a call: press 🎙 in the Ask Claude box and say your question.
+
 ## What's new in version 56
 
 - **Claude speaks only when asked.** Add Claude to a chat and it stays quiet. Press **✨ Ask Claude** beside Send (or type @Claude), and Claude answers with one message, like anyone else in the chat. Each answer uses the asker's Claude usage.

@@ -54,7 +54,7 @@
   <div id="captions" class="captions" aria-live="off" hidden></div>
   <form id="askForm" class="panel" hidden>
     <label>Ask Claude <input id="askQ" maxlength="300" autocomplete="off" placeholder="e.g. What have we decided so far?"></label>
-    <div class="row"><button class="primary">Ask</button><button type="button" id="askCancel">Cancel</button></div>
+    <div class="row"><button class="primary">Ask</button><button type="button" id="askVoice" aria-pressed="false" hidden title="The next thing you say is your question for Claude (uses the transcript's speech recognition).">🎙 Ask by voice</button><button type="button" id="askCancel">Cancel</button></div>
     <p id="askNote" class="muted small"></p>
   </form>
   <form id="recForm" class="panel" hidden>

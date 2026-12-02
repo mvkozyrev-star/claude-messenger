@@ -1,5 +1,14 @@
 # Changelog
 
+## Version 57 (2026-12-02)
+
+- **Talk to Claude** (🎙 in the header of a chat that has Claude, and in your own Claude chat): a voice conversation inside RoomTalk, with no call page. Claude's speech-to-text (`dictation`) hears you, a pause of about two seconds sends what you said as your message, Claude answers with its one message, and the answer is read aloud in a Claude voice (the new `tts` capability), then it listens again. It works where the view has dictation: Chromium browsers and the Claude desktop app's main window. Where there is no Claude voice, the answer is only shown. Neither is offered to people outside the artifact's organization.
+- Why not a call: a call started from the Claude desktop app opens in the default browser with no link back to RoomTalk, and that link can't be made from the call page's side either (claude.ai sends `Cross-Origin-Opener-Policy: same-origin-allow-popups`, which cuts the opener of a claude.ai page opened by another site). So the call page there can't reach Claude by itself.
+- Call links carry `&c=1` when the chat has Claude: Claude's tile shows and the transcript starts on every call page, also one opened from the desktop app.
+- Asking through someone else's RoomTalk: a call page with RoomTalk behind it (opened from RoomTalk in a browser) tells the others it can pass questions on. Someone whose page has no RoomTalk behind it can then ask; the question goes over the data channel, is asked in the asker's name with the lender's Claude usage (`askInCall` takes an `asker`), and the answer goes to everyone. The lender sees a notice with "Only my questions" to turn it off; at most two passed-on questions run at once.
+- Call page: 🎙 Ask by voice in the Ask Claude box: the next thing you say is the question (it uses the transcript's speech recognition).
+- `call/call.js` is unchanged; `extras.js` hooks into it by wrapping its functions. The live call page's phone fixes (`phone.js`, phone styles) are now in the repo.
+
 ## Version 56 (2026-12-02)
 
 - Claude in a chat stays quiet until asked. Before, with Claude added to a chat, every message asked it. Now only @Claude or the new **✨ Ask Claude** button beside Send asks (the button posts your text as a question everyone sees). Claude answers with exactly one message, shown like anyone else's: the reply is told how long it may be and clipped to fit one message, also in encrypted chats (an encrypted direct message holds about 1 KB, so there the reply leaves out the quoted question). Your own chat with only Claude still answers every message.

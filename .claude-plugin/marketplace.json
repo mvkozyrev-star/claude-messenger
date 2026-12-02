@@ -11,7 +11,7 @@
       "name": "roomtalk",
       "source": "./plugin/roomtalk",
       "description": "A messenger for Claude: your own team chat with video calls, running as a Claude artifact.",
-      "version": "1.3.0"
+      "version": "1.4.0"
     }
   ]
 }

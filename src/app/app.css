@@ -1542,3 +1542,10 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
 @keyframes incall-pulse { 50% { transform: scale(1.18); } }
 .incall-ask { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 12px; }
 .incall-ask input { flex: 1 1 240px; }
+/* ---- version 57: Talk to Claude ---- */
+.talk { display: flex; align-items: center; gap: 10px; margin: 0 16px 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.talk-mic { width: 44px; height: 44px; border-radius: 50%; font-size: 1.2rem; padding: 0; flex: none; }
+.talk-mic.on { color: var(--fail); border-color: var(--fail); animation: talk-pulse 1.2s infinite; }
+@keyframes talk-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--fail) 25%, transparent); } }
+.talk-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.talk-text .small { overflow-wrap: anywhere; }

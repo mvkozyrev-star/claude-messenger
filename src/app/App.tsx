@@ -20,7 +20,7 @@ import { CALENDAR, MAIL, actionOpen, addEvent, addresses, describe, hasConnector
 import { MODES, type NotifyMode } from "./notify";
 import { AdminPanel } from "./AdminPanel";
 import { missingKeys } from "./e2e";
-import { ASK_RECENT, callsClaude } from "./ask";
+import { speakable, ASK_RECENT, callsClaude } from "./ask";
 import * as F from "./files";
 
 mentionName.of = S.nameOf;
@@ -1196,7 +1196,7 @@ function CallButton({ conv }: { conv: string }) {
   return (
     <a
       class={`btn ${a ? "call-live" : ""}`}
-      href={joinLink(secret, S.convs.value[conv]?.kind === "dm", !a)}
+      href={joinLink(secret, S.convs.value[conv]?.kind === "dm", !a, !!c?.claude)}
       target="_blank"
       rel="opener"
       title={a ? `Join the call ${S.nameOf(a.by)} started at ${new Date(a.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Start a voice or video call in this chat"}
@@ -1246,7 +1246,7 @@ function Ring() {
         <span class="small">{soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : ""}{inAppCalls() ? "The call opens right here." : "The call opens in its own window, or in your browser."}</span>
       </div>
       <div class="ring-actions">
-        <a class="btn primary" href={joinLink(r.secret, c?.kind === "dm")} target="_blank" rel="opener" onClick={(e) => (popCall(e, r.secret), answerRing())}>
+        <a class="btn primary" href={joinLink(r.secret, c?.kind === "dm", false, !!c?.claude)} target="_blank" rel="opener" onClick={(e) => (popCall(e, r.secret), answerRing())}>
           Join
         </a>
         <button onClick={stopRinging}>Dismiss</button>
@@ -1756,6 +1756,7 @@ function ConvView({ conv }: { conv: Conv }) {
   const [aboutDm, setAboutDm] = useState(false);
   const [history, setHistory] = useState<"idle" | "loading" | "done">("idle");
   const [catching, setCatching] = useState(false);
+  const [talking, setTalking] = useState(false);
   const [dropping, setDropping] = useState(false);
   const stick = useRef(true);
   // Files dragged onto the chat, or pictures pasted with Ctrl+V, are shared like the 📎 button does.
@@ -1884,6 +1885,15 @@ function ConvView({ conv }: { conv: Conv }) {
             ✨ Catch me up
           </button>
         )}
+        {conv.claude && S.canAsk() && S.dictation() && S.myRole.value !== "reader" && (
+          <button
+            aria-pressed={talking}
+            title="Talk to Claude by voice: you speak, Claude answers aloud, and both stay in the chat as messages. It uses your Claude usage."
+            onClick={() => setTalking(!talking)}
+          >
+            🎙 {talking ? "Stop talking" : "Talk to Claude"}
+          </button>
+        )}
         {S.canAsk() && S.myRole.value !== "reader" && conv.id !== S.claudeChat.value?.id && conv.members.includes(S.me.value?.uid ?? "") && (
           <button
             title={
@@ -1989,7 +1999,10 @@ function ConvView({ conv }: { conv: Conv }) {
       {S.myRole.value === "reader" ? (
         <p class="composer muted small">You're read-only in this app. An Admin can change your level from the menu beside your name in their sidebar.</p>
       ) : (
-        <Composer conv={conv.id} members={conv.members} group={conv.kind === "group"} onSend={(t, c) => S.post(conv.id, t, undefined, c)} onAsk={askHere(conv) ? (t) => S.askClaude(conv.id, t) : undefined} />
+        <>
+          {talking && conv.claude && <Talk key={conv.id} conv={conv} onEnd={() => setTalking(false)} />}
+          <Composer conv={conv.id} members={conv.members} group={conv.kind === "group"} onSend={(t, c) => S.post(conv.id, t, undefined, c)} onAsk={askHere(conv) ? (t) => S.askClaude(conv.id, t) : undefined} />
+        </>
       )}
       {showMembers && <Members conv={conv} onClose={() => setShowMembers(false)} />}
       {parent && (
@@ -2502,6 +2515,128 @@ function LinkCardView({ c, by, t }: { c: LinkCard; by: string; t: number }) {
       ) : (
         <p class="muted small">If it doesn't open, ask {S.nameOf(by)} to add you in Claude's Share dialog.</p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Talk to Claude by voice. Claude's own speech-to-text hears you (dictation) and
+ * its voice answers (tts); a pause after you speak sends what you said. Each turn
+ * is an ordinary message in the chat and Claude's ordinary one reply. Where the
+ * view has no voice, the answer is only shown.
+ */
+function Talk({ conv, onEnd }: { conv: Conv; onEnd: () => void }) {
+  const d = S.dictation();
+  const t = S.tts();
+  const [phase, setPhase] = useState<"idle" | "listening" | "thinking" | "speaking">("idle");
+  const [partial, setPartial] = useState("");
+  const [heard, setHeard] = useState("");
+  const [note, setNote] = useState("");
+  const st = useRef({ heard: "", phase: "idle", timer: 0 as unknown as ReturnType<typeof setTimeout>, alive: true });
+  const go = (p: "idle" | "listening" | "thinking" | "speaking") => {
+    st.current.phase = p;
+    setPhase(p);
+  };
+  const listen = (fromClick: boolean) => {
+    if (!d || !st.current.alive) return;
+    setNote("");
+    d.start().then(
+      () => go("listening"),
+      (e: { code?: string }) => {
+        go("idle");
+        // Starting by itself after an answer may be refused; a tap always works.
+        setNote(e?.code === "not_granted" ? "The microphone isn't allowed for this page. You can allow it in the page's Permissions menu." : fromClick ? "Couldn't start listening. Try again." : "Tap the microphone to speak again.");
+      },
+    );
+  };
+  const send = async () => {
+    clearTimeout(st.current.timer);
+    const said = st.current.heard.trim();
+    if (!said || st.current.phase === "thinking") return;
+    st.current.heard = "";
+    setHeard("");
+    setPartial("");
+    go("thinking");
+    await d?.stop().catch(() => {});
+    const answer = await S.voiceAsk(conv.id, said);
+    if (!st.current.alive) return;
+    if (!answer) {
+      go("idle");
+      return setNote("Claude didn't answer. Tap the microphone to try again.");
+    }
+    if (t) {
+      go("speaking");
+      await t.speak(speakable(answer)).catch((e: { code?: string }) => {
+        if (e?.code === "not_granted") setNote("Reading aloud is turned off for this page; the answer is in the chat.");
+      });
+      if (!st.current.alive) return;
+    }
+    listen(false);
+  };
+  useEffect(() => {
+    if (!d) return;
+    const cur = st.current;
+    cur.alive = true;
+    const u1 = d.onPartial((e) => cur.phase === "listening" && setPartial(e.text));
+    const u2 = d.onFinal((e) => {
+      if (cur.phase !== "listening" || !e.text.trim()) return;
+      cur.heard = `${cur.heard} ${e.text.trim()}`.trim();
+      setHeard(cur.heard);
+      setPartial("");
+      // A short pause after a phrase means you're done: send it.
+      clearTimeout(cur.timer);
+      cur.timer = setTimeout(() => void send(), 1800);
+    });
+    const u3 = d.onState((e) => {
+      if (e.state === "idle" && cur.phase === "listening") {
+        if (cur.heard.trim()) void send();
+        else go("idle");
+      }
+    });
+    return () => {
+      cur.alive = false;
+      clearTimeout(cur.timer);
+      u1();
+      u2();
+      u3();
+      void d.stop().catch(() => {});
+      void Promise.resolve(t?.stop()).catch(() => {});
+    };
+  }, [d]);
+  if (!d) return null;
+  return (
+    <div class={`talk ${phase}`} role="group" aria-label="Talking to Claude">
+      <button
+        class={`talk-mic ${phase === "listening" ? "on" : ""}`}
+        aria-pressed={phase === "listening"}
+        disabled={phase === "thinking"}
+        title={phase === "listening" ? "Stop listening" : phase === "speaking" ? "Stop Claude and speak" : "Speak to Claude"}
+        onClick={() => {
+          if (phase === "listening") {
+            if (st.current.heard.trim()) void send();
+            else void d.stop().catch(() => {});
+          } else {
+            if (phase === "speaking") void Promise.resolve(t?.stop()).catch(() => {});
+            listen(true);
+          }
+        }}
+      >
+        {phase === "listening" ? "■" : "🎙"}
+      </button>
+      <div class="talk-text">
+        <strong>
+          {phase === "listening" ? "Listening…" : phase === "thinking" ? "✨ Claude is thinking…" : phase === "speaking" ? "✨ Claude is speaking…" : "Tap the microphone and speak to Claude"}
+        </strong>
+        {(heard || partial) && <span class="small">{`${heard} ${partial}`.trim()}</span>}
+        {note && <span class="small warn-text">{note}</span>}
+        {!t && <span class="small muted">Claude's voice isn't available in this view, so answers are shown in the chat.</span>}
+      </div>
+      {phase === "listening" && heard && (
+        <button class="primary" onClick={() => void send()}>
+          Send
+        </button>
+      )}
+      <button onClick={onEnd}>End</button>
     </div>
   );
 }

@@ -247,6 +247,41 @@ export function createShim(search = location.search): ClaudeRuntime {
           },
         }
       : null;
-  const caps: Record<string, unknown> = { db, user, room, assets: level === "view" ? null : assets, sample, downloads, desktop: desktopApp, mcp: new URLSearchParams(location.search).get("mcp") === "off" ? null : mcp };
+  const voice = new URLSearchParams(location.search).get("voice") === "1";
+  const dHandlers = { partial: [] as ((e: { text: string }) => void)[], final: [] as ((e: { text: string }) => void)[], state: [] as ((e: { state: string; reason?: string }) => void)[] };
+  let dOn = false;
+  const on = <T,>(list: T[], h: T) => (list.push(h), () => void list.splice(list.indexOf(h), 1));
+  const dictation = {
+    async start() {
+      dOn = true;
+      dHandlers.state.forEach((h) => h({ state: "listening" }));
+      setTimeout(() => dOn && dHandlers.partial.forEach((h) => h({ text: "what is two" })), 400);
+      setTimeout(() => dOn && dHandlers.final.forEach((h) => h({ text: "What is two plus two?" })), 900);
+    },
+    async stop() {
+      dOn = false;
+      dHandlers.state.forEach((h) => h({ state: "idle", reason: "stopped" }));
+    },
+    active: () => dOn,
+    onPartial: (h: (e: { text: string }) => void) => on(dHandlers.partial, h),
+    onFinal: (h: (e: { text: string }) => void) => on(dHandlers.final, h),
+    onState: (h: (e: { state: string; reason?: string }) => void) => on(dHandlers.state, h),
+  };
+  const tHandlers: ((e: { state: string; reason?: string }) => void)[] = [];
+  const spoken: string[] = [];
+  (window as unknown as { __spoken: string[] }).__spoken = spoken;
+  const tts = {
+    async speak(text: string) {
+      spoken.push(text);
+      tHandlers.forEach((h) => h({ state: "speaking" }));
+      await new Promise((r) => setTimeout(r, 800));
+      tHandlers.forEach((h) => h({ state: "idle", reason: "completed" }));
+    },
+    stop() {
+      tHandlers.forEach((h) => h({ state: "idle", reason: "stopped" }));
+    },
+    onState: (h: (e: { state: string; reason?: string }) => void) => on(tHandlers, h),
+  };
+  const caps: Record<string, unknown> = { ...(voice ? { dictation, tts } : {}), db, user, room, assets: level === "view" ? null : assets, sample, downloads, desktop: desktopApp, mcp: new URLSearchParams(location.search).get("mcp") === "off" ? null : mcp };
   return { use: async (n: string) => caps[n] ?? null };
 }

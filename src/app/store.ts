@@ -436,7 +436,7 @@ export async function start(p: Platform) {
 }
 
 /** This build's version. The store page records it in meta/app; older pages then offer a reload. */
-export const APP_VERSION = 56;
+export const APP_VERSION = 57;
 /** A newer version someone has opened, or 0. */
 export const newerVersion = signal(0);
 
@@ -1057,7 +1057,7 @@ export function post(conv: string, text: string, thr?: string, card?: LinkCard, 
   // posting, so the context is what the sender saw.
   // Claude stays quiet in a chat it was added to until someone asks (@Claude or
   // the Ask Claude button); only your own chat with Claude answers every message.
-  const askCtx = !ai && (callsClaude(plainText(t)) || isSoloClaude(conv)) ? recentItems(conv, thr) : null;
+  const askCtx = !ai && !noAutoAsk && (callsClaude(plainText(t)) || isSoloClaude(conv)) ? recentItems(conv, thr) : null;
   if (askCtx) void askRecent(conv, t, thr, askCtx);
   if (encrypts(conv)) {
     stopTyping();
@@ -1201,7 +1201,7 @@ async function runAsk(prompt: string): Promise<string | null> {
 }
 
 /** Ask Claude from a call (the call page's Ask Claude): the answer goes back to the call, nothing is posted. */
-export async function askInCall(conv: string, question: string, lines: CallLine[], people: string[]): Promise<string> {
+export async function askInCall(conv: string, question: string, lines: CallLine[], people: string[], asker?: string): Promise<string> {
   const c = convs.value[conv];
   const uid = me.value?.uid;
   const sample = P?.caps.sample;
@@ -1209,7 +1209,7 @@ export async function askInCall(conv: string, question: string, lines: CallLine[
   if (!sample) throw "Asking Claude isn't available in this RoomTalk view.";
   busy(conv, 1);
   try {
-    const prompt = buildCallPrompt({ chat: c.kind === "group" ? c.name : "a direct message", asker: nameOf(uid), question, lines, people });
+    const prompt = buildCallPrompt({ chat: c.kind === "group" ? c.name : "a direct message", asker: asker || nameOf(uid), question, lines, people });
     const r = await sample(prompt, { modelTier: "default", cache: false });
     const text = r.text.trim();
     if (!text) throw "Claude gave no answer.";
@@ -1241,20 +1241,43 @@ export async function summarizeCall(conv: string, lines: CallLine[]): Promise<bo
 /** Can this view ask Claude at all? */
 export const canAsk = () => !!P?.caps.sample;
 
-async function askWith(conv: string, question: string, items: AskItem[], mode: "message" | "recent", thr: string | undefined) {
+async function askWith(conv: string, question: string, items: AskItem[], mode: "message" | "recent", thr: string | undefined, spoken = false): Promise<string | null> {
   const c = convs.value[conv];
   const uid = me.value?.uid;
-  if (!c || !uid || items.length === 0) return;
+  if (!c || !uid || items.length === 0) return null;
   busy(conv, 1);
   try {
     // One message: an encrypted direct message holds about 1 KB, so there the reply is short and unquoted.
     const tight = encrypts(conv) && c.kind === "dm";
-    const prompt = buildPrompt({ chat: c.kind === "group" ? c.name : "a direct message", asker: nameOf(uid), question, items, mode, maxChars: tight ? 420 : encrypts(conv) ? 900 : undefined });
+    const prompt = buildPrompt({ chat: c.kind === "group" ? c.name : "a direct message", asker: nameOf(uid), question, items, mode, maxChars: tight ? 420 : encrypts(conv) ? 900 : undefined, spoken });
     const answer = await runAsk(prompt);
-    if (answer) post(conv, fitOne(conv, answerText(question, answer, !tight)), thr, undefined, true);
+    if (answer) post(conv, fitOne(conv, answerText(question, answer, !tight && !spoken)), thr, undefined, true);
+    return answer;
   } finally {
     busy(conv, -1);
   }
+}
+
+/** Set while a spoken question is posted: its answer is asked for by voiceAsk, not by the message itself. */
+let noAutoAsk = false;
+
+/**
+ * Talk to Claude: what you said goes into the chat as your message, Claude
+ * answers it with one message, and the answer comes back to be read aloud.
+ */
+export async function voiceAsk(conv: string, said: string): Promise<string | null> {
+  const uid = me.value?.uid;
+  const text = said.trim().slice(0, 1000);
+  if (!uid || !text || !convs.value[conv]) return null;
+  const before = recentItems(conv);
+  const shown = isSoloClaude(conv) || callsClaude(text) ? text : `@Claude ${text}`;
+  noAutoAsk = true;
+  try {
+    post(conv, shown);
+  } finally {
+    noAutoAsk = false;
+  }
+  return askWith(conv, text, [...before, { name: nameOf(uid), text }], "recent", undefined, true);
 }
 
 /** Clip Claude's answer so it goes as one message (an encrypted part is small). */
@@ -2248,6 +2271,10 @@ export function updateTray() {
 
 export function dictation() {
   return P?.caps.dictation ?? null;
+}
+/** Reading aloud in a Claude voice, where this view has it. */
+export function tts() {
+  return P?.caps.tts ?? null;
 }
 
 export function installState() {

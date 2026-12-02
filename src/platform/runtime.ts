@@ -192,6 +192,13 @@ export interface DictationCap {
   onState(h: (e: { state: "idle" | "starting" | "listening" | "finishing"; reason?: string }) => void): Unsub;
 }
 
+/** Text to speech in a Claude voice (not offered to viewers outside the artifact's organization). */
+export interface TtsCap {
+  speak(text: string, o?: { voice?: string; rate?: number }): Promise<unknown>;
+  stop(): Promise<unknown> | void;
+  onState(h: (e: { state: "idle" | "starting" | "speaking" | "paused"; reason?: string }) => void): Unsub;
+}
+
 /** The viewer's own claude.ai connectors (Gmail, Google Calendar), called as the viewer. */
 export interface McpCap {
   callTool(server: string, tool: string, input?: unknown): Promise<{ payload?: unknown; structuredContent?: unknown; content?: unknown }>;
@@ -214,10 +221,11 @@ export interface Caps {
   downloads: DownloadsCap | null;
   desktop: DesktopCap | null;
   dictation: DictationCap | null;
+  tts: TtsCap | null;
   mcp: McpCap | null;
 }
 
-export const CAP_NAMES = ["db", "user", "room", "assets", "sample", "downloads", "desktop", "dictation", "mcp"] as const;
+export const CAP_NAMES = ["db", "user", "room", "assets", "sample", "downloads", "desktop", "dictation", "tts", "mcp"] as const;
 
 /** Resolve every capability once. Each may be null: design for absence. */
 export async function loadCaps(rt: ClaudeRuntime): Promise<Caps> {

@@ -1,5 +1,5 @@
-import { $ as addMembers, $n as REACTIONS, $t as plainText, A as loadFile, An as callsClaude, At as isOwnerUid, B as customName, Bt as myRole, C as stopRinging, Ct as enableNotifications, Dt as givenName, E as download, Et as focusMsg, F as myStatus, Ft as markRead, G as setCustomRingtone, Gn as mentionName, Gt as notifyPrefs, H as playChime, Hn as fromTokens, Ht as names, I as setStatusChoice, It as me, J as soundBlocked, Jn as isEmpty, Jt as openConv, K as setMsgSound, Kn as a, Kt as notifyState, L as statusChoice, Lt as mentionsOf, Mt as leave, N as uploads, Nt as loadAllHistory, O as fmtSize, Ot as install, P as STATUS_LABEL, Pt as loadHistory, Q as setInAppOff, Qn as MAX_TEXT, Qt as people, R as statusOf, Rt as messagesOf, S as ringing, Sn as missingKeys, St as editMsg, T as dismissUpload, U as previewRingtone, Un as toTokens, Ut as newerVersion, V as msgSound, Vn as activeQuery, Vt as nameOf, W as ringChoice, Wn as Markdown, Wt as notice, X as inAppOff, Xn as parseQuery, Xt as outbox, Y as inAppCalls, Yn as matches, Yt as openDm, Z as inAppPossible, Zn as CARD_KINDS, Zt as peers, _ as endLink, _n as toast, _t as deleteGroup, a as openPicture, an as relayOnline, at as canAsk, b as personCallClicked, bn as unreadOf, bt as discard, c as CALL_URL, cn as retry, cr as y, ct as canRenameGroup, d as callEvent, dn as setChatMode, dr as d, dt as chatMode, en as platform, er as ROLES, f as callLine, fn as setClaude, fr as w, ft as claudeChat, g as endCall, gn as start, gt as current, h as callsIn, hn as setRole, ht as createGroup, i as Viewer, in as receiptOf, it as badgeUnread, j as sendFile, jt as isSoloClaude, k as isPreviewable, kn as MODES, kt as installState, l as answerRing, ln as roleOf, lr as A, lt as carried, m as callTarget, mn as setQuiet, mt as convs, n as contacts, nn as reactionsOf, nr as findLinks, nt as askClaude, o as InCall, on as removeMember, ot as canDeleteGroup, p as callLinked, pn as setNick, pr as $, pt as convTitle, q as setRingChoice, qn as fold, qt as openClaudeChat, r as removeContact, rn as ready, rr as createPlatform, rt as asking, s as Phone, sn as renameGroup, st as canRemove, t as addContact, tn as post, tr as classifyLink, tt as askAboutMsg, u as callClicked, un as searchQ, ur as T, ut as catchUp, v as inCall, vn as toggleReact, vt as deleteMsg, wt as encrypts, x as popCall, xn as updateTray, xt as dmIdWith, y as joinLink, yn as typing, yt as dictation, z as clearCustomRingtone, zt as myConvs } from "./app-core-CfNTgd8I.js";
-import { a as addEvent, c as hasConnectors, d as plain, f as prefill, h as startAction, i as actionOpen, l as inputOf, m as sendMail, n as CALENDAR, o as addresses, p as runTool, r as MAIL, s as describe, t as AdminPanel, u as listConnectors } from "./app-features-Qkp36gKi.js";
+import { $ as addMembers, $n as parseQuery, $t as plainText, A as loadFile, At as isOwnerUid, B as customName, Bt as myRole, C as stopRinging, Cn as voiceAsk, Ct as enableNotifications, Dt as givenName, E as download, Et as focusMsg, F as myStatus, Ft as markRead, G as setCustomRingtone, Gn as fromTokens, Gt as notifyPrefs, H as playChime, Ht as names, I as setStatusChoice, It as me, J as soundBlocked, Jn as mentionName, Jt as openConv, K as setMsgSound, Kn as toTokens, Kt as notifyState, L as statusChoice, Lt as mentionsOf, Mn as callsClaude, Mt as leave, N as uploads, Nn as speakable, Nt as loadAllHistory, O as fmtSize, Ot as install, P as STATUS_LABEL, Pt as loadHistory, Q as setInAppOff, Qn as matches, Qt as people, R as statusOf, Rt as messagesOf, S as ringing, Sn as updateTray, St as editMsg, T as dismissUpload, U as previewRingtone, Ut as newerVersion, V as msgSound, Vt as nameOf, W as ringChoice, Wn as activeQuery, Wt as notice, X as inAppOff, Xn as fold, Xt as outbox, Y as inAppCalls, Yn as a, Yt as openDm, Z as inAppPossible, Zn as isEmpty, Zt as peers, _ as endLink, _n as toast, _t as deleteGroup, a as openPicture, an as relayOnline, ar as findLinks, at as canAsk, b as personCallClicked, bn as typing, bt as discard, c as CALL_URL, cn as retry, ct as canRenameGroup, d as callEvent, dn as setChatMode, dr as y, dt as chatMode, en as platform, er as CARD_KINDS, f as callLine, fn as setClaude, fr as A, ft as claudeChat, g as endCall, gn as start, gr as $, gt as current, h as callsIn, hn as setRole, hr as w, ht as createGroup, i as Viewer, in as receiptOf, ir as classifyLink, it as badgeUnread, j as sendFile, jn as MODES, jt as isSoloClaude, k as isPreviewable, kt as installState, l as answerRing, ln as roleOf, lt as carried, m as callTarget, mn as setQuiet, mr as d, mt as convs, n as contacts, nn as reactionsOf, nr as REACTIONS, nt as askClaude, o as InCall, on as removeMember, or as createPlatform, ot as canDeleteGroup, p as callLinked, pn as setNick, pr as T, pt as convTitle, q as setRingChoice, qn as Markdown, qt as openClaudeChat, r as removeContact, rn as ready, rr as ROLES, rt as asking, s as Phone, sn as renameGroup, st as canRemove, t as addContact, tn as post, tr as MAX_TEXT, tt as askAboutMsg, u as callClicked, un as searchQ, ut as catchUp, v as inCall, vn as toggleReact, vt as deleteMsg, wn as missingKeys, wt as encrypts, x as popCall, xn as unreadOf, xt as dmIdWith, y as joinLink, yn as tts, yt as dictation, z as clearCustomRingtone, zt as myConvs } from "./app-core-iGgwm4Kw.js";
+import { a as addEvent, c as hasConnectors, d as plain, f as prefill, h as startAction, i as actionOpen, l as inputOf, m as sendMail, n as CALENDAR, o as addresses, p as runTool, r as MAIL, s as describe, t as AdminPanel, u as listConnectors } from "./app-features-Ccqx1YJs.js";
 // src/platform/runtime.ts
 var CAP_NAMES = [
 	"db",
@@ -10,6 +10,7 @@ var CAP_NAMES = [
 	"downloads",
 	"desktop",
 	"dictation",
+	"tts",
 	"mcp"
 ];
 /** Resolve every capability once. Each may be null: design for absence. */
@@ -198,7 +199,7 @@ function Sidebar() {
 							/* @__PURE__ */ a("span", {
 								class: "version",
 								title: "This page's version of RoomTalk",
-								children: ["v", 56]
+								children: ["v", 57]
 							})
 						]
 					}),
@@ -1571,7 +1572,7 @@ function CallButton({ conv }) {
 	const off = !a$3 && !!other && statusOf(other) === "offline";
 	return /* @__PURE__ */ a("a", {
 		class: `btn ${a$3 ? "call-live" : ""}`,
-		href: joinLink(secret, convs.value[conv]?.kind === "dm", !a$3),
+		href: joinLink(secret, convs.value[conv]?.kind === "dm", !a$3, !!c?.claude),
 		target: "_blank",
 		rel: "opener",
 		title: a$3 ? `Join the call ${nameOf(a$3.by)} started at ${new Date(a$3.at).toLocaleTimeString([], {
@@ -1634,7 +1635,7 @@ function Ring() {
 				class: "ring-actions",
 				children: [/* @__PURE__ */ a("a", {
 					class: "btn primary",
-					href: joinLink(r.secret, c?.kind === "dm"),
+					href: joinLink(r.secret, c?.kind === "dm", false, !!c?.claude),
 					target: "_blank",
 					rel: "opener",
 					onClick: (e) => (popCall(e, r.secret), answerRing()),
@@ -2257,6 +2258,7 @@ function ConvView({ conv }) {
 	const [aboutDm, setAboutDm] = d(false);
 	const [history, setHistory] = d("idle");
 	const [catching, setCatching] = d(false);
+	const [talking, setTalking] = d(false);
 	const [dropping, setDropping] = d(false);
 	const stick = T(true);
 	const canShare = myRole.value !== "reader";
@@ -2378,6 +2380,12 @@ function ConvView({ conv }) {
 						onClick: () => setCatching(true),
 						children: "✨ Catch me up"
 					}),
+					conv.claude && canAsk() && dictation() && myRole.value !== "reader" && /* @__PURE__ */ a("button", {
+						"aria-pressed": talking,
+						title: "Talk to Claude by voice: you speak, Claude answers aloud, and both stay in the chat as messages. It uses your Claude usage.",
+						onClick: () => setTalking(!talking),
+						children: ["🎙 ", talking ? "Stop talking" : "Talk to Claude"]
+					}),
 					canAsk() && myRole.value !== "reader" && conv.id !== claudeChat.value?.id && conv.members.includes(me.value?.uid ?? "") && /* @__PURE__ */ a("button", {
 						title: conv.claude ? "Claude is in this chat but stays quiet until someone asks: the ✨ Ask Claude button or @Claude. Take Claude out; @Claude still works." : "Claude joins this chat and stays quiet until someone asks it (✨ Ask Claude beside Send, or @Claude). Each answer uses the asker's Claude usage.",
 						onClick: () => setClaude(conv.id, !conv.claude),
@@ -2481,13 +2489,16 @@ function ConvView({ conv }) {
 			myRole.value === "reader" ? /* @__PURE__ */ a("p", {
 				class: "composer muted small",
 				children: "You're read-only in this app. An Admin can change your level from the menu beside your name in their sidebar."
-			}) : /* @__PURE__ */ a(Composer, {
+			}) : /* @__PURE__ */ a($, { children: [talking && conv.claude && /* @__PURE__ */ a(Talk, {
+				conv,
+				onEnd: () => setTalking(false)
+			}, conv.id), /* @__PURE__ */ a(Composer, {
 				conv: conv.id,
 				members: conv.members,
 				group: conv.kind === "group",
 				onSend: (t, c) => post(conv.id, t, void 0, c),
 				onAsk: askHere(conv) ? (t) => askClaude(conv.id, t) : void 0
-			}),
+			})] }),
 			showMembers && /* @__PURE__ */ a(Members, {
 				conv,
 				onClose: () => setShowMembers(false)
@@ -3157,6 +3168,142 @@ function LinkCardView({ c, by, t }) {
 		]
 	});
 }
+/**
+* Talk to Claude by voice. Claude's own speech-to-text hears you (dictation) and
+* its voice answers (tts); a pause after you speak sends what you said. Each turn
+* is an ordinary message in the chat and Claude's ordinary one reply. Where the
+* view has no voice, the answer is only shown.
+*/
+function Talk({ conv, onEnd }) {
+	const d$1 = dictation();
+	const t = tts();
+	const [phase, setPhase] = d("idle");
+	const [partial, setPartial] = d("");
+	const [heard, setHeard] = d("");
+	const [note, setNote] = d("");
+	const st = T({
+		heard: "",
+		phase: "idle",
+		timer: 0,
+		alive: true
+	});
+	const go = (p) => {
+		st.current.phase = p;
+		setPhase(p);
+	};
+	const listen = (fromClick) => {
+		if (!d$1 || !st.current.alive) return;
+		setNote("");
+		d$1.start().then(() => go("listening"), (e) => {
+			go("idle");
+			setNote(e?.code === "not_granted" ? "The microphone isn't allowed for this page. You can allow it in the page's Permissions menu." : fromClick ? "Couldn't start listening. Try again." : "Tap the microphone to speak again.");
+		});
+	};
+	const send = async () => {
+		clearTimeout(st.current.timer);
+		const said = st.current.heard.trim();
+		if (!said || st.current.phase === "thinking") return;
+		st.current.heard = "";
+		setHeard("");
+		setPartial("");
+		go("thinking");
+		await d$1?.stop().catch(() => {});
+		const answer = await voiceAsk(conv.id, said);
+		if (!st.current.alive) return;
+		if (!answer) {
+			go("idle");
+			return setNote("Claude didn't answer. Tap the microphone to try again.");
+		}
+		if (t) {
+			go("speaking");
+			await t.speak(speakable(answer)).catch((e) => {
+				if (e?.code === "not_granted") setNote("Reading aloud is turned off for this page; the answer is in the chat.");
+			});
+			if (!st.current.alive) return;
+		}
+		listen(false);
+	};
+	A(() => {
+		if (!d$1) return;
+		const cur = st.current;
+		cur.alive = true;
+		const u1 = d$1.onPartial((e) => cur.phase === "listening" && setPartial(e.text));
+		const u2 = d$1.onFinal((e) => {
+			if (cur.phase !== "listening" || !e.text.trim()) return;
+			cur.heard = `${cur.heard} ${e.text.trim()}`.trim();
+			setHeard(cur.heard);
+			setPartial("");
+			clearTimeout(cur.timer);
+			cur.timer = setTimeout(() => void send(), 1800);
+		});
+		const u3 = d$1.onState((e) => {
+			if (e.state === "idle" && cur.phase === "listening") {
+				if (cur.heard.trim()) send();
+				else go("idle");
+			}
+		});
+		return () => {
+			cur.alive = false;
+			clearTimeout(cur.timer);
+			u1();
+			u2();
+			u3();
+			d$1.stop().catch(() => {});
+			Promise.resolve(t?.stop()).catch(() => {});
+		};
+	}, [d$1]);
+	if (!d$1) return null;
+	return /* @__PURE__ */ a("div", {
+		class: `talk ${phase}`,
+		role: "group",
+		"aria-label": "Talking to Claude",
+		children: [
+			/* @__PURE__ */ a("button", {
+				class: `talk-mic ${phase === "listening" ? "on" : ""}`,
+				"aria-pressed": phase === "listening",
+				disabled: phase === "thinking",
+				title: phase === "listening" ? "Stop listening" : phase === "speaking" ? "Stop Claude and speak" : "Speak to Claude",
+				onClick: () => {
+					if (phase === "listening") {
+						if (st.current.heard.trim()) send();
+						else d$1.stop().catch(() => {});
+					} else {
+						if (phase === "speaking") Promise.resolve(t?.stop()).catch(() => {});
+						listen(true);
+					}
+				},
+				children: phase === "listening" ? "■" : "🎙"
+			}),
+			/* @__PURE__ */ a("div", {
+				class: "talk-text",
+				children: [
+					/* @__PURE__ */ a("strong", { children: phase === "listening" ? "Listening…" : phase === "thinking" ? "✨ Claude is thinking…" : phase === "speaking" ? "✨ Claude is speaking…" : "Tap the microphone and speak to Claude" }),
+					(heard || partial) && /* @__PURE__ */ a("span", {
+						class: "small",
+						children: `${heard} ${partial}`.trim()
+					}),
+					note && /* @__PURE__ */ a("span", {
+						class: "small warn-text",
+						children: note
+					}),
+					!t && /* @__PURE__ */ a("span", {
+						class: "small muted",
+						children: "Claude's voice isn't available in this view, so answers are shown in the chat."
+					})
+				]
+			}),
+			phase === "listening" && heard && /* @__PURE__ */ a("button", {
+				class: "primary",
+				onClick: () => void send(),
+				children: "Send"
+			}),
+			/* @__PURE__ */ a("button", {
+				onClick: onEnd,
+				children: "End"
+			})
+		]
+	});
+}
 /** Sending, sent, delivered or read: a mark on your own messages. */
 function Tick({ conv, m }) {
 	if (m.failed) return null;
@@ -3683,20 +3830,20 @@ function Attachment({ f }) {
 	});
 }
 function Dictate({ onText }) {
-	const d$1 = dictation();
+	const d$2 = dictation();
 	const [state, setState] = d("idle");
 	const [partial, setPartial] = d("");
 	const [off, setOff] = d(false);
 	const cb = T(onText);
 	cb.current = onText;
 	A(() => {
-		if (!d$1) return;
-		const u1 = d$1.onPartial((e) => setPartial(e.text));
-		const u2 = d$1.onFinal((e) => {
+		if (!d$2) return;
+		const u1 = d$2.onPartial((e) => setPartial(e.text));
+		const u2 = d$2.onFinal((e) => {
 			setPartial("");
 			if (e.text.trim()) cb.current(e.text.trim());
 		});
-		const u3 = d$1.onState((e) => {
+		const u3 = d$2.onState((e) => {
 			setState(e.state);
 			if (e.state === "idle") setPartial("");
 			if (e.reason === "not_granted") setOff(true);
@@ -3706,8 +3853,8 @@ function Dictate({ onText }) {
 			u2();
 			u3();
 		};
-	}, [d$1]);
-	if (!d$1 || off) return null;
+	}, [d$2]);
+	if (!d$2 || off) return null;
 	const listening = state !== "idle";
 	return /* @__PURE__ */ a($, { children: [partial && /* @__PURE__ */ a("span", {
 		class: "partial muted small",
@@ -3718,8 +3865,8 @@ function Dictate({ onText }) {
 		title: listening ? "Stop dictation" : "Dictate",
 		"aria-label": listening ? "Stop dictation" : "Dictate",
 		onClick: () => {
-			if (listening) d$1.stop().catch(() => {});
-			else d$1.start().catch((e) => {
+			if (listening) d$2.stop().catch(() => {});
+			else d$2.start().catch((e) => {
 				if (e?.code === "not_granted") setOff(true);
 			});
 		},

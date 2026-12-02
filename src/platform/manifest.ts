@@ -39,6 +39,7 @@ export const CAPABILITIES = {
   downloads: true,
   desktop: {},
   dictation: {},
+  tts: {},
 } as const;
 
 /** Desktop permissions listed in the page's claude-artifacts-manifest tag. */

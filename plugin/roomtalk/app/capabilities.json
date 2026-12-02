@@ -86,6 +86,7 @@
     "downloads": true,
     "desktop": {},
     "dictation": {},
+    "tts": {},
     "mcp": {
       "servers": [
         {
