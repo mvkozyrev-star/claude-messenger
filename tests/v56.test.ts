@@ -33,7 +33,7 @@ describe("Claude in a call", () => {
     const raw = [{ who: "Ann", text: "first" }, { who: 5, text: "x" }, { who: "Ben", text: "  " }, ...Array.from({ length: 300 }, (_, i) => ({ who: "Ben", text: `line ${i} ` + "z".repeat(100) }))];
     const l = cleanLines(raw);
     expect(l.length).toBeGreaterThan(0);
-    expect(l.length).toBeLessThanOrEqual(200);
+    expect(l.length).toBe(301);
     expect(l[l.length - 1]!.text.startsWith("line 299")).toBe(true);
     expect(l.every((x) => x.who === "Ben" || x.who === "Ann")).toBe(true);
     expect(cleanLines("nope")).toEqual([]);
@@ -51,5 +51,19 @@ describe("Claude in a call", () => {
     const t = transcriptText("Call", [{ who: "Ben", text: "ok", t: 0 }, { who: "Ann", text: "yes" }]);
     expect(t).toContain("Ben: ok");
     expect(t).toContain("Ann: yes");
+  });
+});
+
+describe("the whole transcript goes to Claude", () => {
+  it("sends every line of an ordinary call, and says when a very long one was cut", () => {
+    const hour = Array.from({ length: 1500 }, (_, i) => ({ who: "Ann", text: `point ${i}` }));
+    const p = buildCallPrompt({ chat: "T", asker: "Ann", question: "q", lines: hour, people: [] });
+    expect(p).toContain("Ann: point 0");
+    expect(p).toContain("Ann: point 1499");
+    expect(p).not.toContain("left out");
+    const huge = Array.from({ length: 800 }, (_, i) => ({ who: "Ann", text: `${i} ` + "w".repeat(480) }));
+    const q = buildCallPrompt({ chat: "T", asker: "Ann", question: "q", lines: huge, people: [] });
+    expect(q).toContain("earliest");
+    expect(q).toContain("Ann: 799 ");
   });
 });

@@ -388,7 +388,7 @@ function onExtras(p: Peer, data: Record<string, unknown>): boolean {
   const cap = o("cap");
   if (cap) {
     const text = str(cap.text, 500).trim();
-    if (text && live.value?.txBy) lines.push({ who: p.name, text, t: Date.now() }), lines.length > 3000 && lines.shift();
+    if (text && live.value?.txBy) lines.push({ who: p.name, text, t: Date.now() }), lines.length > 20000 && lines.shift();
     return true;
   }
   const tx = o("tx");
@@ -427,7 +427,7 @@ export async function askInThisCall(q: string) {
   show({ claude: { q, a: "", by: me, thinking: true } });
   send({ claude: { thinking: true, q, by: me } });
   try {
-    const a = await S.askInCall(l.conv, q, lines.slice(-200), [me, ...[...peers.values()].map((p) => p.name)]);
+    const a = await S.askInCall(l.conv, q, lines.slice(), [me, ...[...peers.values()].map((p) => p.name)]);
     lines.push({ who: me, text: `(to Claude) ${q}`, t: Date.now() }, { who: "Claude", text: a, t: Date.now() });
     show({ claude: { q, a, by: me } });
     send({ claude: { q, a, by: me } });

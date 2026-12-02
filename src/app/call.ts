@@ -758,7 +758,7 @@ async function fromCallPage(tag: string, src: Window, m: Record<string, unknown>
     return;
   }
   if (m.mc === "sum") {
-    const ok = await S.summarizeCall(conv, cleanLines(m.lines, 24000)).catch(() => false);
+    const ok = await S.summarizeCall(conv, cleanLines(m.lines)).catch(() => false);
     return answer({ mc: "stored", what: "summary", ok });
   }
   // A recording part or the transcript: shared in the chat like a file from the 📎 button.

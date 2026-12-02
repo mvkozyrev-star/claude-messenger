@@ -38,7 +38,7 @@ Each copy is separate and private until you share it.
 - **Claude speaks only when asked.** Add Claude to a chat and it stays quiet. Press **✨ Ask Claude** beside Send (or type @Claude), and Claude answers with one message, like anyone else in the chat. Each answer uses the asker's Claude usage.
 - **Delivered and read marks** on your own messages: 🕓 sending, ✓ sent, ✓✓ delivered, blue ✓✓ read. In a group, hover the mark to see who has read it.
 - **Live transcript in calls.** **📝 Transcript** on the call page writes down what everyone says (each browser writes down its own person's voice; Chrome or Edge), with captions and a notice for everyone.
-- **Claude in calls.** Claude has its own tile and says nothing until someone presses **✨ Ask Claude**. It answers from the transcript; everyone sees the answer and it can be read aloud.
+- **Claude in calls.** Claude has its own tile and says nothing until someone presses **✨ Ask Claude**. Adding Claude to a call turns on the transcript, and Claude gets the whole transcript of the call when asked; everyone sees the answer and it can be read aloud.
 - **Recording.** **⏺ Record** records the call as video or sound only, saved on your computer or shared in the chat (stored in Claude), with its transcript and, if you like, a summary from Claude. Everyone in the call sees that it is recording. Claude can't listen to a recording itself: it works from the transcript.
 
 ## What's new in versions 49 to 55

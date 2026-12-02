@@ -29,7 +29,7 @@
   const link = { ask: false, store: 0, claude: false, ready: false };
   /** The call's transcript: {who, text, t}. Claude's answers are in it too. */
   const lines = [];
-  const MAX_LINES = 3000;
+  const MAX_LINES = 20000;
 
   /** A note at the top of the call that goes away by itself. */
   const say = (text) => {
@@ -54,7 +54,7 @@
     if (recBy) parts.push(`<span class="dot"></span> Recording, started by ${esc(recBy)}`);
     if (txBy)
       parts.push(
-        `📝 Transcript on, started by ${esc(txBy)}. ${txMine ? "Your words are written down for everyone in the call." : txOptOut ? "Your own voice isn't written down." : SR ? (micOn() ? "" : "Your microphone is off, so nothing of yours is written down.") : "This browser can't write down your voice (Chrome or Edge can); you still see the others'."}`,
+        `📝 Transcript on, ${txBy === "Claude" ? "because Claude is in the call" : `started by ${esc(txBy)}`}. ${txMine ? "Your words are written down for everyone in the call." : txOptOut ? "Your own voice isn't written down." : SR ? (micOn() ? "" : "Your microphone is off, so nothing of yours is written down.") : "This browser can't write down your voice (Chrome or Edge can); you still see the others'."}`,
       );
     flags.innerHTML = parts.map((p) => `<span>${p}</span>`).join("");
     if (txBy && txMine) {
@@ -198,7 +198,7 @@
     txBy = on ? by || "someone" : "";
     if (on) startMine();
     else stopMine();
-    if (tell) broadcast({ tx: { on, by: me.name } });
+    if (tell) broadcast({ tx: { on, by: on ? txBy : me.name } });
     showFlags();
     showCaptions();
   }
@@ -245,6 +245,13 @@
     el.append(b);
     $("tiles").append(el);
     claudeTile = { el, say: el.querySelector(".claude-say") };
+    // Claude follows the call through its transcript, so Claude joining turns it on for everyone.
+    if (!txBy && me.joined) {
+      txOptOut = false;
+      setTranscript(true, "Claude", true);
+      say("Claude joined the call, so the transcript is on: what everyone says is written down, and Claude reads it when asked.");
+    }
+    $("askBtn").textContent = "✨ Ask Claude";
     return claudeTile;
   }
   function claudeSays(text, sub) {
@@ -296,9 +303,14 @@
   }
   $("askBtn").onclick = () => {
     if ($("askBtn").disabled) return;
+    if (!claudeTile) {
+      // First press: Claude joins the call (and the transcript starts); it still says nothing until asked.
+      showClaude();
+      broadcast({ claude: { here: true } });
+    }
     $("recForm").hidden = true;
     $("askForm").hidden = !$("askForm").hidden;
-    $("askNote").textContent = txBy ? "Claude reads the transcript so far." : "The transcript is off, so Claude only gets your question. Turn on 📝 Transcript so Claude can follow the call.";
+    $("askNote").textContent = txBy ? "Claude gets the whole transcript of the call so far, and your question." : "The transcript was turned off, so Claude gets only what was written down before. Turn 📝 Transcript back on so Claude can follow the call.";
     if (!$("askForm").hidden) $("askQ").focus();
   };
   $("askCancel").onclick = () => ($("askForm").hidden = true);
@@ -314,7 +326,7 @@
     t.el.classList.add("thinking");
     t.say.textContent = `${me.name} asked: ${q}\nThinking…`;
     broadcast({ claude: { thinking: true, q, by: me.name } });
-    const sent = toMessenger({ mc: "ask", tag: await tagNow(), id, q, people: [me.name, ...others()], lines: lines.slice(-200) });
+    const sent = toMessenger({ mc: "ask", tag: await tagNow(), id, q, people: [me.name, ...others()], lines: lines.filter((l) => l.who !== "RoomTalk") });
     if (!sent) {
       asks.delete(id);
       claudeSays("I can't be asked from here: the RoomTalk tab that opened this call is closed.");
@@ -556,8 +568,11 @@
 
   hooks.join.push(() => {
     refreshAsk();
-    if (link.claude) showClaude();
     if (txBy) startMine();
+    if (link.claude) {
+      showClaude();
+      broadcast({ claude: { here: true } });
+    }
   });
 
   hooks.leave.push(() => {
@@ -567,6 +582,7 @@
     if (window.speechSynthesis) speechSynthesis.cancel();
     if (claudeTile) claudeTile.el.remove();
     claudeTile = null;
+    $("askBtn").textContent = "✨ Add Claude";
     showFlags();
     showCaptions();
   });
@@ -577,7 +593,10 @@
       link.ask = m.ask === true;
       link.claude = m.claude === true;
       link.store = typeof m.store === "number" && m.store > 0 ? Math.min(m.store, 20 * 1048576) : 0;
-      if (link.claude && me.joined) showClaude();
+      if (link.claude && me.joined && !claudeTile) {
+        showClaude();
+        broadcast({ claude: { here: true } });
+      }
       refreshAsk();
     } else if (m.mc === "answer" && typeof m.id === "string" && asks.has(m.id)) {
       const q = asks.get(m.id);
