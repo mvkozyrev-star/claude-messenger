@@ -18,7 +18,7 @@ const TYPES = {
   ".webmanifest": "application/manifest+json",
   ".png": "image/png",
 };
-const STATIC = new Set(["index.html", "call.js", "extras.js", "relays.js", "tabhint.js", "call.css", "share.html", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png"]);
+const STATIC = new Set(["index.html", "call.js", "extras.js", "phone.js", "relays.js", "tabhint.js", "call.css", "share.html", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png"]);
 
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, "http://x").pathname.replace(/^\/+/, "");
