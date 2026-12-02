@@ -12,6 +12,7 @@
 //   conv/<convId>        { kind, name, members[], createdBy, createdAt }
 //   b/<convId>.<week>.<n> { conv, wk, n, msgs: { <msgId>: Msg } }   message bucket
 //   people/<uid>         { joinedAt, lastSeenAt, role?, owner?, nick?, self? }
+//   rr/<uid>             { d: {<convId>: st}, r: {<convId>: st} }   delivered / read receipts
 
 import { classifyLink } from "../domain/links";
 import type { GroupSealed, Sealed } from "../domain/dmcrypto";
@@ -29,7 +30,7 @@ export interface Conv {
   members: string[];
   createdBy: string;
   createdAt: number;
-  /** Claude is in this chat: it answers every message, from the sender's device and Claude usage. */
+  /** Claude is in this chat: it answers when someone asks (Ask Claude or @Claude), from the asker's device and Claude usage; in a chat of you alone with Claude, every message. */
   claude?: boolean;
 }
 
@@ -214,7 +215,29 @@ export type Req =
   | { type: "role"; id: string; uid: string; role: Role }
   | { type: "nick"; id: string; uid: string; name: string }
   | { type: "delconv"; id: string; conv: string }
-  | { type: "renconv"; id: string; conv: string; name: string };
+  | { type: "renconv"; id: string; conv: string; name: string }
+  | { type: "seen"; id: string; d: Record<string, number>; r: Record<string, number> };
+
+/** Chats one receipt request may name, in each of its two maps. */
+export const SEEN_MAX = 40;
+
+/** Read receipts as stored in `rr/<uid>`: per chat, the newest store time delivered to and read by that person. */
+export interface Receipts {
+  d: Record<string, number>;
+  r: Record<string, number>;
+}
+/** A receipt map heard from the room or the database: chat id to a time, at most SEEN_MAX. */
+export function cleanSeen(v: unknown, max = SEEN_MAX): Record<string, number> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const e = Object.entries(v as Record<string, unknown>);
+  if (e.length > max) return null;
+  const out: Record<string, number> = {};
+  for (const [k, t] of e) {
+    if (!isId(k) || typeof t !== "number" || !Number.isFinite(t) || t < 0) return null;
+    out[k] = t;
+  }
+  return out;
+}
 
 const ID_RE = /^[A-Za-z0-9_\-.:@+~]{1,120}$/;
 export const UID_RE = /^[A-Za-z0-9_\-]{1,64}$/;
@@ -280,6 +303,8 @@ export function parseReq(v: unknown): Req | null {
       return isId(r.conv) ? (r as unknown as Req) : null;
     case "renconv":
       return isId(r.conv) && str("name", MAX_NAME) && (r.name as string).trim() !== "" ? (r as unknown as Req) : null;
+    case "seen":
+      return cleanSeen(r.d) && cleanSeen(r.r) ? (r as unknown as Req) : null;
     case "role":
       return typeof r.uid === "string" && UID_RE.test(r.uid) && isRole(r.role) ? (r as unknown as Req) : null;
     default:

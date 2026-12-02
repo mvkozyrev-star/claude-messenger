@@ -1509,3 +1509,36 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
   pointer-events: none;
 }
 .drop-zone span { background: var(--surface); padding: 8px 14px; border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); }
+
+/* ---- version 56: Ask Claude button, delivered and read marks ---- */
+.composer .ask-btn {
+  background: var(--active);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.tick {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  letter-spacing: -2px;
+  color: var(--muted);
+  cursor: default;
+  user-select: none;
+}
+.tick.wait { letter-spacing: 0; }
+.tick.read { color: #2f8fd8; font-weight: 600; }
+/* The mark sits at the end of the message's last line, in room kept free for it. */
+.msg-body:has(> .tick) > .md > :last-child { padding-right: 2.6em; }
+.msg-body > .tick { display: block; width: fit-content; margin: -1.45em 0 0 auto; line-height: 1.45em; }
+/* In-app call: recording and transcript notes, Claude's tile, Ask Claude */
+.incall-flags { display: flex; flex-direction: column; gap: 4px; padding: 0 12px; font-size: 13px; }
+.incall-flags > span { padding: 4px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); }
+.rec-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #d93025; }
+.incall-tile.claude { background: linear-gradient(135deg, #3b2a5c, #1b2428); color: #fff; }
+.incall-claude { position: absolute; inset: 0; padding: 10px 12px 30px; overflow-y: auto; font-size: 13px; }
+.incall-claude p { margin: 4px 0; }
+.incall-claude .muted { color: #c9d4d9; }
+.incall-claude-face { font-size: 28px; display: block; text-align: center; }
+.incall-tile.claude.thinking .incall-claude-face { animation: incall-pulse 1s infinite; }
+@keyframes incall-pulse { 50% { transform: scale(1.18); } }
+.incall-ask { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 12px; }
+.incall-ask input { flex: 1 1 240px; }

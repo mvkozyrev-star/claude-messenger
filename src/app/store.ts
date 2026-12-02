@@ -11,7 +11,7 @@ import type {
 } from "../platform/runtime";
 import { WriteQueue } from "../platform/platform";
 import { allBuckets, appendAudit, buildExport, deleteGroup as deleteGroupData, type ExportFile } from "./admin";
-import { answerText, buildCatchUp, buildPrompt, callsClaude, type AskItem } from "./ask";
+import { answerText, buildCallPrompt, buildCallSummary, buildCatchUp, buildPrompt, callsClaude, type AskItem, type CallLine } from "./ask";
 import { cleanPrefs, modeOf, shouldNotify, type NotifyMode, type NotifyPrefs, type Quiet } from "./notify";
 import { isoWeek, weekMinus } from "../domain/buckets";
 import { shortId, ulid } from "../domain/ids";
@@ -37,6 +37,9 @@ import {
   isPubJwk,
   signedText,
   UID_RE,
+  SEEN_MAX,
+  cleanSeen,
+  type Receipts,
 } from "./model";
 import { verify, type GroupSealed, type Sealed } from "../domain/dmcrypto";
 import { groupPlainOf, groupReady, openGroupNow, readGroupKeys, recipientsOf, groupKeys, rememberGroup, sealGroup, sendKey, setGroupUid } from "./gkeys";
@@ -293,7 +296,7 @@ export function mentionsOf(conv: string): number {
 /** A call's join or end note: never unread (the call shows as one line). */
 function quietCallEvent(conv: string, id: string, m: Msg): boolean {
   const text = m.genc ? groupPlainOf(conv, id, m.genc, m.ed)?.text : m.enc ? plainOf(id, m.enc, m.ed)?.text : m.text;
-  return !!text && /^📞call:(join|end)/.test(text);
+  return !!text && /^📞call:(join|end)\b/.test(text);
 }
 
 export function unreadOf(conv: string): number {
@@ -378,6 +381,7 @@ export function markRead(conv: string) {
   if ((lastRead.value[conv] ?? 0) >= latest) return;
   lastRead.value = { ...lastRead.value, [conv]: latest };
   lsSet(k("lastRead"), lastRead.value);
+  noteSeen();
 }
 
 export function openConv(conv: string | null) {
@@ -432,7 +436,7 @@ export async function start(p: Platform) {
 }
 
 /** This build's version. The store page records it in meta/app; older pages then offer a reload. */
-export const APP_VERSION = 55;
+export const APP_VERSION = 56;
 /** A newer version someone has opened, or 0. */
 export const newerVersion = signal(0);
 
@@ -457,6 +461,7 @@ function subscribe(db: DB) {
   db.collection("people").onSnapshot(applyPeople, () => {});
   db.collection("pk").onSnapshot(applyKeys, () => {});
   db.collection("gk").onSnapshot(applyGroupKeys, () => {});
+  db.collection("rr").onSnapshot(applyReceipts, () => {});
   if (me.value?.canStore) db.collection("inbox").onSnapshot((s) => takeInbox(db, s), () => {});
   db.collection("b")
     .where("wk", ">=", weekMinus(isoWeek(), 1))
@@ -486,13 +491,15 @@ export function refresh(): Promise<void> {
     const db = DBX;
     if (!db) return;
     try {
-      const [c, b, k, pp, g] = await Promise.all([
+      const [c, b, k, pp, g, rr] = await Promise.all([
         db.collection("conv").get(),
         db.collection("b").where("wk", ">=", weekMinus(isoWeek(), 1)).get(),
         db.collection("pk").get().catch(() => null),
         db.collection("people").get().catch(() => null),
         db.collection("gk").get().catch(() => null),
+        db.collection("rr").get().catch(() => null),
       ]);
+      if (rr) applyReceipts(rr);
       if (pp) applyPeople(pp);
       if (g) applyGroupKeys(g);
       applyConvs(c);
@@ -613,6 +620,7 @@ function applyBuckets(s: QuerySnap) {
   }
   announceNew(prev, next);
   buckets.value = next;
+  noteSeen();
   // Drop live copies that are now stored.
   const stored = new Set(
     Object.values(next).flatMap((b) => Object.keys(b.msgs)),
@@ -888,6 +896,7 @@ function settleOutbox() {
     if (r.type === "renconv") return !!convs.value[r.conv] && convs.value[r.conv]?.name !== r.name.trim();
     if (r.type === "key") return !pubKeys.value[uid]?.[r.kid] || (!!r.spub && !sigKeys.value[uid]?.[r.kid]);
     if (r.type === "role") return (people.value[r.uid]?.role ?? "member") !== r.role;
+    if (r.type === "seen") return !seenStored(r);
     if (r.type === "react") {
       const m = buckets.value[bucketDocId(r.conv, r.wk, r.n)]?.msgs[r.msg];
       if (!m) return true;
@@ -1046,8 +1055,9 @@ export function post(conv: string, text: string, thr?: string, card?: LinkCard, 
   if (!t) return;
   // "@Claude" asks Claude once, with only the last few messages. Read before
   // posting, so the context is what the sender saw.
-  // With Claude in the chat, every message asks it the same way.
-  const askCtx = !ai && (callsClaude(plainText(t)) || !!convs.value[conv]?.claude) ? recentItems(conv, thr) : null;
+  // Claude stays quiet in a chat it was added to until someone asks (@Claude or
+  // the Ask Claude button); only your own chat with Claude answers every message.
+  const askCtx = !ai && (callsClaude(plainText(t)) || isSoloClaude(conv)) ? recentItems(conv, thr) : null;
   if (askCtx) void askRecent(conv, t, thr, askCtx);
   if (encrypts(conv)) {
     stopTyping();
@@ -1190,6 +1200,44 @@ async function runAsk(prompt: string): Promise<string | null> {
   }
 }
 
+/** Ask Claude from a call (the call page's Ask Claude): the answer goes back to the call, nothing is posted. */
+export async function askInCall(conv: string, question: string, lines: CallLine[], people: string[]): Promise<string> {
+  const c = convs.value[conv];
+  const uid = me.value?.uid;
+  const sample = P?.caps.sample;
+  if (!c || !uid) throw "This call's chat isn't open in RoomTalk.";
+  if (!sample) throw "Asking Claude isn't available in this RoomTalk view.";
+  busy(conv, 1);
+  try {
+    const prompt = buildCallPrompt({ chat: c.kind === "group" ? c.name : "a direct message", asker: nameOf(uid), question, lines, people });
+    const r = await sample(prompt, { modelTier: "default", cache: false });
+    const text = r.text.trim();
+    if (!text) throw "Claude gave no answer.";
+    return text.slice(0, 2000);
+  } catch (e) {
+    throw typeof e === "string" ? e : askFailed(e);
+  } finally {
+    busy(conv, -1);
+  }
+}
+
+/** After a recorded call: Claude's summary of its transcript, posted in the chat as one message. */
+export async function summarizeCall(conv: string, lines: CallLine[]): Promise<boolean> {
+  const c = convs.value[conv];
+  const uid = me.value?.uid;
+  if (!c || !uid || !lines.length) return false;
+  const room = !encrypts(conv) ? "" : c.kind === "dm" ? " Keep it under 450 characters: it must fit one encrypted message." : " Keep it under 950 characters: it must fit one encrypted message.";
+  busy(conv, 1);
+  try {
+    const text = await runAsk(buildCallSummary({ chat: c.kind === "group" ? c.name : "a direct message", asker: nameOf(uid), lines }) + room);
+    if (!text) return false;
+    post(conv, fitOne(conv, `**📝 Call summary**\n\n${text}`), undefined, undefined, true);
+    return true;
+  } finally {
+    busy(conv, -1);
+  }
+}
+
 /** Can this view ask Claude at all? */
 export const canAsk = () => !!P?.caps.sample;
 
@@ -1199,12 +1247,24 @@ async function askWith(conv: string, question: string, items: AskItem[], mode: "
   if (!c || !uid || items.length === 0) return;
   busy(conv, 1);
   try {
-    const prompt = buildPrompt({ chat: c.kind === "group" ? c.name : "a direct message", asker: nameOf(uid), question, items, mode });
+    // One message: an encrypted direct message holds about 1 KB, so there the reply is short and unquoted.
+    const tight = encrypts(conv) && c.kind === "dm";
+    const prompt = buildPrompt({ chat: c.kind === "group" ? c.name : "a direct message", asker: nameOf(uid), question, items, mode, maxChars: tight ? 420 : encrypts(conv) ? 900 : undefined });
     const answer = await runAsk(prompt);
-    if (answer) post(conv, answerText(question, answer), thr, undefined, true);
+    if (answer) post(conv, fitOne(conv, answerText(question, answer, !tight)), thr, undefined, true);
   } finally {
     busy(conv, -1);
   }
+}
+
+/** Clip Claude's answer so it goes as one message (an encrypted part is small). */
+function fitOne(conv: string, text: string): string {
+  const max = !encrypts(conv) ? MAX_TEXT : convs.value[conv]?.kind === "group" ? GROUP_BYTES - 40 : SEALED_BYTES - 40;
+  const te = new TextEncoder();
+  if (te.encode(text).length <= max) return text;
+  let s = text;
+  while (te.encode(s + "…").length > max) s = s.slice(0, Math.floor(s.length * 0.95));
+  return s.replace(/\s+\S*$/, "") + "…";
 }
 
 /** Ask Claude about one message; the answer goes in that message's thread. */
@@ -1369,6 +1429,19 @@ export function openDm(other: string): string {
   return id;
 }
 
+/** A chat of only you and Claude: there every message is a question for Claude. */
+export function isSoloClaude(conv: string): boolean {
+  const c = convs.value[conv];
+  return !!c?.claude && c.members.length === 1;
+}
+
+/** Ask Claude in a chat: posts your question for everyone, and Claude answers it with one message. */
+export function askClaude(conv: string, text: string, thr?: string) {
+  const t = text.trim();
+  if (!t) return;
+  post(conv, callsClaude(plainText(t)) ? t : `@Claude ${t}`, thr);
+}
+
 /** Your own chat with Claude: a group with only you in it, with Claude in it. */
 export const claudeChat = computed(() => {
   const uid = me.value?.uid;
@@ -1434,6 +1507,95 @@ export function renameGroup(conv: string, name: string) {
 /** Set the name Messenger shows for someone (your own, or anyone's as an admin); empty goes back to Claude's. */
 export function setNick(uid: string, name: string) {
   submit({ type: "nick", id: ulid(), uid, name: cleanNick(name) });
+}
+
+// ---- delivered and read ------------------------------------------------------
+// Each page tells the store page, per chat, the newest message it has (delivered)
+// and the newest one its person has seen (read). Only store times are compared.
+
+/** Everyone's receipts, by person. */
+export const receipts = signal<Record<string, Receipts>>({});
+
+function applyReceipts(s: QuerySnap) {
+  const next: Record<string, Receipts> = {};
+  for (const d of s.docs) {
+    const v = (d.data() ?? {}) as Record<string, unknown>;
+    next[d.id] = { d: cleanSeen(v.d, 10_000) ?? {}, r: cleanSeen(v.r, 10_000) ?? {} };
+  }
+  receipts.value = next;
+  settleOutbox();
+}
+
+/** The newest stored message in a chat that this page holds. */
+function newestStored(conv: string): number {
+  let t = 0;
+  for (const b of Object.values(buckets.value)) {
+    if (b.conv !== conv) continue;
+    for (const m of Object.values(b.msgs)) if (m.st > t) t = m.st;
+  }
+  return t;
+}
+
+/** What this page would report now, beyond what is already stored. */
+function seenNow(): { d: Record<string, number>; r: Record<string, number> } {
+  const uid = me.value?.uid;
+  const had = (uid && receipts.value[uid]) || { d: {}, r: {} };
+  const d: Record<string, number> = {};
+  const r: Record<string, number> = {};
+  for (const c of myConvs.value) {
+    if (c.members.length < 2) continue;
+    const got = newestStored(c.id);
+    if (got > (had.d[c.id] ?? 0)) d[c.id] = got;
+    const rd = Math.min(lastRead.value[c.id] ?? 0, got);
+    if (rd > (had.r[c.id] ?? 0)) r[c.id] = rd;
+  }
+  const top = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, SEEN_MAX));
+  return { d: top(d), r: top(r) };
+}
+
+function seenStored(r: Extract<Req, { type: "seen" }>): boolean {
+  const uid = me.value?.uid;
+  const had = uid ? receipts.value[uid] : undefined;
+  if (!had) return false;
+  const ok = (m: Record<string, number>, h: Record<string, number>) => Object.entries(m).every(([c, t]) => (h[c] ?? 0) >= t || !convs.value[c]);
+  return ok(r.d, had.d) && ok(r.r, had.r);
+}
+
+let seenTimer: ReturnType<typeof setTimeout> | null = null;
+/** Report delivered and read a moment after they change (one request, replacing any still waiting). */
+function noteSeen() {
+  if (seenTimer || !me.value) return;
+  seenTimer = setTimeout(() => {
+    seenTimer = null;
+    const { d, r } = seenNow();
+    if (!Object.keys(d).length && !Object.keys(r).length) return;
+    // A viewer who carries requests in presence carries one at a time: receipts never go ahead of a message.
+    const others = outbox.value.filter((x) => x.type !== "seen");
+    if (canSend.value === false && others.length) return;
+    setOutbox(others);
+    submit({ type: "seen", id: ulid(), d, r });
+  }, 2500);
+}
+
+export interface Receipt {
+  state: "sent" | "delivered" | "read";
+  read: string[];
+  got: string[];
+  not: string[];
+}
+
+/** Delivered and read for one of my stored messages: who has it, who has seen it. */
+export function receiptOf(conv: string, m: Msg): Receipt | null {
+  const uid = me.value?.uid;
+  const c = convs.value[conv];
+  if (!uid || !c || m.by !== uid || m.ai || !m.st) return null;
+  const others = c.members.filter((u) => u !== uid);
+  if (!others.length) return null;
+  const rr = receipts.value;
+  const read = others.filter((u) => (rr[u]?.r[conv] ?? 0) >= m.st);
+  const got = others.filter((u) => !read.includes(u) && Math.max(rr[u]?.d[conv] ?? 0, rr[u]?.r[conv] ?? 0) >= m.st);
+  const not = others.filter((u) => !read.includes(u) && !got.includes(u));
+  return { state: read.length === others.length ? "read" : not.length === 0 ? "delivered" : "sent", read, got, not };
 }
 
 // ---- the store page --------------------------------------------------------
@@ -1597,6 +1759,39 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
         });
         break;
       }
+      case "seen": {
+        // Receipts only for chats this person is in, and only moving forward.
+        const mine = (m: Record<string, number>) =>
+          Object.fromEntries(Object.entries(m).filter(([c, t]) => convs.value[c]?.members.includes(by) && t <= Date.now() + 60_000));
+        const d = mine(req.d);
+        const r = mine(req.r);
+        if (!Object.keys(d).length && !Object.keys(r).length) break;
+        const ref = db.doc(`rr/${by}`);
+        await queue.run(ref.path, async () => {
+          const cur = (await ref.get()).data() as Partial<Receipts> | undefined;
+          const keep = (old: unknown, add: Record<string, number>) => {
+            const o = cleanSeen(old, 10_000) ?? {};
+            let changed = false;
+            for (const [c, t] of Object.entries(add))
+              if ((o[c] ?? 0) < t) {
+                o[c] = t;
+                changed = true;
+              }
+            // Only chats that still exist, so the document doesn't grow forever.
+            for (const c of Object.keys(o))
+              if (!convs.value[c]) {
+                delete o[c];
+                changed = true;
+              }
+            return { o, changed };
+          };
+          const nd = keep(cur?.d, d);
+          const nr = keep(cur?.r, r);
+          if (cur && !nd.changed && !nr.changed) return;
+          await ref.set({ d: nd.o, r: nr.o });
+        });
+        break;
+      }
       case "claude": {
         const ref = db.doc(`conv/${req.conv}`);
         await queue.run(ref.path, async () => {
@@ -1732,7 +1927,8 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
       }
     }
     reply(req.id, by);
-    if (req.type !== "hello")
+    // Receipts are many and small: pages pick them up live or on their next look, without a re-read hint.
+    if (req.type !== "hello" && req.type !== "seen")
       void ROOM?.emit("post", { chg: req.type }).catch(() => {});
   } catch (e) {
     const err =

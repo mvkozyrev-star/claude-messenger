@@ -8,7 +8,7 @@ import { fold, isEmpty, matches, parseQuery } from "./search";
 import { Markdown, mentionName } from "./markdown";
 import { activeQuery, fromTokens, toTokens, type Who } from "./mentions";
 import * as S from "./store";
-import { InCall } from "./InCall";
+import { InCall } from "./InCallView";
 import { inAppCalls, inAppOff, inAppPossible, setInAppOff } from "./incall";
 import { CALL_URL, answerRing, callClicked, popCall, endCall, endLink, inCall, callEvent, callLine, callLinked, joinLink, callsIn, callTarget, personCallClicked, ringing, stopRinging } from "./call";
 import { clearCustomRingtone, customName, msgSound, playChime, previewRingtone, ringChoice, setCustomRingtone, setMsgSound, setRingChoice, soundBlocked } from "./ringtone";
@@ -1888,8 +1888,8 @@ function ConvView({ conv }: { conv: Conv }) {
           <button
             title={
               conv.claude
-                ? "Claude answers every message here, using the sender's Claude usage. Take Claude out; @Claude still works."
-                : "Claude will answer every message here, from each sender's device and Claude usage. For one question, type @Claude instead."
+                ? "Claude is in this chat but stays quiet until someone asks: the ✨ Ask Claude button or @Claude. Take Claude out; @Claude still works."
+                : "Claude joins this chat and stays quiet until someone asks it (✨ Ask Claude beside Send, or @Claude). Each answer uses the asker's Claude usage."
             }
             onClick={() => S.setClaude(conv.id, !conv.claude)}
           >
@@ -1989,7 +1989,7 @@ function ConvView({ conv }: { conv: Conv }) {
       {S.myRole.value === "reader" ? (
         <p class="composer muted small">You're read-only in this app. An Admin can change your level from the menu beside your name in their sidebar.</p>
       ) : (
-        <Composer conv={conv.id} members={conv.members} group={conv.kind === "group"} onSend={(t, c) => S.post(conv.id, t, undefined, c)} />
+        <Composer conv={conv.id} members={conv.members} group={conv.kind === "group"} onSend={(t, c) => S.post(conv.id, t, undefined, c)} onAsk={askHere(conv) ? (t) => S.askClaude(conv.id, t) : undefined} />
       )}
       {showMembers && <Members conv={conv} onClose={() => setShowMembers(false)} />}
       {parent && (
@@ -2131,6 +2131,7 @@ function MsgBody({
         {m.card && !m.del && <LinkCardView c={m.card} by={m.by} t={m.t} />}
         {m.file && !m.del && <Attachment f={m.file} />}
         {m.ed && !m.del && <span class="muted small">(edited)</span>}
+        {mine && !m.ai && !m.del && <Tick conv={conv} m={m} />}
         {m.pending && !m.failed && <span class="muted small">{S.relayOnline.value ? "Sending…" : "Not saved yet: waiting for the owner or an Editor to open RoomTalk"}</span>}
         {m.failed && (
           <span class="error small">
@@ -2371,7 +2372,7 @@ function ThreadPanel({
       {S.myRole.value === "reader" ? (
         <p class="composer muted small">You're read-only in this app.</p>
       ) : (
-        !parent.pending && <Composer conv={`${conv.id}~${parent.id}`} attachConv={conv.id} members={conv.members} group={conv.kind === "group"} onSend={(t, c) => S.post(conv.id, t, parent.id, c)} />
+        !parent.pending && <Composer conv={`${conv.id}~${parent.id}`} attachConv={conv.id} members={conv.members} group={conv.kind === "group"} onSend={(t, c) => S.post(conv.id, t, parent.id, c)} onAsk={askHere(conv) ? (t) => S.askClaude(conv.id, t, parent.id) : undefined} />
       )}
     </aside>
   );
@@ -2505,6 +2506,37 @@ function LinkCardView({ c, by, t }: { c: LinkCard; by: string; t: number }) {
   );
 }
 
+/** Sending, sent, delivered or read: a mark on your own messages. */
+function Tick({ conv, m }: { conv: Conv; m: S.ViewMsg }) {
+  if (m.failed) return null;
+  if (m.pending)
+    return (
+      <span class="tick wait" title="Sending: not saved yet" aria-label="Sending">
+        🕓
+      </span>
+    );
+  const r = S.receiptOf(conv.id, m);
+  if (!r) return null;
+  const names = (us: string[]) => us.map((u) => S.nameOf(u)).join(", ");
+  const dm = conv.kind === "dm";
+  const title =
+    r.state === "read"
+      ? dm ? "Read" : `Read by everyone: ${names(r.read)}`
+      : r.state === "delivered"
+        ? dm ? "Delivered: on their device, not read yet" : [`Delivered to everyone`, r.read.length ? `read by ${names(r.read)}` : ""].filter(Boolean).join("; ")
+        : dm ? "Sent: saved, not on their device yet" : ["Sent", r.read.length ? `read by ${names(r.read)}` : "", r.got.length ? `delivered to ${names(r.got)}` : "", `not yet: ${names(r.not)}`].filter(Boolean).join("; ");
+  return (
+    <span class={`tick ${r.state}`} title={title} aria-label={r.state === "read" ? "Read" : r.state === "delivered" ? "Delivered" : "Sent"}>
+      {r.state === "sent" ? "✓" : "✓✓"}
+    </span>
+  );
+}
+
+/** Show the Ask Claude button: Claude was added to this chat (your own Claude chat asks on every message anyway). */
+function askHere(conv: Conv): boolean {
+  return !!conv.claude && !S.isSoloClaude(conv.id) && S.canAsk() && S.myRole.value !== "reader";
+}
+
 function Composer({
   conv,
   attachConv,
@@ -2512,6 +2544,7 @@ function Composer({
   group = false,
   initial = "",
   onSend,
+  onAsk,
   onCancel,
 }: {
   conv: string;
@@ -2520,6 +2553,8 @@ function Composer({
   group?: boolean;
   initial?: string;
   onSend: (t: string, card?: LinkCard) => void;
+  /** Send this text as a question for Claude, who answers it with one message. */
+  onAsk?: (t: string) => void;
   onCancel?: () => void;
 }) {
   const [card, setCard] = useState<LinkCard | null>(null);
@@ -2559,6 +2594,14 @@ function Composer({
     if (!text.trim()) return;
     const t = toTokens(text, people, group);
     onSend(t, card && t.includes(card.url) ? card : undefined);
+    setText("");
+    save("");
+    setCard(null);
+    setCardOpen(false);
+  };
+  const ask = () => {
+    if (!text.trim() || !onAsk) return;
+    onAsk(toTokens(text, people, group));
     setText("");
     save("");
     setCard(null);
@@ -2707,6 +2750,16 @@ function Composer({
       {!initial && !attachConv && <Attach conv={conv} />}
       {!initial && <Dictate onText={(t) => setText((cur) => { const v = cur ? `${cur.replace(/\s+$/, "")} ${t}` : t; save(v); return v; })} />}
       {onCancel && <button onClick={onCancel}>Cancel</button>}
+      {onAsk && (
+        <button
+          class="ask-btn"
+          onClick={ask}
+          disabled={!text.trim()}
+          title="Send this as a question for Claude. Everyone sees it, and Claude answers with one message, reading the last few messages. It uses your Claude usage."
+        >
+          ✨ Ask Claude
+        </button>
+      )}
       <button class="primary" onClick={send} disabled={!text.trim()}>
         {initial ? "Save" : "Send"}
       </button>
@@ -2983,7 +3036,7 @@ function Members({ conv, onClose, startDeleting }: { conv: Conv; onClose: () => 
           <li class="member-row">
             <span class="ai-dot" aria-hidden="true">✨</span>
             <span class="grow">@Claude</span>
-            <span class="muted small">answers every message</span>
+            <span class="muted small">answers only when asked</span>
             {S.myRole.value !== "reader" && (
               <button class="link small" onClick={() => S.setClaude(conv.id, false)}>
                 Remove
@@ -2997,7 +3050,7 @@ function Members({ conv, onClose, startDeleting }: { conv: Conv; onClose: () => 
           <button class="link" onClick={() => S.setClaude(conv.id, true)}>
             ✨ Add Claude to this group
           </button>{" "}
-          <span class="muted">It answers every message, using the sender's Claude usage.</span>
+          <span class="muted">It stays quiet until someone asks it, and uses the asker's Claude usage.</span>
         </p>
       )}
       {candidates.length > 0 && (

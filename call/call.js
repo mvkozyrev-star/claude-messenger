@@ -239,6 +239,21 @@ async function unseal(s) {
 // ---- state ------------------------------------------------------------------------
 
 const me = { id: randomId(12), name: "", stream: null, screen: null, joined: false };
+/**
+ * Hooks for the call's extras (extras.js: transcript, Ask Claude, recording).
+ * direct(id, p, data) returns true when it took a data channel message.
+ */
+const hooks = { direct: [], open: [], track: [], leave: [], messenger: [], join: [] };
+const runHooks = (name, ...args) => {
+  for (const h of hooks[name]) {
+    try {
+      if (h(...args) === true) return true;
+    } catch (err) {
+      console.warn(name, err);
+    }
+  }
+  return false;
+};
 /** True while the call is too big for cameras: video stays off, sound goes on (see adaptVideo). */
 let camsPaused = false;
 /** peer id -> {pc, dc, name, tile, polite, makingOffer, ignoreOffer, open, send} */
@@ -365,6 +380,7 @@ window.addEventListener("message", (e) => {
     // End call was pressed in Messenger.
     endHere(m.all === true, "");
   }
+  runHooks("messenger", m);
 });
 
 let leftAt = 0; // when this tab last left the call
@@ -863,6 +879,7 @@ function adopt(id, pc, dc) {
     t.onmute = t.onunmute = t.onended = () => showVideoState(p);
     showVideoState(p);
     void playTile(p);
+    runHooks("track", p, t);
   };
   pc.ontrack = (e) => take(e.track);
   // Tracks from the first offer or answer arrived before this peer existed.
@@ -918,6 +935,7 @@ function attachChannel(id, pc, dc) {
     }
     showVideoState(p);
     countPeople();
+    runHooks("open", id, p);
   };
   dc.onopen = start;
   if (dc.readyState === "open") start();
@@ -935,6 +953,7 @@ function attachChannel(id, pc, dc) {
 
 async function onDirect(id, p, data) {
   const pc = p.pc;
+  if (runHooks("direct", id, p, data)) return;
   if (typeof data.people === "number") {
     // How many people they see in the call: everyone pauses cameras at the same size.
     p.people = Math.max(0, Math.min(64, Math.floor(data.people)));
@@ -1226,6 +1245,7 @@ window.addEventListener("pagehide", () => {
 
 function leaveCall(quiet, why) {
   stopRingback();
+  runHooks("leave", quiet);
   // Tell Messenger you left even when this tab stays open on its first screen.
   if (me.joined && !quiet && keys) void keys.then(({ tag }) => toMessenger({ mc: "bye", tag }));
   if (me.joined) leftAt = Date.now();
@@ -1273,6 +1293,7 @@ $("join").onclick = async () => {
   relaysStart();
   countPeople();
   sayHello();
+  runHooks("join");
 };
 
 // For automated tests only: a read-only look at the call.

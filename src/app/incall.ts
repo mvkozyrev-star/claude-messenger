@@ -92,6 +92,12 @@ export interface Live {
   cam: boolean;
   note: string;
   tiles: Tile[];
+  /** Who turned on the call's transcript, or "" (call page extras.js; this window can't write down its own voice). */
+  txBy?: string;
+  /** Who is recording the call, or "". */
+  recBy?: string;
+  /** Claude's latest answer in the call, or that it is thinking. */
+  claude?: { q: string; a: string; by: string; thinking?: boolean } | null;
 }
 
 /** The call running in this window, if any. */
@@ -370,8 +376,70 @@ function attachChannel(id: string, pc: RTCPeerConnection, dc: RTCDataChannel) {
   };
 }
 
+// ---- transcript, recording and Claude (the call page's extras.js protocol) ------------
+
+/** The call's transcript as heard here: lines the others' call pages write down. */
+const lines: { who: string; text: string; t: number }[] = [];
+const str = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
+
+/** Data channel messages about the transcript, a recording or Claude; true when taken. */
+function onExtras(p: Peer, data: Record<string, unknown>): boolean {
+  const o = (k: string) => (data[k] && typeof data[k] === "object" ? (data[k] as Record<string, unknown>) : null);
+  const cap = o("cap");
+  if (cap) {
+    const text = str(cap.text, 500).trim();
+    if (text && live.value?.txBy) lines.push({ who: p.name, text, t: Date.now() }), lines.length > 3000 && lines.shift();
+    return true;
+  }
+  const tx = o("tx");
+  if (tx) {
+    show({ txBy: tx.on ? str(tx.by, 40) || p.name : "" });
+    return true;
+  }
+  const rec = o("rec");
+  if (rec) {
+    show({ recBy: rec.on ? str(rec.by, 40) || p.name : "" });
+    return true;
+  }
+  const c = o("claude");
+  if (c) {
+    const by = str(c.by, 40) || p.name;
+    if (c.thinking) show({ claude: { q: str(c.q, 300), a: "", by, thinking: true } });
+    else if (c.cancel) show({ claude: live.value?.claude?.a ? { ...live.value.claude, thinking: false } : null });
+    else if (typeof c.q === "string" && typeof c.a === "string") {
+      lines.push({ who: by, text: `(to Claude) ${c.q.slice(0, 300)}`, t: Date.now() }, { who: "Claude", text: c.a.slice(0, 2000), t: Date.now() });
+      show({ claude: { q: c.q.slice(0, 300), a: c.a.slice(0, 2000), by } });
+    } else if (c.here && !live.value?.claude) show({ claude: { q: "", a: "", by: "" } });
+    return true;
+  }
+  return false;
+}
+
+/** Ask Claude in the call from this window: your own Claude usage; everyone in the call sees the answer. */
+export async function askInThisCall(q: string) {
+  const l = live.value;
+  const me = S.me.value ? S.nameOf(S.me.value.uid) : "Someone";
+  q = q.trim().slice(0, 300);
+  if (!l || !q) return;
+  const send = (d: unknown) => {
+    for (const p of peers.values()) if (p.open) p.send(d);
+  };
+  show({ claude: { q, a: "", by: me, thinking: true } });
+  send({ claude: { thinking: true, q, by: me } });
+  try {
+    const a = await S.askInCall(l.conv, q, lines.slice(-200), [me, ...[...peers.values()].map((p) => p.name)]);
+    lines.push({ who: me, text: `(to Claude) ${q}`, t: Date.now() }, { who: "Claude", text: a, t: Date.now() });
+    show({ claude: { q, a, by: me } });
+    send({ claude: { q, a, by: me } });
+  } catch (e) {
+    show({ claude: { q, a: `Couldn't answer: ${String(e).slice(0, 200)}`, by: me } });
+    send({ claude: { cancel: true } });
+  }
+}
+
 async function onDirect(id: string, p: Peer, data: Record<string, unknown>) {
   const pc = p.pc;
+  if (onExtras(p, data)) return show();
   if (typeof data.hello === "string") {
     p.name = data.hello.slice(0, 40) || "Guest";
     if (typeof data.w === "string" && /^[a-z2-7]{6,16}$/.test(data.w)) p.w = data.w;
@@ -471,6 +539,7 @@ export function leave(all: boolean, tell: boolean) {
     for (const id of [...peers.keys()]) dropPeer(id, false);
     for (const id of [...pending.keys()]) dropPending(id);
     seen.clear();
+    lines.length = 0;
     live.value?.local?.getTracks().forEach((t) => t.stop());
     live.value = null;
     if (tell) c.onLeft(all);

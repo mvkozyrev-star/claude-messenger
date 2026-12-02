@@ -49,15 +49,41 @@
 
 <main id="stage" class="stage" hidden>
   <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+  <p id="flags" class="flags" role="status" aria-live="polite" hidden></p>
   <div id="tiles" class="tiles"></div>
+  <div id="captions" class="captions" aria-live="off" hidden></div>
+  <form id="askForm" class="panel" hidden>
+    <label>Ask Claude <input id="askQ" maxlength="300" autocomplete="off" placeholder="e.g. What have we decided so far?"></label>
+    <div class="row"><button class="primary">Ask</button><button type="button" id="askCancel">Cancel</button></div>
+    <p id="askNote" class="muted small"></p>
+  </form>
+  <form id="recForm" class="panel" hidden>
+    <strong>Record this call</strong>
+    <p class="muted small">Everyone in the call sees that it's recording, and who started it.</p>
+    <div class="row">
+      <label class="check"><input type="radio" name="recKind" id="recVideo" checked> Video of this call</label>
+      <label class="check"><input type="radio" name="recKind" id="recAudio"> Sound only</label>
+    </div>
+    <label class="check"><input type="radio" name="recWhere" id="recLocal" checked> Save on my computer</label>
+    <label class="check"><input type="radio" name="recWhere" id="recChat"> Share in the chat (stored in Claude)</label>
+    <p id="recChatNote" class="muted small"></p>
+    <label class="check"><input type="checkbox" id="recTx" checked> Keep a transcript with it (turns on 📝 Transcript)</label>
+    <label class="check"><input type="checkbox" id="recSum"> When I stop, Claude posts a summary of the transcript in the chat</label>
+    <div class="row"><button class="primary">Start recording</button><button type="button" id="recCancel">Cancel</button></div>
+    <p id="recNote" class="err small"></p>
+  </form>
   <nav class="controls" aria-label="Call controls">
     <button id="mic" aria-pressed="true">🎙 Mute</button>
     <button id="cam" aria-pressed="true">📷 Camera off</button>
     <button id="screen">🖥 Share screen</button>
+    <button id="tx" aria-pressed="false" title="Writes down what everyone says, for everyone in the call (and for Claude). Each browser writes down its own person's voice.">📝 Transcript</button>
+    <button id="askBtn">✨ Ask Claude</button>
+    <button id="rec">⏺ Record</button>
     <button id="leave" class="danger">End call</button>
   </nav>
 </main>
 <script src="call.js"></script>
+<script src="extras.js"></script>
 <script src="relays.js"></script>
 <script src="tabhint.js"></script>
 </body>

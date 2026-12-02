@@ -16,6 +16,9 @@ import * as S from "./store";
 import { inQuiet } from "./notify";
 import { startRingtone, stopRingtone } from "./ringtone";
 import { onCall } from "./status";
+import { cleanLines, transcriptText } from "./ask";
+import { sendFile, MAX_RELAYED } from "./files";
+import { MAX_FILE } from "./model";
 import { inAppActive, inAppCalls, inAppIn, joinInApp, leave as leaveInApp, setInAppOff } from "./incall";
 
 /** The call page's address, set at build time. Empty: calls are off. */
@@ -661,7 +664,7 @@ S.newMsgHooks.push((conv, m, text) => {
 // ---- carrying setup between call pages ---------------------------------------
 
 interface FromPage {
-  mc: "ready" | "signal" | "bye" | "joined" | "gone";
+  mc: "ready" | "signal" | "bye" | "joined" | "gone" | "ask" | "rec" | "sum";
   tag?: string;
   data?: unknown;
   /** With "gone": the mark of the person whose call page left. */
@@ -712,9 +715,21 @@ window.addEventListener("message", (e: MessageEvent) => {
   if (m.mc === "ready") {
     const secret = secretOfTag.get(m.tag);
     if (secret) setCallState(secret, "open");
-    src.postMessage({ mc: "ready", name: S.me.value ? S.nameOf(S.me.value.uid) : "" }, CALL_ORIGIN);
+    const conv = secret ? S.convs.value[chatOfCall.get(secret) ?? ""] : undefined;
+    src.postMessage(
+      {
+        mc: "ready",
+        name: S.me.value ? S.nameOf(S.me.value.uid) : "",
+        // What this Messenger can do for the call: ask Claude, and keep recordings in the chat (largest part).
+        claude: !!conv?.claude,
+        ask: !!conv && S.canAsk(),
+        store: !!conv && S.myRole.value !== "reader" ? (S.me.value?.canStore ? MAX_FILE : MAX_RELAYED) : 0,
+      },
+      CALL_ORIGIN,
+    );
     return;
   }
+  if (m.mc === "ask" || m.mc === "rec" || m.mc === "sum") return void fromCallPage(m.tag, src, m as unknown as Record<string, unknown>);
   if (m.mc === "signal" && typeof m.data === "string" && m.data.length <= MAX_SIGNAL) {
     const room = S.platform()?.caps.room;
     if (!room) return void src.postMessage({ mc: "error", text: "Messenger isn't connected right now." }, CALL_ORIGIN);
@@ -723,6 +738,46 @@ window.addEventListener("message", (e: MessageEvent) => {
     });
   }
 });
+
+/** The call page asks Messenger for Claude, or hands it a recording: only for the chat this call belongs to. */
+async function fromCallPage(tag: string, src: Window, m: Record<string, unknown>) {
+  const secret = secretOfTag.get(tag);
+  const conv = secret ? chatOfCall.get(secret) : undefined;
+  const id = typeof m.id === "string" ? m.id.slice(0, 40) : "";
+  const answer = (x: Record<string, unknown>) => src.postMessage({ ...x, id }, CALL_ORIGIN);
+  if (!conv || !S.convs.value[conv]) return answer({ mc: m.mc === "ask" ? "answer" : "stored", err: "RoomTalk doesn't know this call's chat any more." });
+  if (m.mc === "ask") {
+    const q = typeof m.q === "string" ? m.q.trim().slice(0, 300) : "";
+    if (!q) return;
+    const people = Array.isArray(m.people) ? m.people.filter((x): x is string => typeof x === "string").slice(0, 12) : [];
+    try {
+      answer({ mc: "answer", text: await S.askInCall(conv, q, cleanLines(m.lines), people) });
+    } catch (e) {
+      answer({ mc: "answer", err: String(e) });
+    }
+    return;
+  }
+  if (m.mc === "sum") {
+    const ok = await S.summarizeCall(conv, cleanLines(m.lines, 24000)).catch(() => false);
+    return answer({ mc: "stored", what: "summary", ok });
+  }
+  // A recording part or the transcript: shared in the chat like a file from the 📎 button.
+  if (S.myRole.value === "reader") return answer({ mc: "stored", err: "You're read-only in RoomTalk, so recordings can't be shared from here." });
+  const name = typeof m.name === "string" ? m.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").trim().slice(0, 120) : "";
+  let blob: Blob | null = m.blob instanceof Blob ? m.blob : null;
+  if (!blob && Array.isArray(m.lines)) blob = new Blob([transcriptText(typeof m.title === "string" ? m.title.slice(0, 120) : "Call transcript", cleanLines(m.lines, 1_000_000))], { type: "text/plain" });
+  if (!name || !blob) return;
+  const limit = S.me.value?.canStore ? MAX_FILE : MAX_RELAYED;
+  if (blob.size > limit) return answer({ mc: "stored", err: `Too big for the chat (${Math.round(blob.size / 1048576)} MB; the limit here is ${Math.round(limit / 1048576)} MB).` });
+  // A recording with sound only is still a WebM file: Claude's file storage takes it as video/webm.
+  const type = /\.webm$/i.test(name) ? "video/webm" : /\.txt$/i.test(name) ? "text/plain" : blob.type;
+  try {
+    await sendFile(conv, new File([blob], name, { type }));
+    answer({ mc: "stored", name, ok: true });
+  } catch {
+    answer({ mc: "stored", name, err: "RoomTalk couldn't share it in the chat." });
+  }
+}
 
 /** Whether this window is a tab we opened (window.open or the rel=opener link). */
 function openedByLink(src: Window): boolean {

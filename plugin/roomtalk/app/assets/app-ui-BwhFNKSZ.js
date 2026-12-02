@@ -1,5 +1,5 @@
-import { $ as addMembers, $n as findLinks, $t as post, A as personCallClicked, At as leave, B as customName, Bn as toTokens, Bt as names, C as callLinked, Ct as encrypts, D as endLink, Dn as callsClaude, Dt as install, E as endCall, En as MODES, Et as givenName, F as myStatus, Ft as mentionsOf, G as setCustomRingtone, Gn as isEmpty, Gt as openClaudeChat, H as playChime, Hn as mentionName, Ht as notice, I as setStatusChoice, It as messagesOf, J as soundBlocked, Jn as CARD_KINDS, Jt as outbox, K as setMsgSound, Kn as matches, Kt as openConv, L as statusChoice, Lt as myConvs, M as ringing, Mt as loadHistory, N as stopRinging, Nt as markRead, O as inCall, Ot as installState, P as STATUS_LABEL, Pt as me, Q as setInAppOff, Qn as classifyLink, Qt as platform, R as statusOf, Rn as activeQuery, Rt as myRole, S as callLine, St as enableNotifications, T as callsIn, Tt as focusMsg, U as previewRingtone, Un as a, Ut as notifyPrefs, V as msgSound, Vn as Markdown, Vt as newerVersion, W as ringChoice, Wn as fold, Wt as notifyState, X as inAppOff, Xn as REACTIONS, Xt as people, Y as inAppCalls, Yn as MAX_TEXT, Yt as peers, Z as inAppPossible, Zn as ROLES, Zt as plainText, _ as Phone, _n as unreadOf, _t as deleteMsg, a as openPicture, an as retry, ar as y, at as canDeleteGroup, b as callClicked, bt as dmIdWith, c as download, cn as setChatMode, cr as d, ct as carried, d as isPreviewable, dn as setQuiet, dt as claudeChat, en as reactionsOf, er as createPlatform, f as loadFile, fn as setRole, ft as convTitle, g as InCall, gn as typing, gt as deleteGroup, h as uploads, hn as toggleReact, ht as current, i as Viewer, in as renameGroup, it as canAsk, j as popCall, jt as loadAllHistory, k as joinLink, kt as isOwnerUid, ln as setClaude, lr as w, lt as catchUp, mn as toast, mt as createGroup, n as contacts, nn as relayOnline, nt as asking, on as roleOf, or as A, ot as canRemove, p as sendFile, pn as start, pt as convs, q as setRingChoice, qn as parseQuery, qt as openDm, r as removeContact, rn as removeMember, rt as badgeUnread, s as dismissUpload, sn as searchQ, sr as T, st as canRenameGroup, t as addContact, tn as ready, tt as askAboutMsg, u as fmtSize, un as setNick, ur as $, ut as chatMode, v as CALL_URL, vn as updateTray, vt as dictation, w as callTarget, x as callEvent, xt as editMsg, y as answerRing, yn as missingKeys, yt as discard, z as clearCustomRingtone, zn as fromTokens, zt as nameOf } from "./app-core-BjiZ7YaH.js";
-import { a as addEvent, c as hasConnectors, d as plain, f as prefill, h as startAction, i as actionOpen, l as inputOf, m as sendMail, n as CALENDAR, o as addresses, p as runTool, r as MAIL, s as describe, t as AdminPanel, u as listConnectors } from "./app-features-B03sqmO8.js";
+import { $ as addMembers, $n as REACTIONS, $t as plainText, A as loadFile, An as callsClaude, At as isOwnerUid, B as customName, Bt as myRole, C as stopRinging, Ct as enableNotifications, Dt as givenName, E as download, Et as focusMsg, F as myStatus, Ft as markRead, G as setCustomRingtone, Gn as mentionName, Gt as notifyPrefs, H as playChime, Hn as fromTokens, Ht as names, I as setStatusChoice, It as me, J as soundBlocked, Jn as isEmpty, Jt as openConv, K as setMsgSound, Kn as a, Kt as notifyState, L as statusChoice, Lt as mentionsOf, Mt as leave, N as uploads, Nt as loadAllHistory, O as fmtSize, Ot as install, P as STATUS_LABEL, Pt as loadHistory, Q as setInAppOff, Qn as MAX_TEXT, Qt as people, R as statusOf, Rt as messagesOf, S as ringing, Sn as missingKeys, St as editMsg, T as dismissUpload, U as previewRingtone, Un as toTokens, Ut as newerVersion, V as msgSound, Vn as activeQuery, Vt as nameOf, W as ringChoice, Wn as Markdown, Wt as notice, X as inAppOff, Xn as parseQuery, Xt as outbox, Y as inAppCalls, Yn as matches, Yt as openDm, Z as inAppPossible, Zn as CARD_KINDS, Zt as peers, _ as endLink, _n as toast, _t as deleteGroup, a as openPicture, an as relayOnline, at as canAsk, b as personCallClicked, bn as unreadOf, bt as discard, c as CALL_URL, cn as retry, cr as y, ct as canRenameGroup, d as callEvent, dn as setChatMode, dr as d, dt as chatMode, en as platform, er as ROLES, f as callLine, fn as setClaude, fr as w, ft as claudeChat, g as endCall, gn as start, gt as current, h as callsIn, hn as setRole, ht as createGroup, i as Viewer, in as receiptOf, it as badgeUnread, j as sendFile, jt as isSoloClaude, k as isPreviewable, kn as MODES, kt as installState, l as answerRing, ln as roleOf, lr as A, lt as carried, m as callTarget, mn as setQuiet, mt as convs, n as contacts, nn as reactionsOf, nr as findLinks, nt as askClaude, o as InCall, on as removeMember, ot as canDeleteGroup, p as callLinked, pn as setNick, pr as $, pt as convTitle, q as setRingChoice, qn as fold, qt as openClaudeChat, r as removeContact, rn as ready, rr as createPlatform, rt as asking, s as Phone, sn as renameGroup, st as canRemove, t as addContact, tn as post, tr as classifyLink, tt as askAboutMsg, u as callClicked, un as searchQ, ur as T, ut as catchUp, v as inCall, vn as toggleReact, vt as deleteMsg, wt as encrypts, x as popCall, xn as updateTray, xt as dmIdWith, y as joinLink, yn as typing, yt as dictation, z as clearCustomRingtone, zt as myConvs } from "./app-core-DAnFSrpC.js";
+import { a as addEvent, c as hasConnectors, d as plain, f as prefill, h as startAction, i as actionOpen, l as inputOf, m as sendMail, n as CALENDAR, o as addresses, p as runTool, r as MAIL, s as describe, t as AdminPanel, u as listConnectors } from "./app-features-DOgHaiRB.js";
 // src/platform/runtime.ts
 var CAP_NAMES = [
 	"db",
@@ -198,7 +198,7 @@ function Sidebar() {
 							/* @__PURE__ */ a("span", {
 								class: "version",
 								title: "This page's version of RoomTalk",
-								children: ["v", 55]
+								children: ["v", 56]
 							})
 						]
 					}),
@@ -2379,7 +2379,7 @@ function ConvView({ conv }) {
 						children: "✨ Catch me up"
 					}),
 					canAsk() && myRole.value !== "reader" && conv.id !== claudeChat.value?.id && conv.members.includes(me.value?.uid ?? "") && /* @__PURE__ */ a("button", {
-						title: conv.claude ? "Claude answers every message here, using the sender's Claude usage. Take Claude out; @Claude still works." : "Claude will answer every message here, from each sender's device and Claude usage. For one question, type @Claude instead.",
+						title: conv.claude ? "Claude is in this chat but stays quiet until someone asks: the ✨ Ask Claude button or @Claude. Take Claude out; @Claude still works." : "Claude joins this chat and stays quiet until someone asks it (✨ Ask Claude beside Send, or @Claude). Each answer uses the asker's Claude usage.",
 						onClick: () => setClaude(conv.id, !conv.claude),
 						children: conv.claude ? "✨ Remove Claude" : "✨ Add Claude"
 					}),
@@ -2485,7 +2485,8 @@ function ConvView({ conv }) {
 				conv: conv.id,
 				members: conv.members,
 				group: conv.kind === "group",
-				onSend: (t, c) => post(conv.id, t, void 0, c)
+				onSend: (t, c) => post(conv.id, t, void 0, c),
+				onAsk: askHere(conv) ? (t) => askClaude(conv.id, t) : void 0
 			}),
 			showMembers && /* @__PURE__ */ a(Members, {
 				conv,
@@ -2640,6 +2641,10 @@ function MsgBody({ conv, m, grouped = false, editing, setEditing, replies, onThr
 					m.ed && !m.del && /* @__PURE__ */ a("span", {
 						class: "muted small",
 						children: "(edited)"
+					}),
+					mine && !m.ai && !m.del && /* @__PURE__ */ a(Tick, {
+						conv,
+						m
 					}),
 					m.pending && !m.failed && /* @__PURE__ */ a("span", {
 						class: "muted small",
@@ -2956,7 +2961,8 @@ function ThreadPanel({ conv, parent, replies, editing, setEditing, onClose }) {
 				attachConv: conv.id,
 				members: conv.members,
 				group: conv.kind === "group",
-				onSend: (t, c) => post(conv.id, t, parent.id, c)
+				onSend: (t, c) => post(conv.id, t, parent.id, c),
+				onAsk: askHere(conv) ? (t) => askClaude(conv.id, t, parent.id) : void 0
 			})
 		]
 	});
@@ -3151,7 +3157,37 @@ function LinkCardView({ c, by, t }) {
 		]
 	});
 }
-function Composer({ conv, attachConv, members = [], group = false, initial = "", onSend, onCancel }) {
+/** Sending, sent, delivered or read: a mark on your own messages. */
+function Tick({ conv, m }) {
+	if (m.failed) return null;
+	if (m.pending) return /* @__PURE__ */ a("span", {
+		class: "tick wait",
+		title: "Sending: not saved yet",
+		"aria-label": "Sending",
+		children: "🕓"
+	});
+	const r = receiptOf(conv.id, m);
+	if (!r) return null;
+	const names = (us) => us.map((u) => nameOf(u)).join(", ");
+	const dm = conv.kind === "dm";
+	const title = r.state === "read" ? dm ? "Read" : `Read by everyone: ${names(r.read)}` : r.state === "delivered" ? dm ? "Delivered: on their device, not read yet" : [`Delivered to everyone`, r.read.length ? `read by ${names(r.read)}` : ""].filter(Boolean).join("; ") : dm ? "Sent: saved, not on their device yet" : [
+		"Sent",
+		r.read.length ? `read by ${names(r.read)}` : "",
+		r.got.length ? `delivered to ${names(r.got)}` : "",
+		`not yet: ${names(r.not)}`
+	].filter(Boolean).join("; ");
+	return /* @__PURE__ */ a("span", {
+		class: `tick ${r.state}`,
+		title,
+		"aria-label": r.state === "read" ? "Read" : r.state === "delivered" ? "Delivered" : "Sent",
+		children: r.state === "sent" ? "✓" : "✓✓"
+	});
+}
+/** Show the Ask Claude button: Claude was added to this chat (your own Claude chat asks on every message anyway). */
+function askHere(conv) {
+	return !!conv.claude && !isSoloClaude(conv.id) && canAsk() && myRole.value !== "reader";
+}
+function Composer({ conv, attachConv, members = [], group = false, initial = "", onSend, onAsk, onCancel }) {
 	const [card, setCard] = d(null);
 	const [cardOpen, setCardOpen] = d(false);
 	const [skipped, setSkipped] = d([]);
@@ -3190,6 +3226,14 @@ function Composer({ conv, attachConv, members = [], group = false, initial = "",
 		if (!text.trim()) return;
 		const t = toTokens(text, people, group);
 		onSend(t, card && t.includes(card.url) ? card : void 0);
+		setText("");
+		save("");
+		setCard(null);
+		setCardOpen(false);
+	};
+	const ask = () => {
+		if (!text.trim() || !onAsk) return;
+		onAsk(toTokens(text, people, group));
 		setText("");
 		save("");
 		setCard(null);
@@ -3367,6 +3411,13 @@ function Composer({ conv, attachConv, members = [], group = false, initial = "",
 			onCancel && /* @__PURE__ */ a("button", {
 				onClick: onCancel,
 				children: "Cancel"
+			}),
+			onAsk && /* @__PURE__ */ a("button", {
+				class: "ask-btn",
+				onClick: ask,
+				disabled: !text.trim(),
+				title: "Send this as a question for Claude. Everyone sees it, and Claude answers with one message, reading the last few messages. It uses your Claude usage.",
+				children: "✨ Ask Claude"
 			}),
 			/* @__PURE__ */ a("button", {
 				class: "primary",
@@ -3764,7 +3815,7 @@ function Members({ conv, onClose, startDeleting }) {
 						}),
 						/* @__PURE__ */ a("span", {
 							class: "muted small",
-							children: "answers every message"
+							children: "answers only when asked"
 						}),
 						myRole.value !== "reader" && /* @__PURE__ */ a("button", {
 							class: "link small",
@@ -3785,7 +3836,7 @@ function Members({ conv, onClose, startDeleting }) {
 					" ",
 					/* @__PURE__ */ a("span", {
 						class: "muted",
-						children: "It answers every message, using the sender's Claude usage."
+						children: "It stays quiet until someone asks it, and uses the asker's Claude usage."
 					})
 				]
 			}),
