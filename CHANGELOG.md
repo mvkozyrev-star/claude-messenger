@@ -1,5 +1,14 @@
 # Changelog
 
+## Version 62 (2026-12-03)
+
+- Better call recordings. The first real recording (12 s, two people) was a 1920x910 picture of the whole browser tab at 15 frames a second and about 1 Mbit/s: soft, jerky, with the page's notices, captions and buttons in it, two 640x360 cameras stretched up, and no length in the file, so players showed no duration and couldn't jump around.
+- Video is now drawn from everyone's tile into one 1280x720 picture at 30 frames a second and 4 Mbit/s: each camera fills its tile, a shared screen or an upright phone is shown whole, names are on the tiles, someone with the camera off shows as their initials, and your own camera isn't mirrored. No buttons, notices or captions, and no "pick a tab" window: Record starts at once. A worker's timer draws the frames, so it keeps going when the call's tab is in the background.
+- Sound is recorded at 128 kbit/s (was 48).
+- The saved `.webm` now has its length written in (`webmWithDuration` in `extras.js`).
+- Cameras film at up to 1280x720 (was 640x360). Between two people the video goes out full size at up to 1.8 Mbit/s; up to four people it is sent at most 360 tall and above that 240 tall, as before. This sharpens the call itself as well as the recording.
+- The call page's cache name is `roomtalk-call-v5`. `call/call.js` changes only the camera size and the video tiers.
+
 ## Version 61 (2026-12-03)
 
 - New built-in ringtone for incoming calls: a breathy, metallic wheeze that rises and falls four times, grows louder as it arrives and lands on a low thud, with a long echo, then repeats. The old one was a filter sweeping over a hum and nobody recognized it.

@@ -7,10 +7,13 @@
 // on and can stop writing down their own voice. Nothing is stored unless a
 // recording keeps the transcript.
 //
-// Recording. The person who starts it picks video (this call's tab, as they see
-// it) or sound only. The file, and the transcript if one was kept, are saved on
-// their computer. Everyone in the call sees that it is recording and who started
-// it.
+// Recording. The person who starts it picks video or sound only. Video is drawn
+// from everyone's camera (or shared screen) into one 1280x720 picture with names,
+// without the page's buttons and notices, at 30 frames a second; nothing has to be
+// picked. Sound is everyone's voice mixed into one track. The file, and the
+// transcript if one was kept, are saved on their computer, with its length written
+// in so players can show it and jump around. Everyone in the call sees that it is
+// recording and who started it.
 //
 // Both work the same wherever the call page was opened from (RoomTalk in a
 // browser, or the Claude desktop app): nothing here needs RoomTalk behind the
@@ -273,7 +276,7 @@ const runHooks = (name, ...args) => {
     const f = $("recForm");
     f.hidden = !f.hidden;
     if (!window.MediaRecorder) $("recNote").textContent = "This browser can't record.";
-    if (!navigator.mediaDevices.getDisplayMedia) {
+    if (!HTMLCanvasElement.prototype.captureStream) {
       $("recAudio").checked = true;
       $("recVideo").disabled = true;
     }
@@ -294,10 +297,10 @@ const runHooks = (name, ...args) => {
     let display = null;
     if (opts.kind === "video") {
       try {
-        // The person picks what to record; this call's own tab is offered first.
-        display = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include" });
-      } catch {
-        $("recNote").textContent = "Recording didn't start: no window or tab was picked.";
+        display = composer();
+      } catch (err) {
+        console.warn("recording video", err);
+        $("recNote").textContent = "This browser can't record video of the call; try Sound only.";
         return;
       }
     }
@@ -327,7 +330,6 @@ const runHooks = (name, ...args) => {
       mr: null,
     };
     recording = r;
-    if (display) display.getVideoTracks()[0].onended = () => recording === r && stopRecording();
     if (opts.transcript && !txBy) setTranscript(true, me.name, true);
     $("recForm").hidden = true;
     $("recNote").textContent = "";
@@ -340,15 +342,19 @@ const runHooks = (name, ...args) => {
   function record(r) {
     const mr = new MediaRecorder(r.stream, {
       mimeType: r.type,
-      audioBitsPerSecond: 48_000,
-      ...(r.opts.kind === "video" ? { videoBitsPerSecond: 2_000_000 } : {}),
+      audioBitsPerSecond: 128_000,
+      ...(r.opts.kind === "video" ? { videoBitsPerSecond: 4_000_000 } : {}),
     });
     const chunks = [];
     mr.ondataavailable = (e) => {
       if (e.data && e.data.size) chunks.push(e.data);
     };
-    mr.onstop = () => finish(r, new Blob(chunks, { type: r.type.split(";")[0] }));
+    mr.onstop = async () => {
+      const blob = new Blob(chunks, { type: r.type.split(";")[0] });
+      finish(r, await webmWithDuration(blob, (r.stoppedAt || Date.now()) - r.recStart).catch(() => blob));
+    };
     mr.start(1000);
+    r.recStart = Date.now();
     r.mr = mr;
   }
 
@@ -356,12 +362,205 @@ const runHooks = (name, ...args) => {
     const r = recording;
     if (!r) return;
     recording = null;
+    r.stoppedAt = Date.now();
     if (r.mr && r.mr.state !== "inactive") r.mr.stop();
-    if (r.display) r.display.getTracks().forEach((t) => t.stop());
+    if (r.display) setTimeout(() => r.display.stop(), 500); // after the recorder has its last frames
     setTimeout(() => r.ctx.close().catch(() => {}), 3000);
     recBy = "";
     broadcast({ rec: { on: false, by: me.name } });
     showFlags();
+  }
+
+  // ---- the picture of the call ---------------------------------------------------------
+
+  const REC_W = 1280;
+  const REC_H = 720;
+  const REC_FPS = 30;
+
+  /**
+   * Draws everyone's tile into one picture, REC_FPS times a second, for the recording.
+   * Returns { getVideoTracks(), stop() }. A worker's timer drives it, because a page's
+   * own timers slow down to once a second when its tab is in the background.
+   */
+  function composer() {
+    const canvas = document.createElement("canvas");
+    canvas.width = REC_W;
+    canvas.height = REC_H;
+    const g = canvas.getContext("2d", { alpha: false });
+    const stream = canvas.captureStream(REC_FPS);
+    let worker = null;
+    let timer = null;
+    const tick = () => {
+      try {
+        draw(g);
+      } catch (err) {
+        console.warn("recording frame", err);
+      }
+    };
+    try {
+      const src = `const t = setInterval(() => postMessage(0), ${Math.round(1000 / REC_FPS)}); onmessage = () => clearInterval(t);`;
+      const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+      worker = new Worker(url);
+      URL.revokeObjectURL(url);
+      worker.onmessage = tick;
+    } catch {
+      timer = setInterval(tick, Math.round(1000 / REC_FPS));
+    }
+    tick();
+    return {
+      getVideoTracks: () => stream.getVideoTracks(),
+      stop() {
+        if (worker) worker.terminate();
+        if (timer) clearInterval(timer);
+        stream.getTracks().forEach((t) => t.stop());
+      },
+    };
+  }
+
+  /** Columns and rows for n tiles that make the biggest 16:9 tiles in the picture. */
+  function gridFor(n, W, H, gap) {
+    let best = { cols: 1, rows: 1, w: 0, h: 0 };
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols);
+      let w = (W - gap * (cols + 1)) / cols;
+      let h = (H - gap * (rows + 1)) / rows;
+      if (w / h > 16 / 9) w = (h * 16) / 9;
+      else h = (w * 9) / 16;
+      if (w * h > best.w * best.h) best = { cols, rows, w, h };
+    }
+    return best;
+  }
+
+  function hasPicture(el, v) {
+    if (!v || v.readyState < 2 || !v.videoWidth || !v.videoHeight) return false;
+    if (el.classList.contains("me")) {
+      if (me.screen) return true;
+      return !!(me.stream && me.stream.getVideoTracks().some((t) => t.enabled && t.readyState === "live"));
+    }
+    const st = el.querySelector(".state");
+    return !(st && st.textContent.trim());
+  }
+
+  function draw(g) {
+    const W = REC_W;
+    const H = REC_H;
+    const gap = 8;
+    g.fillStyle = "#0b1114";
+    g.fillRect(0, 0, W, H);
+    const tiles = [...document.querySelectorAll("#tiles .tile")];
+    if (!tiles.length) return;
+    const { cols, rows, w, h } = gridFor(tiles.length, W, H, gap);
+    const top = (H - rows * h - (rows - 1) * gap) / 2;
+    tiles.forEach((el, i) => {
+      const row = Math.floor(i / cols);
+      // The last row, if shorter, is centred.
+      const inRow = row === rows - 1 ? tiles.length - row * cols : cols;
+      const left = (W - inRow * w - (inRow - 1) * gap) / 2;
+      const x = left + (i % cols) * (w + gap);
+      const y = top + row * (h + gap);
+      const v = el.querySelector("video");
+      const name = ((el.querySelector(".label") || {}).textContent || "").replace(/ \(you\)$/, "");
+      g.save();
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x, y, w, h, 10);
+      else g.rect(x, y, w, h);
+      g.clip();
+      g.fillStyle = "#1b2428";
+      g.fillRect(x, y, w, h);
+      if (hasPicture(el, v)) {
+        const vr = v.videoWidth / v.videoHeight;
+        const tr = w / h;
+        // A camera fills its tile; a shared screen or an upright phone is shown whole.
+        const cover = Math.abs(Math.log(vr / tr)) < 0.25;
+        let dw = w;
+        let dh = h;
+        if (cover ? vr > tr : vr < tr) dw = h * vr;
+        else dh = w / vr;
+        g.drawImage(v, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+      } else {
+        const r = Math.min(w, h) * 0.16;
+        g.fillStyle = "#1f6a8a";
+        g.beginPath();
+        g.arc(x + w / 2, y + h / 2, r, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#fff";
+        g.font = `600 ${Math.round(r * 0.8)}px system-ui, sans-serif`;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join("") || "?";
+        g.fillText(initials, x + w / 2, y + h / 2);
+      }
+      if (name) {
+        const fs = Math.max(13, Math.round(h * 0.055));
+        g.font = `${fs}px system-ui, sans-serif`;
+        g.textAlign = "left";
+        g.textBaseline = "middle";
+        const tw = g.measureText(name).width;
+        g.fillStyle = "rgba(0,0,0,.55)";
+        g.fillRect(x + 8, y + h - fs * 1.6 - 8, tw + fs, fs * 1.6);
+        g.fillStyle = "#fff";
+        g.fillText(name, x + 8 + fs / 2, y + h - fs * 0.8 - 8);
+      }
+      g.restore();
+    });
+  }
+
+  /**
+   * A browser's recorder doesn't write the file's length, so players show no length
+   * and can't jump around. This writes it into the file's Info part.
+   */
+  async function webmWithDuration(blob, ms) {
+    if (!(ms > 0)) return blob;
+    const head = new Uint8Array(await blob.slice(0, 8192).arrayBuffer());
+    const vint = (p) => {
+      const b = head[p];
+      let len = 1;
+      while (len <= 8 && !(b & (0x80 >> (len - 1)))) len++;
+      if (len > 8 || p + len > head.length) return null;
+      let value = b & ((0x80 >> (len - 1)) - 1);
+      let all = value === (0x80 >> (len - 1)) - 1;
+      for (let i = 1; i < len; i++) {
+        value = value * 256 + head[p + i];
+        if (head[p + i] !== 0xff) all = false;
+      }
+      return { value, len, unknown: all };
+    };
+    const idLen = (p) => {
+      const b = head[p];
+      return b & 0x80 ? 1 : b & 0x40 ? 2 : b & 0x20 ? 3 : b & 0x10 ? 4 : 0;
+    };
+    let at = -1;
+    for (let i = 0; i + 4 < head.length; i++)
+      if (head[i] === 0x15 && head[i + 1] === 0x49 && head[i + 2] === 0xa9 && head[i + 3] === 0x66) {
+        at = i;
+        break;
+      }
+    if (at < 0) return blob;
+    const size = vint(at + 4);
+    if (!size || size.unknown) return blob;
+    const start = at + 4 + size.len;
+    const end = start + size.value;
+    if (end > head.length) return blob;
+    let scale = 1_000_000;
+    for (let p = start; p < end; ) {
+      const il = idLen(p);
+      if (!il) return blob;
+      const id = head.slice(p, p + il).reduce((a, b) => a * 256 + b, 0);
+      const s = vint(p + il);
+      if (!s) return blob;
+      const body = p + il + s.len;
+      if (id === 0x4489) return blob; // it already has one
+      if (id === 0x2ad7b1) scale = head.slice(body, body + s.value).reduce((a, b) => a * 256 + b, 0) || scale;
+      p = body + s.value;
+    }
+    const dur = new Uint8Array(11);
+    dur.set([0x44, 0x89, 0x88]);
+    new DataView(dur.buffer).setFloat64(3, (ms * 1_000_000) / scale);
+    const newSize = size.value + dur.length;
+    const sizeBytes = new Uint8Array(8);
+    sizeBytes[0] = 0x01;
+    for (let i = 7, v = newSize; i > 0; i--, v = Math.floor(v / 256)) sizeBytes[i] = v % 256;
+    return new Blob([head.slice(0, at + 4), sizeBytes, head.slice(start, end), dur, blob.slice(end)], { type: blob.type });
   }
 
   function saveHere(name, blob) {
@@ -445,6 +644,8 @@ const runHooks = (name, ...args) => {
   window.__callExtras = {
     lines: () => lines.slice(),
     state: () => ({ tx: txBy, mine: txMine, rec: recBy, recording: !!recording }),
+    webmWithDuration,
+    gridFor,
     hear: (text) => {
       const t = Date.now();
       addLine(me.name, text, t);
