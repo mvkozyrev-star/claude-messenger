@@ -825,7 +825,13 @@ function PictureSettings({ onClose }: { onClose: () => void }) {
   const claude = S.myClaudePhoto.value;
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const check = () => {
+    setChecking(true);
+    void S.refreshMyPhoto().finally(() => setChecking(false));
+  };
+  useEffect(check, []);
   const choose = async (f: File | undefined) => {
     if (!f) return;
     setErr("");
@@ -852,7 +858,9 @@ function PictureSettings({ onClose }: { onClose: () => void }) {
                 ? "You're using your Claude profile photo."
                 : uid && S.names.value[uid]?.photo
                   ? "You see your Claude photo, but RoomTalk couldn't copy it to share, so others may see your initial. Choose a picture so everyone sees one."
-                  : "Your Claude account has no profile photo, so people see your initial. You can choose a picture instead.")}
+                  : checking
+                    ? "Checking your Claude profile photo…"
+                    : "Claude doesn't give RoomTalk a profile photo for you, so people see your initial. If you just added one in Claude, reload RoomTalk, or choose a picture here instead.")}
           </p>
         </div>
         <div class="row">
@@ -864,6 +872,11 @@ function PictureSettings({ onClose }: { onClose: () => void }) {
           <button class="primary" disabled={busy} onClick={() => file.current?.click()}>
             {busy ? "Preparing…" : "Choose a picture…"}
           </button>
+          {!claude && from !== "own" && from !== "off" && (
+            <button disabled={busy || checking} onClick={check}>
+              Check again
+            </button>
+          )}
           {from !== "off" && (p?.pic || claude) && (
             <button disabled={busy} onClick={() => S.setPicture("", "off")}>
               Show my initial instead
@@ -872,6 +885,7 @@ function PictureSettings({ onClose }: { onClose: () => void }) {
           <input ref={file} type="file" accept="image/*" hidden onChange={(e) => void choose((e.target as HTMLInputElement).files?.[0])} />
         </div>
         {err && <p class="error small">{err}</p>}
+        {!claude && S.myPhotoSeen.value && <p class="muted small">From Claude: {S.myPhotoSeen.value}</p>}
         <p class="muted small">Everyone in this RoomTalk sees this picture in chats and the sidebar, including people on other Claude accounts. A small square copy is kept with your name here.</p>
       </div>
     </Dialog>
