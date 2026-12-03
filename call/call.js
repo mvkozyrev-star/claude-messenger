@@ -1045,9 +1045,10 @@ function peopleCount() {
 // Each person sends their video to every other person, so the bigger the call,
 // the less each copy may use. Above VIDEO_MAX_PEOPLE cameras pause and sound stays.
 const TIERS = [
-  { upTo: 2, bitrate: 1_200_000, scale: 1, fps: 30 },
-  { upTo: 4, bitrate: 600_000, scale: 1, fps: 24 },
-  { upTo: VIDEO_MAX_PEOPLE, bitrate: 300_000, scale: 1.5, fps: 15 },
+  // Cameras film at up to 1280x720; each copy is sent at most `height` tall.
+  { upTo: 2, bitrate: 1_800_000, height: 720, fps: 30 },
+  { upTo: 4, bitrate: 600_000, height: 360, fps: 24 },
+  { upTo: VIDEO_MAX_PEOPLE, bitrate: 300_000, height: 240, fps: 15 },
 ];
 let adapting = false;
 const videoSender = (pc) => {
@@ -1075,13 +1076,15 @@ async function adaptVideo() {
       const cap = p.q && p.q.avail ? Math.max(120_000, Math.floor(p.q.avail * 0.85)) : tier.bitrate;
       if (cap < tier.bitrate) slow = true;
       const bitrate = Math.min(tier.bitrate, cap);
+      const tall = (s.track.getSettings && s.track.getSettings().height) || tier.height;
+      const scale = Math.max(1, Math.round((tall / tier.height) * 100) / 100);
       const params = s.getParameters();
       if (!params.encodings || !params.encodings.length) params.encodings = [{}];
       const e = params.encodings[0];
       // Change only on a real difference (bitrate by more than a tenth), so the encoder isn't reset every few seconds.
-      if (Math.abs((e.maxBitrate || 0) - bitrate) < bitrate * 0.1 && e.scaleResolutionDownBy === tier.scale && e.maxFramerate === tier.fps) continue;
+      if (Math.abs((e.maxBitrate || 0) - bitrate) < bitrate * 0.1 && e.scaleResolutionDownBy === scale && e.maxFramerate === tier.fps) continue;
       e.maxBitrate = bitrate;
-      e.scaleResolutionDownBy = tier.scale;
+      e.scaleResolutionDownBy = scale;
       e.maxFramerate = tier.fps;
       await s.setParameters(params).catch(() => {});
     }
@@ -1149,7 +1152,7 @@ setInterval(async () => {
 async function getMedia(video, audio) {
   if (!video && !audio) return null;
   try {
-    return await navigator.mediaDevices.getUserMedia({ audio, video: video ? { width: { ideal: 640 }, height: { ideal: 360 } } : false });
+    return await navigator.mediaDevices.getUserMedia({ audio, video: video ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false });
   } catch (err) {
     if (video && audio) {
       try {
