@@ -108,6 +108,7 @@ const runHooks = (name, ...args) => {
       parts.push(
         `📝 Transcript on, started by ${esc(txBy)}. ${txMine ? "Your words are written down for everyone in the call." : txOptOut ? "Your own voice isn't written down." : SR ? (micOn() ? "" : "Your microphone is off, so nothing of yours is written down.") : "This browser can't write down your voice (Chrome or Edge can); you still see the others'."}`,
       );
+    flags.innerHTML = parts.map((p) => `<span>${p}</span>`).join("");
     const txSpan = txBy ? flags.children[recBy ? 1 : 0] : null;
     if (txBy && txMine) {
       const b = document.createElement("button");
