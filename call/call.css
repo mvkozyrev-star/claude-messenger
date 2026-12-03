@@ -32,6 +32,9 @@ button[aria-pressed="false"] { opacity: 0.7; }
 .tile .label { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,.55); color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 13px; }
 .tile .state { position: absolute; inset: 0; display: grid; place-items: center; color: #e3eaed; text-align: center; padding: 16px; font-size: 14px; }
 .tile .state:empty { display: none; }
+.tile .pic { position: absolute; left: 50%; top: 50%; width: 32%; max-width: 160px; aspect-ratio: 1; transform: translate(-50%, -58%); border-radius: 50%; object-fit: cover; }
+.tile.cam-on .pic { display: none; }
+.tile.has-pic:not(.cam-on) .state { align-content: end; padding-bottom: 40px; }
 /* The controls stay on screen at the bottom, even when the tiles need scrolling. */
 .controls { position: sticky; bottom: 0; z-index: 1; background: var(--bg); display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 10px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-top: 1px solid var(--line); }
 .notice { margin: 8px max(8px, env(safe-area-inset-left)) 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--surface); }
