@@ -31,6 +31,9 @@ import {
   type Role,
   isRole,
   cleanNick,
+  cleanPic,
+  isPicFrom,
+  type PicFrom,
   cleanCard,
   type LinkCard,
   MAX_DEVICES,
@@ -119,7 +122,7 @@ export const convs = signal<Record<string, Conv>>({});
 export const buckets = signal<Record<string, Bucket>>({});
 export const people = signal<Record<string, Person>>({});
 export const names = signal<
-  Record<string, { name: string; guest: boolean; color?: string }>
+  Record<string, { name: string; guest: boolean; color?: string; photo?: string }>
 >({});
 export const peers = signal<PeerInfo[]>([]);
 export const live = signal<Record<string, LiveMsg>>({});
@@ -436,7 +439,7 @@ export async function start(p: Platform) {
 }
 
 /** This build's version. The store page records it in meta/app; older pages then offer a reload. */
-export const APP_VERSION = 63;
+export const APP_VERSION = 64;
 /** A newer version someone has opened, or 0. */
 export const newerVersion = signal(0);
 
@@ -582,12 +585,83 @@ function applyPeople(s: QuerySnap) {
       owner: v.owner === true,
       nick: cleanNick(v.nick) || undefined,
       self: cleanNick(v.self) || undefined,
+      pic: cleanPic(v.pic) || undefined,
+      picFrom: isPicFrom(v.picFrom) ? v.picFrom : undefined,
     };
   }
   people.value = next;
   void loadNames(Object.keys(next));
   settleOutbox();
   tellMyName();
+  void shareClaudePhoto();
+}
+
+// ---- pictures ------------------------------------------------------------
+
+/**
+ * The picture to show for someone: the one they shared in RoomTalk (seen the
+ * same by everyone), else their Claude photo where Claude shows it to this
+ * viewer, else "" (the initial is drawn).
+ */
+export function picOf(uid: string | null | undefined): string {
+  if (!uid) return "";
+  const p = people.value[uid];
+  if (p?.picFrom === "off") return "";
+  return p?.pic || names.value[uid]?.photo || "";
+}
+
+/** This viewer's own Claude photo, made small enough to share, or "" when Claude has none. */
+export const myClaudePhoto = signal<string>("");
+let photoTried = "";
+/**
+ * By default your Claude photo is shared with everyone in this RoomTalk, so
+ * people on other Claude accounts (who Claude shows only your initial) see it
+ * too. Not when you chose your own picture or turned pictures off.
+ */
+async function shareClaudePhoto() {
+  const uid = me.value?.uid;
+  const url = uid && names.value[uid]?.photo;
+  if (!uid || !url || !people.value[uid]) return;
+  if (photoTried !== url) {
+    photoTried = url;
+    myClaudePhoto.value = await smallPicture(url).catch(() => "");
+  }
+  const mine = myClaudePhoto.value;
+  const p = people.value[uid]!;
+  if (!mine || (p.picFrom && p.picFrom !== "claude")) return;
+  // Another device may have shared its own copy; replace it only if this device sent the last one.
+  if (p.pic && p.pic !== lsGet<string>(k("picSent"), "")) return;
+  if (p.pic === mine) return;
+  setPicture(mine, "claude");
+}
+
+/** Share a picture (or none, with "off") with everyone in this RoomTalk. */
+export function setPicture(pic: string, from: PicFrom) {
+  const clean = from === "off" ? "" : cleanPic(pic);
+  if (from !== "off" && !clean) return;
+  lsSet(k("picSent"), clean);
+  submit({ type: "pic", id: ulid(), pic: clean, from });
+}
+
+/** Load an image (a URL or a picked file) as a square JPEG small enough to share. */
+export async function smallPicture(src: string | Blob): Promise<string> {
+  const blob = typeof src === "string" ? await (await fetch(src)).blob() : src;
+  if (!blob.type.startsWith("image/")) throw new Error("not a picture");
+  const bmp = await createImageBitmap(blob);
+  const side = Math.min(bmp.width, bmp.height);
+  for (const [px, q] of [[72, 0.85], [64, 0.8], [64, 0.65], [56, 0.6], [48, 0.55], [40, 0.5]] as const) {
+    const c = document.createElement("canvas");
+    c.width = c.height = px;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, px, px);
+    g.imageSmoothingQuality = "high";
+    g.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, px, px);
+    const out = c.toDataURL("image/jpeg", q);
+    if (cleanPic(out)) return bmp.close(), out;
+  }
+  bmp.close();
+  throw new Error("picture too large");
 }
 
 /**
@@ -684,13 +758,20 @@ async function loadNames(ids: string[]) {
       .catch(() => ({}) as Record<string, never>);
     const add: Record<
       string,
-      { name: string; guest: boolean; color?: string }
+      { name: string; guest: boolean; color?: string; photo?: string }
     > = {};
     for (const [id, pr] of Object.entries(ps))
-      add[id] = { name: pr.name, guest: pr.guest, color: pr.color };
+      add[id] = {
+        name: pr.name,
+        guest: pr.guest,
+        color: pr.color,
+        // Claude gives a drawn initial as a data: URL when there is no photo; RoomTalk draws its own.
+        photo: pr.avatarUrl && !pr.avatarUrl.startsWith("data:") ? pr.avatarUrl : undefined,
+      };
     names.value = { ...names.value, ...add };
   }
   tellMyName();
+  void shareClaudePhoto();
 }
 
 // ---- room ----------------------------------------------------------------
@@ -890,6 +971,7 @@ function settleOutbox() {
         r.kind === "dm" ? dmId(r.members[0] ?? "", r.members[1] ?? "") : r.id
       ];
     if (r.type === "hello") return r.name ? people.value[uid]?.self !== cleanNick(r.name) : !people.value[uid];
+    if (r.type === "pic") return (people.value[uid]?.pic ?? "") !== r.pic || (people.value[uid]?.picFrom ?? "claude") !== r.from;
     if (r.type === "nick") return (people.value[r.uid]?.nick ?? "") !== cleanNick(r.name);
     if (r.type === "delconv") return !!convs.value[r.conv];
     if (r.type === "claude") return !!convs.value[r.conv] && !!convs.value[r.conv]?.claude !== r.on;
@@ -1624,6 +1706,18 @@ async function handle(req: Req, by: string, guest: boolean): Promise<string | un
         });
         break;
       }
+      case "pic": {
+        const pic = req.from === "off" ? "" : cleanPic(req.pic);
+        if (req.from !== "off" && !pic) throw "that picture can't be shared";
+        const ref = db.doc(`people/${by}`);
+        await queue.run(ref.path, async () => {
+          const s = await ref.get();
+          if (!s.exists) throw "no such person";
+          const v = s.data() ?? {};
+          if (v.pic !== pic || v.picFrom !== req.from) await ref.update({ pic, picFrom: req.from });
+        });
+        break;
+      }
       case "nick": {
         if (req.uid !== by && role !== "admin") throw "only an admin can rename other people";
         const nick = cleanNick(req.name);
@@ -1965,6 +2059,8 @@ async function touchPerson(db: DB, uid: string) {
     if (isRole(prev?.role)) next.role = prev.role;
     if (cleanNick(prev?.nick)) next.nick = cleanNick(prev?.nick);
     if (cleanNick(prev?.self)) next.self = cleanNick(prev?.self);
+    if (cleanPic(prev?.pic)) next.pic = cleanPic(prev?.pic);
+    if (isPicFrom(prev?.picFrom)) next.picFrom = prev.picFrom;
     if (prev?.owner || (uid === me.value?.uid && me.value?.isOwner)) next.owner = true;
     await ref.set(next);
   });

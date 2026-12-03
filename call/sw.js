@@ -1,7 +1,7 @@
 // Service worker for the installed call app. It keeps the page's three files so the
 // window opens fast, and always asks the network first so a new version shows at once.
 // It never touches calls: audio, video and setup don't go through it.
-const CACHE = "roomtalk-call-v6";
+const CACHE = "roomtalk-call-v7";
 const FILES = ["./", "index.html", "call.js", "extras.js", "phone.js", "call.css", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {

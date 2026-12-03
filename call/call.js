@@ -238,7 +238,12 @@ async function unseal(s) {
 
 // ---- state ------------------------------------------------------------------------
 
-const me = { id: randomId(12), name: "", stream: null, screen: null, joined: false };
+const me = { id: randomId(12), name: "", pic: "", stream: null, screen: null, joined: false };
+
+/** A profile picture from Messenger or a peer: a small base64 image data: URL, or "". */
+function cleanPic(v) {
+  return typeof v === "string" && v.length <= 4000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v) ? v : "";
+}
 /** True while the call is too big for cameras: video stays off, sound goes on (see adaptVideo). */
 let camsPaused = false;
 /** peer id -> {pc, dc, name, tile, polite, makingOffer, ignoreOffer, open, send} */
@@ -354,6 +359,7 @@ window.addEventListener("message", (e) => {
     MSG_ORIGIN = e.origin;
     // Messenger knows who you are; a name typed here earlier is only a fallback.
     if (typeof m.name === "string" && m.name && !me.joined) $("name").value = m.name.slice(0, 40);
+    if (!me.joined) me.pic = cleanPic(m.pic);
     addRelays(m.turn);
   } else if (m.mc === "error") {
     // Messenger can't carry it (for example at Commenter access); the relays still do.
@@ -756,9 +762,29 @@ function tile(id, name, mine) {
   label.textContent = mine ? `${name} (you)` : name;
   const st = document.createElement("div");
   st.className = "state";
-  el.append(v, st, label);
+  // Their profile picture, shown while their camera is off.
+  const pic = document.createElement("img");
+  pic.className = "pic";
+  pic.alt = "";
+  pic.hidden = true;
+  el.append(v, pic, st, label);
   $("tiles").append(el);
-  return { el, video: v, state: st, label };
+  const t = { el, video: v, state: st, label, pic };
+  if (mine) setTilePic(t, me.pic);
+  return t;
+}
+
+function setTilePic(t, src) {
+  const clean = cleanPic(src);
+  if (clean) t.pic.src = clean;
+  else t.pic.removeAttribute("src");
+  t.pic.hidden = !clean;
+  t.el.classList.toggle("has-pic", !!clean);
+}
+
+/** Whether a tile shows a camera; when not, its picture shows. */
+function setCamOn(el, on) {
+  el.classList.toggle("cam-on", !!on);
 }
 
 function showVideoState(p) {
@@ -766,6 +792,7 @@ function showVideoState(p) {
   const v = p.remote.getVideoTracks().find((t) => t.readyState === "live" && !t.muted);
   const a = p.remote.getAudioTracks().find((t) => t.readyState === "live" && !t.muted);
   p.tile.state.textContent = p.blocked ? "Click to hear them" : v ? "" : a ? "Camera off" : p.open ? "Camera and microphone off" : "Connecting…";
+  setCamOn(p.tile.el, !!v);
 }
 
 /** Start their sound and video; a browser that wants a click first gets one on the tile. */
@@ -910,7 +937,7 @@ function attachChannel(id, pc, dc) {
     if (p.open) return;
     p.open = true;
     stopRingback();
-    p.send({ hello: me.name, w: mark });
+    p.send(me.pic ? { hello: me.name, w: mark, pic: me.pic } : { hello: me.name, w: mark });
     // Tracks the first offer didn't carry (an older call page on the other side) go now, over the data channel.
     for (const kind of ["audio", "video"]) {
       const t = myTrack(kind);
@@ -943,6 +970,7 @@ async function onDirect(id, p, data) {
   if (typeof data.hello === "string") {
     p.name = data.hello.slice(0, 40) || "Guest";
     p.tile.label.textContent = p.name;
+    setTilePic(p.tile, data.pic);
     if (typeof data.w === "string" && /^[a-z2-7]{6,16}$/.test(data.w)) p.w = data.w;
     return;
   }
@@ -1178,6 +1206,8 @@ function showMediaButtons() {
   $("mic").setAttribute("aria-pressed", String(mic));
   $("mic").textContent = mic ? "🎙 Mute" : "🔇 Unmute";
   $("cam").setAttribute("aria-pressed", String(cam));
+  const mine = document.querySelector(".tile.me");
+  if (mine) setCamOn(mine, cam || !!me.screen);
   $("cam").textContent = cam ? "📷 Camera off" : "📷 Camera on";
 }
 
@@ -1265,6 +1295,7 @@ $("screen").onclick = async () => {
   track.onended = stopScreen;
   await swapVideo(myTrack("video"));
   $("screen").textContent = "🖥 Stop sharing";
+  showMediaButtons();
 };
 async function stopScreen() {
   if (!me.screen) return;
@@ -1272,6 +1303,7 @@ async function stopScreen() {
   me.screen = null;
   await swapVideo(myTrack("video"));
   $("screen").textContent = "🖥 Share screen";
+  showMediaButtons();
 }
 async function swapVideo(track) {
   for (const p of peers.values()) {

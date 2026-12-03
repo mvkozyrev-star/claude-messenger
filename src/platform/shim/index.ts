@@ -3,6 +3,7 @@
 //   http://localhost:5173/?as=alice&level=owner
 //   http://localhost:5173/?as=bob&level=interact
 // level: view | interact | admin | owner. Names are made up; ids are u_<name>.
+// ?photo=alice,bob gives those people a made-up Claude profile photo (a same-origin blob: URL).
 
 import type { ClaudeRuntime, Peer, PeersChange, Profile, RoomMessage, Unsub, UploadResult } from "../runtime";
 import { CAPABILITIES, DB_RULES, allowed, type Level } from "../manifest";
@@ -24,11 +25,32 @@ function avatar(name: string, color: string): string {
   return "data:image/svg+xml," + encodeURIComponent(svg);
 }
 
+const photos = new Map<string, string>();
+/** A made-up photo for ?photo=: a gradient with a shape, as a PNG blob: URL. */
+async function fakePhoto(id: string): Promise<string> {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d")!;
+  const h = colorFor(id).match(/\d+/)?.[0] ?? "200";
+  const grad = g.createLinearGradient(0, 0, 256, 256);
+  grad.addColorStop(0, `hsl(${h} 70% 60%)`);
+  grad.addColorStop(1, `hsl(${(Number(h) + 120) % 360} 70% 35%)`);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  g.fillStyle = "#ffe0bd";
+  g.beginPath();
+  g.arc(128, 105, 55, 0, Math.PI * 2);
+  g.arc(128, 300, 110, 0, Math.PI * 2);
+  g.fill();
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
+  return blob ? URL.createObjectURL(blob) : "";
+}
+
 function profileOf(id: string, me: string | null): Profile {
   const raw = id.startsWith("u_") ? id.slice(2) : "";
   const name = /^[a-z]+$/.test(raw) ? titleCase(raw) : "";
   const color = colorFor(id);
-  return { id, name, avatarUrl: avatar(name || "?", color), color, isMe: id === me, guest: false };
+  return { id, name, avatarUrl: photos.get(id) || avatar(name || "?", color), color, isMe: id === me, guest: false };
 }
 
 const ACCEPTED = new Set([
@@ -45,6 +67,9 @@ export function createShim(search = location.search): ClaudeRuntime {
   const uid = `u_${name}`;
   const rank = LEVELS.indexOf(level);
   const nameless = new Set((q.get("nameless") ?? "").split(",").filter(Boolean).map((n) => `u_${n}`));
+  const photoReady = Promise.all(
+    (q.get("photo") ?? "").split(",").filter(Boolean).map(async (n) => photos.set(`u_${n}`, await fakePhoto(`u_${n}`))),
+  );
 
   const store = new SharedStore("cm-shim", true);
   const db = new ShimDb(store, { uid, level }, DB_RULES);
@@ -55,11 +80,12 @@ export function createShim(search = location.search): ClaudeRuntime {
     can: async (n: string) => (n === "data.write" ? allowed(DB_RULES, "x/y", "write", uid, level) : n === "assets.write" || n === "files.write" ? rank >= 2 : false),
     id: async () => uid,
     me: async () => {
+      await photoReady;
       const p = profileOf(uid, uid);
       return { id: uid, name: p.name, avatarUrl: p.avatarUrl, color: p.color, email: null, isOwner: level === "owner", canEdit: rank >= 2 };
     },
     // ?nameless=bob,carol: people whose profile only they themselves get (like some outside guests).
-    profiles: async (ids: readonly string[]) => Object.fromEntries([...new Set(ids)].filter((id) => id === uid || !nameless.has(id)).map((id) => [id, profileOf(id, uid)])),
+    profiles: async (ids: readonly string[]) => (await photoReady, Object.fromEntries([...new Set(ids)].filter((id) => id === uid || !nameless.has(id)).map((id) => [id, profileOf(id, uid)]))),
     search: async (s: string) =>
       PEOPLE.filter((p) => p.startsWith(s.toLowerCase())).slice(0, 8).map((p) => profileOf(`u_${p}`, uid)),
   };

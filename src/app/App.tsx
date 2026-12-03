@@ -103,9 +103,18 @@ export function App() {
 
 function Avatar({ uid, size = 28 }: { uid: string | null; size?: number }) {
   const n = S.names.value[uid ?? ""];
-  const label = (n?.name || "?").trim().slice(0, 1).toUpperCase();
+  const label = (n?.name || S.nameOf(uid) || "?").trim().slice(0, 1).toUpperCase();
+  const pic = S.picOf(uid);
+  const [broken, setBroken] = useState("");
+  const style = { width: `${size}px`, height: `${size}px`, background: n?.color || "var(--avatar)", fontSize: `${Math.max(10, Math.round(size * 0.42))}px` };
+  if (pic && broken !== pic)
+    return (
+      <span class="avatar" style={style} aria-hidden="true">
+        <img src={pic} alt="" width={size} height={size} draggable={false} onError={() => setBroken(pic)} />
+      </span>
+    );
   return (
-    <span class="avatar" style={{ width: `${size}px`, height: `${size}px`, background: n?.color || "var(--avatar)" }} aria-hidden="true">
+    <span class="avatar" style={style} aria-hidden="true">
       {label}
     </span>
   );
@@ -122,7 +131,7 @@ function StatusDot({ uid }: { uid: string }) {
 }
 
 function Sidebar() {
-  const [dialog, setDialog] = useState<null | "group" | "dm" | "invite" | "notify" | "admin">(null);
+  const [dialog, setDialog] = useState<null | "group" | "dm" | "invite" | "notify" | "admin" | "picture">(null);
   const reader = S.myRole.value === "reader";
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   // Paste or drop a claude.ai link anywhere outside a text box to share it.
@@ -228,6 +237,7 @@ function Sidebar() {
       {dialog === "dm" && <NewDm people={everyone} onClose={() => setDialog(null)} />}
       {dialog === "invite" && <Invite onClose={() => setDialog(null)} />}
       {dialog === "notify" && <NotifySettings onClose={() => setDialog(null)} />}
+      {dialog === "picture" && <PictureSettings onClose={() => setDialog(null)} />}
       {shareUrl !== null && <ShareLink start={shareUrl} onClose={() => setShareUrl(null)} />}
       {dialog === "admin" && (
         <Dialog title="Admin" onClose={() => setDialog(null)}>
@@ -803,6 +813,67 @@ function ShareLink({ start, onClose }: { start: string; onClose: () => void }) {
         </div>
         <p class="muted small">Tip: copy a link in Claude, then press Ctrl+V anywhere in Messenger (outside a text box), or drag a link onto it.</p>
       </form>
+    </Dialog>
+  );
+}
+
+/** Your picture: your Claude photo (the default), one you choose, or just your initial. */
+function PictureSettings({ onClose }: { onClose: () => void }) {
+  const uid = S.me.value?.uid ?? null;
+  const p = uid ? S.people.value[uid] : undefined;
+  const from = p?.picFrom ?? (p?.pic ? "claude" : undefined);
+  const claude = S.myClaudePhoto.value;
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const choose = async (f: File | undefined) => {
+    if (!f) return;
+    setErr("");
+    setBusy(true);
+    try {
+      S.setPicture(await S.smallPicture(f), "own");
+    } catch {
+      setErr("That file couldn't be used as a picture. Try a JPEG or PNG photo.");
+    } finally {
+      setBusy(false);
+      if (file.current) file.current.value = "";
+    }
+  };
+  return (
+    <Dialog title="Profile picture" onClose={onClose}>
+      <div class="picture-settings">
+        <div class="row">
+          <Avatar uid={uid} size={72} />
+          <p class="muted small grow">
+            {from === "own" && "You're using a picture you chose."}
+            {from === "off" && "Pictures are off: people see your initial."}
+            {(from === "claude" || from === undefined) &&
+              (claude
+                ? "You're using your Claude profile photo."
+                : uid && S.names.value[uid]?.photo
+                  ? "You see your Claude photo, but RoomTalk couldn't copy it to share, so others may see your initial. Choose a picture so everyone sees one."
+                  : "Your Claude account has no profile photo, so people see your initial. You can choose a picture instead.")}
+          </p>
+        </div>
+        <div class="row">
+          {claude && from !== "claude" && (
+            <button disabled={busy} onClick={() => S.setPicture(claude, "claude")}>
+              Use my Claude photo
+            </button>
+          )}
+          <button class="primary" disabled={busy} onClick={() => file.current?.click()}>
+            {busy ? "Preparing…" : "Choose a picture…"}
+          </button>
+          {from !== "off" && (p?.pic || claude) && (
+            <button disabled={busy} onClick={() => S.setPicture("", "off")}>
+              Show my initial instead
+            </button>
+          )}
+          <input ref={file} type="file" accept="image/*" hidden onChange={(e) => void choose((e.target as HTMLInputElement).files?.[0])} />
+        </div>
+        {err && <p class="error small">{err}</p>}
+        <p class="muted small">Everyone in this RoomTalk sees this picture in chats and the sidebar, including people on other Claude accounts. A small square copy is kept with your name here.</p>
+      </div>
     </Dialog>
   );
 }
@@ -1457,7 +1528,7 @@ function Fold({ id, title, count, unread, open, extra, children }: { id: string;
 }
 
 /** The gear at the bottom of the sidebar: Notifications, and Admin for admins. */
-function SettingsMenu({ onPick }: { onPick: (d: "notify" | "admin") => void }) {
+function SettingsMenu({ onPick }: { onPick: (d: "notify" | "admin" | "picture") => void }) {
   const [at, setAt] = useState<{ bottom: number; left: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -1484,7 +1555,7 @@ function SettingsMenu({ onPick }: { onPick: (d: "notify" | "admin") => void }) {
     // Above the gear, kept inside the window.
     setAt({ bottom: window.innerHeight - r.top + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 240)) });
   };
-  const pick = (d: "notify" | "admin") => (close(), onPick(d));
+  const pick = (d: "notify" | "admin" | "picture") => (close(), onPick(d));
   return (
     <>
       <button ref={btn} class="side-gear" title="Settings" aria-label="Settings" aria-haspopup="menu" aria-expanded={!!at} onClick={open}>
@@ -1493,6 +1564,9 @@ function SettingsMenu({ onPick }: { onPick: (d: "notify" | "admin") => void }) {
       {at && (
         <div ref={box} class="menu" role="menu" style={{ bottom: `${at.bottom}px`, left: `${at.left}px` }}>
           <div class="menu-head">Settings</div>
+          <button role="menuitem" onClick={() => pick("picture")}>
+            Profile picture
+          </button>
           <button role="menuitem" onClick={() => pick("notify")}>
             Notifications
           </button>

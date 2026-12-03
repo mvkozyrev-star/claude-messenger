@@ -682,6 +682,9 @@ window.addEventListener("message", (e: MessageEvent) => {
       {
         mc: "ready",
         name: S.me.value ? S.nameOf(S.me.value.uid) : "",
+        // Your picture, for your tile while your camera is off. A photo Claude serves
+        // from this page's own address can't be read by the call page, so only a shared copy goes.
+        pic: S.me.value ? sharedPic(S.me.value.uid) : "",
       },
       CALL_ORIGIN,
     );
@@ -695,6 +698,11 @@ window.addEventListener("message", (e: MessageEvent) => {
     });
   }
 });
+
+function sharedPic(uid: string): string {
+  const p = S.people.value[uid];
+  return p?.picFrom === "off" ? "" : p?.pic || "";
+}
 
 /** Whether this window is a tab we opened (window.open or the rel=opener link). */
 function openedByLink(src: Window): boolean {

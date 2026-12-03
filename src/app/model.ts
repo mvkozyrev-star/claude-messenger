@@ -190,6 +190,21 @@ export interface Person {
   nick?: string;
   /** The name the person's own page knows them by, for when Claude gives others none. */
   self?: string;
+  /** Their picture, shared by their own page: a small JPEG as a data: URL. */
+  pic?: string;
+  /** Where that picture came from: their Claude photo, one they chose, or none on purpose. */
+  picFrom?: PicFrom;
+}
+export type PicFrom = "claude" | "own" | "off";
+/** A shared picture must fit in one room message (4 KiB) with the rest of the request. */
+export const MAX_PIC = 3000;
+const PIC_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+/** A picture as stored: a small base64 image data: URL, or "" for none. */
+export function cleanPic(v: unknown): string {
+  return typeof v === "string" && v.length <= MAX_PIC && PIC_RE.test(v) ? v : "";
+}
+export function isPicFrom(v: unknown): v is PicFrom {
+  return v === "claude" || v === "own" || v === "off";
 }
 export const MAX_NICK = 40;
 /** A display name as stored: one line of plain text. */
@@ -212,6 +227,7 @@ export type Req =
   | { type: "addm"; id: string; conv: string; members: string[] }
   | { type: "leave"; id: string; conv: string }
   | { type: "hello"; id: string; name?: string }
+  | { type: "pic"; id: string; pic: string; from: PicFrom }
   | { type: "role"; id: string; uid: string; role: Role }
   | { type: "nick"; id: string; uid: string; name: string }
   | { type: "delconv"; id: string; conv: string }
@@ -297,6 +313,8 @@ export function parseReq(v: unknown): Req | null {
       return isId(r.conv) ? (r as unknown as Req) : null;
     case "hello":
       return r.name === undefined || str("name", MAX_NICK) ? (r as unknown as Req) : null;
+    case "pic":
+      return isPicFrom(r.from) && typeof r.pic === "string" && (r.pic === "" || cleanPic(r.pic) === r.pic) && (r.from === "off") === (r.pic === "") ? (r as unknown as Req) : null;
     case "nick":
       return typeof r.uid === "string" && UID_RE.test(r.uid) && str("name", MAX_NICK) ? (r as unknown as Req) : null;
     case "delconv":

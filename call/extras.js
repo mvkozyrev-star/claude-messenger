@@ -436,6 +436,11 @@ const runHooks = (name, ...args) => {
     return best;
   }
 
+  function picReady(el) {
+    const img = el.querySelector("img.pic");
+    return !!(img && !img.hidden && img.complete && img.naturalWidth);
+  }
+
   function hasPicture(el, v) {
     if (!v || v.readyState < 2 || !v.videoWidth || !v.videoHeight) return false;
     if (el.classList.contains("me")) {
@@ -482,6 +487,15 @@ const runHooks = (name, ...args) => {
         if (cover ? vr > tr : vr < tr) dw = h * vr;
         else dh = w / vr;
         g.drawImage(v, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+      } else if (picReady(el)) {
+        // Their profile picture, as on screen.
+        const r = Math.min(w, h) * 0.18;
+        g.save();
+        g.beginPath();
+        g.arc(x + w / 2, y + h / 2, r, 0, Math.PI * 2);
+        g.clip();
+        g.drawImage(el.querySelector("img.pic"), x + w / 2 - r, y + h / 2 - r, r * 2, r * 2);
+        g.restore();
       } else {
         const r = Math.min(w, h) * 0.16;
         g.fillStyle = "#1f6a8a";

@@ -1,5 +1,13 @@
 # Changelog
 
+## Version 64 (2026-12-03)
+
+- Profile pictures. Avatars in chats, the sidebar and Settings now show a picture instead of only an initial on a coloured circle. The initial is still drawn for anyone without a picture.
+- By default RoomTalk uses your Claude account photo (Claude gives it to the page through `user.me()` / `profiles()` as `avatarUrl`; a drawn-initials `data:` URL means there is none). Claude shows that photo only to you and to people in the same organization, so RoomTalk also shares a small square copy (a JPEG of at most 72x72 and 3,000 characters, small enough for one room message) with everyone in this RoomTalk. People on other Claude accounts then see it too.
+- New Settings → Profile picture: use your Claude photo, choose your own picture (centre-cropped to a square), or show your initial instead. The choice is stored with you in `people/<you>` (`pic`, `picFrom`), so it is the same on every device and in the desktop app. Another device never overwrites a picture it didn't send.
+- Calls: while your camera is off, your tile shows your picture instead of a blank dark tile, for you and for everyone else in the call, and recordings draw it in place of the initials. RoomTalk passes the shared copy to the call page, which sends it to the others with its hello. The call page's cache name is `roomtalk-call-v7`.
+- New request type `pic` (checked by `parseReq`; only small base64 JPEG/PNG/WebP `data:` URLs are kept). The dev shim takes `?photo=alice,bob` to give people a made-up Claude photo.
+
 ## Version 63 (2026-12-03)
 
 - Fixed: someone who joined a call with the camera or microphone off couldn't turn it on later. The page only asked the browser for the devices ticked in the lobby, and the Mute and Camera buttons stayed greyed out when there was no track to switch on.
