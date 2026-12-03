@@ -2944,9 +2944,9 @@ function watchVersion(db) {
 	const ref = db.doc("meta/app");
 	const take = (v) => {
 		const n = Number(v?.v ?? 0) || 0;
-		if (n > 60) newerVersion.value = n;
-		else if (n < 60 && me.value?.canStore) ref.set({
-			v: 60,
+		if (n > 61) newerVersion.value = n;
+		else if (n < 61 && me.value?.canStore) ref.set({
+			v: 61,
 			at: Date.now()
 		}).catch(() => {});
 	};
@@ -4849,6 +4849,257 @@ function install() {
 function dmIdWith(other) {
 	return dmId(me.value?.uid ?? "", other);
 }
+// src/app/ringsynth.ts
+var DEFAULT_RING = {
+	cycle: 1.6,
+	cycles: 4,
+	base: 150,
+	rise: 1.8,
+	peakAt: .42,
+	clash: .35,
+	scrape: .45,
+	tone: .5,
+	breath: .8,
+	wet: .6,
+	thud: true,
+	gap: .9,
+	grow: .12
+};
+/** A small seeded random generator (mulberry32). */
+function rng(seed) {
+	let s = seed >>> 0;
+	return () => {
+		s = s + 1831565813 >>> 0;
+		let t = s;
+		t = Math.imul(t ^ t >>> 15, t | 1);
+		t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+		return ((t ^ t >>> 14) >>> 0) / 4294967296;
+	};
+}
+var smooth = (x) => x * x * (3 - 2 * x);
+/** Pitch multiplier and loudness at position u (0..1) within one cycle. */
+function contour(u, set) {
+	const p = set.peakAt;
+	let m, a;
+	if (u < p) {
+		const x = smooth(u / p);
+		m = .93 + (set.rise - .93) * x;
+		a = .3 + .7 * x;
+	} else {
+		const x = smooth((u - p) / (1 - p));
+		m = set.rise + (.93 - set.rise) * x;
+		a = 1 - .62 * x;
+	}
+	return {
+		m,
+		a
+	};
+}
+/**
+* Render one loop of the ringtone at sampleRate. The loop is seamless: the echo
+* from the end of one loop carries into the start of the next.
+*/
+function renderRing(sampleRate, set = DEFAULT_RING) {
+	const sr = sampleRate;
+	const toneLen = set.cycle * set.cycles;
+	const loopLen = toneLen + (set.thud ? .7 : 0) + set.gap;
+	const N = Math.round(loopLen * sr);
+	const dry = new Float32Array(N);
+	const rand = rng(7);
+	const NP = 22;
+	const B = .0035;
+	const ratios = [];
+	for (let n = 1; n <= NP; n++) ratios.push(n * Math.sqrt(1 + B * n * n) * (1 + (rand() - .5) * .006));
+	const voices = [
+		{
+			mul: 1,
+			amp: 1
+		},
+		{
+			mul: 1.414,
+			amp: set.clash
+		},
+		{
+			mul: .5,
+			amp: .35
+		}
+	].filter((v) => v.amp > 0);
+	const phases = voices.map(() => ratios.map(() => rand() * Math.PI * 2));
+	const rough = voices.map(() => ratios.map(() => ({
+		v: 0,
+		w: 0
+	})));
+	const roughK = 1 - Math.exp(-2 * Math.PI * 18 / sr);
+	const nyq = sr * .45;
+	const combLen = Math.ceil(sr / 30) + 4;
+	const comb = new Float32Array(combLen);
+	let ci = 0;
+	let nlp = 0;
+	let nhp = 0;
+	let cdamp = 0;
+	const bands = [{
+		mul: 1,
+		q: .16,
+		lo: 0,
+		bp: 0,
+		f: 0
+	}, {
+		mul: 2.4,
+		q: .22,
+		lo: 0,
+		bp: 0,
+		f: 0
+	}];
+	const BLK = 32;
+	const gains = voices.map(() => new Float32Array(NP));
+	const steps = voices.map(() => new Float32Array(NP));
+	let m = 1;
+	let a = 0;
+	let f0 = set.base;
+	for (let i = 0; i < N; i++) {
+		const t = i / sr;
+		if (t >= toneLen) break;
+		if (i % BLK === 0) {
+			const u = t % set.cycle / set.cycle;
+			({m, a} = contour(u, set));
+			f0 = set.base * m;
+			const fc = set.base * 4.1 * Math.pow(m, 1.7);
+			for (const b of bands) b.f = 2 * Math.sin(Math.PI * Math.min(fc * b.mul, sr * .2) / sr);
+			for (let vi = 0; vi < voices.length; vi++) {
+				const v = voices[vi];
+				const rr = rough[vi];
+				for (let k = 0; k < NP; k++) {
+					const f = f0 * v.mul * ratios[k];
+					const r = rr[k];
+					r.v += roughK * BLK * (rand() * 2 - 1 - r.v);
+					r.w += roughK * BLK * (r.v - r.w);
+					if (f > nyq) {
+						gains[vi][k] = 0;
+						continue;
+					}
+					const lg = Math.log2(f / fc);
+					const w = Math.exp(-.5 * lg * lg) + .12;
+					gains[vi][k] = v.amp * w * Math.max(0, 1 + 3 * r.w) / Math.sqrt(k + 1);
+					steps[vi][k] = 2 * Math.PI * f / sr;
+				}
+			}
+		}
+		let s = 0;
+		for (let vi = 0; vi < voices.length; vi++) {
+			const ph = phases[vi];
+			const gv = gains[vi];
+			const st = steps[vi];
+			for (let k = 0; k < NP; k++) {
+				if (gv[k] === 0) continue;
+				ph[k] += st[k];
+				if (ph[k] > 6.283185307) ph[k] -= 6.283185307;
+				s += gv[k] * Math.sin(ph[k]);
+			}
+		}
+		const wn = rand() * 2 - 1;
+		nlp += .25 * (wn - nlp);
+		nhp += .02 * (nlp - nhp);
+		const grit = (nlp - nhp) * (rand() < .5 ? 1 : .2);
+		const d = sr / f0;
+		let rp = ci - d;
+		while (rp < 0) rp += combLen;
+		const i0 = Math.floor(rp);
+		const fr = rp - i0;
+		const delayed = comb[i0 % combLen] * (1 - fr) + comb[(i0 + 1) % combLen] * fr;
+		cdamp += .55 * (delayed - cdamp);
+		const cy = grit * .3 + .975 * cdamp;
+		comb[ci] = cy;
+		ci = (ci + 1) % combLen;
+		let br = 0;
+		const bn = rand() * 2 - 1;
+		for (const b of bands) {
+			const hi = bn - b.lo - b.q * b.bp;
+			b.bp += b.f * hi;
+			b.lo += b.f * b.bp;
+			br += b.bp * b.q;
+		}
+		s = s * .3 * set.tone + cy * set.scrape * .6 + br * set.breath * 2.2;
+		s += .18 * a * Math.sin(2 * Math.PI * set.base * .5 * t);
+		const tail = Math.min(1, (toneLen - t) / .25, t / .15);
+		const near = Math.pow(set.grow, 1 - t / toneLen);
+		dry[i] = s * a * tail * near;
+	}
+	if (set.thud) {
+		const t0 = toneLen - .08;
+		let ph = 0;
+		let lp = 0;
+		for (let i = Math.round(t0 * sr); i < N; i++) {
+			const t = i / sr - t0;
+			const f = 38 + 60 * Math.exp(-t * 9);
+			ph += 2 * Math.PI * f / sr;
+			const env = Math.min(1, t / .006) * Math.exp(-t * 5.5);
+			lp += .08 * (rand() * 2 - 1 - lp);
+			dry[i] += env * (1.1 * Math.sin(ph) + 1.6 * lp * Math.exp(-t * 18));
+		}
+	}
+	const out = new Float32Array(N);
+	const sc = sr / 44100;
+	const combs = [
+		1557,
+		1617,
+		1491,
+		1422,
+		1277,
+		1356,
+		1188,
+		1116
+	].map((n) => ({
+		b: new Float32Array(Math.round(n * sc * 1.6)),
+		i: 0,
+		lp: 0
+	}));
+	const alls = [
+		556,
+		441,
+		341,
+		225
+	].map((n) => ({
+		b: new Float32Array(Math.round(n * sc)),
+		i: 0
+	}));
+	const echo = new Float32Array(Math.round(.21 * sr));
+	let ei = 0;
+	let elp = 0;
+	const room = .86;
+	const damp = .35;
+	for (let pass = 0; pass < 3; pass++) for (let i = 0; i < N; i++) {
+		const x = dry[i];
+		const e = echo[ei];
+		elp += .5 * (e - elp);
+		echo[ei] = x + elp * .45;
+		ei = (ei + 1) % echo.length;
+		const xin = (x + e * .6) * .03;
+		let r = 0;
+		for (const c of combs) {
+			const y = c.b[c.i];
+			c.lp = y * .65 + c.lp * damp;
+			c.b[c.i] = xin + c.lp * room;
+			c.i = (c.i + 1) % c.b.length;
+			r += y;
+		}
+		for (const ap of alls) {
+			const y = ap.b[ap.i];
+			ap.b[ap.i] = r + y * .5;
+			ap.i = (ap.i + 1) % ap.b.length;
+			r = y - r;
+		}
+		if (pass === 2) out[i] = x * (1 - set.wet * .5) + (e * .5 + r) * set.wet * 1.4;
+	}
+	let peak = 0;
+	for (let i = 0; i < N; i++) {
+		const y = Math.tanh(out[i] * 1.3);
+		out[i] = y;
+		peak = Math.max(peak, Math.abs(y));
+	}
+	const g = peak > 0 ? .89 / peak : 1;
+	for (let i = 0; i < N; i++) out[i] *= g;
+	return out;
+}
 // src/app/ringtone.ts
 var CHOICE_KEY = "cm.ringtone";
 var DB_NAME = "cm-ringtone";
@@ -4899,7 +5150,6 @@ addEventListener("pointerdown", unlock, true);
 addEventListener("keydown", unlock, true);
 var playing = false;
 var stopFns = [];
-var loopT = 0;
 /** Start ringing (no-op when the ringtone is off). */
 function startRingtone() {
 	if (ringChoice.value === "off") return;
@@ -4910,7 +5160,6 @@ function startRingtone() {
 function stopRingtone() {
 	playing = false;
 	soundBlocked.value = false;
-	clearTimeout(loopT);
 	for (const f of stopFns.splice(0)) try {
 		f();
 	} catch {}
@@ -4932,106 +5181,32 @@ async function play() {
 	}
 	if (playing) builtinLoop(a);
 }
-function loopBuffer(a, buf) {
+function loopBuffer(a, buf, level = .8) {
 	const src = a.createBufferSource();
 	src.buffer = buf;
 	src.loop = true;
 	const g = a.createGain();
-	g.gain.value = .8;
+	g.gain.value = level;
 	src.connect(g).connect(a.destination);
 	src.start();
 	stopFns.push(() => src.stop());
 }
-/** One cycle of the built-in sound, about 3.2 s, then again while ringing. */
+var RING_RATE = 44100;
+var ringSamples = null;
+function builtinSamples() {
+	if (!ringSamples) ringSamples = renderRing(RING_RATE);
+	return ringSamples;
+}
+window.setTimeout(() => {
+	const idle = window.requestIdleCallback;
+	if (idle) idle(() => builtinSamples());
+	else builtinSamples();
+}, 4e3);
 function builtinLoop(a) {
-	const t = a.currentTime + .05;
-	const len = 3.2;
-	const out = a.createGain();
-	out.gain.value = .5;
-	out.connect(a.destination);
-	const bp = a.createBiquadFilter();
-	bp.type = "bandpass";
-	bp.Q.value = 9;
-	bp.frequency.setValueAtTime(260, t);
-	bp.frequency.exponentialRampToValueAtTime(1300, t + .8);
-	bp.frequency.exponentialRampToValueAtTime(300, t + 1.6);
-	bp.frequency.exponentialRampToValueAtTime(1500, t + 2.3);
-	bp.frequency.exponentialRampToValueAtTime(240, t + len);
-	const env = a.createGain();
-	env.gain.setValueAtTime(1e-4, t);
-	env.gain.exponentialRampToValueAtTime(.9, t + .35);
-	env.gain.setValueAtTime(.9, t + len - .5);
-	env.gain.exponentialRampToValueAtTime(1e-4, t + len);
-	const trem = a.createGain();
-	trem.gain.value = .7;
-	const lfo = a.createOscillator();
-	lfo.frequency.value = 5.5;
-	const lfoDepth = a.createGain();
-	lfoDepth.gain.value = .3;
-	lfo.connect(lfoDepth).connect(trem.gain);
-	const voices = [
-		70,
-		70.84,
-		105
-	].map((f) => {
-		const o = a.createOscillator();
-		o.type = "sawtooth";
-		o.frequency.setValueAtTime(f, t);
-		o.frequency.linearRampToValueAtTime(f * 1.06, t + .8);
-		o.frequency.linearRampToValueAtTime(f * .97, t + 1.6);
-		o.frequency.linearRampToValueAtTime(f * 1.08, t + 2.3);
-		o.frequency.linearRampToValueAtTime(f, t + len);
-		o.connect(bp);
-		return o;
-	});
-	bp.connect(trem).connect(env).connect(out);
-	const noise = a.createBufferSource();
-	const nb = a.createBuffer(1, Math.ceil(a.sampleRate * len), a.sampleRate);
-	const d = nb.getChannelData(0);
-	for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-	noise.buffer = nb;
-	const hp = a.createBiquadFilter();
-	hp.type = "bandpass";
-	hp.Q.value = 2;
-	hp.frequency.setValueAtTime(900, t);
-	hp.frequency.exponentialRampToValueAtTime(2600, t + .8);
-	hp.frequency.exponentialRampToValueAtTime(800, t + 1.6);
-	hp.frequency.exponentialRampToValueAtTime(3e3, t + 2.3);
-	hp.frequency.exponentialRampToValueAtTime(700, t + len);
-	const ng = a.createGain();
-	ng.gain.setValueAtTime(1e-4, t);
-	ng.gain.exponentialRampToValueAtTime(.25, t + .7);
-	ng.gain.exponentialRampToValueAtTime(.04, t + 1.5);
-	ng.gain.exponentialRampToValueAtTime(.28, t + 2.2);
-	ng.gain.exponentialRampToValueAtTime(1e-4, t + len);
-	noise.connect(hp).connect(ng).connect(out);
-	const thump = a.createOscillator();
-	thump.type = "sine";
-	thump.frequency.setValueAtTime(90, t);
-	thump.frequency.exponentialRampToValueAtTime(45, t + .4);
-	const tg = a.createGain();
-	tg.gain.setValueAtTime(1e-4, t);
-	tg.gain.exponentialRampToValueAtTime(.6, t + .03);
-	tg.gain.exponentialRampToValueAtTime(1e-4, t + .5);
-	thump.connect(tg).connect(out);
-	const all = [
-		...voices,
-		lfo,
-		noise,
-		thump
-	];
-	for (const n of all) n.start(t);
-	for (const n of all) n.stop(t + len + .05);
-	stopFns.push(() => {
-		out.gain.cancelScheduledValues(a.currentTime);
-		out.gain.setValueAtTime(0, a.currentTime);
-		for (const n of all) n.stop();
-	});
-	loopT = window.setTimeout(() => {
-		if (!playing) return;
-		stopFns = [];
-		builtinLoop(a);
-	}, 3600);
+	const data = builtinSamples();
+	const buf = a.createBuffer(1, data.length, RING_RATE);
+	buf.getChannelData(0).set(data);
+	loopBuffer(a, buf, .6);
 }
 var MSG_KEY = "cm.msgsound";
 /** Whether new messages play a short chime (on unless turned off on this device). */
@@ -5079,10 +5254,10 @@ function playChime(force = false) {
 		o.stop(t + d + .4);
 	});
 }
-/** Play the current choice for a few seconds (from a click in settings). */
+/** Play the current choice once through (from a click in settings). */
 function previewRingtone() {
 	startRingtone();
-	window.setTimeout(stopRingtone, 3600);
+	window.setTimeout(stopRingtone, 8200);
 }
 function idb() {
 	return new Promise((res) => {

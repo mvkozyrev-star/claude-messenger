@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 61 (2026-12-03)
+
+- New built-in ringtone for incoming calls: a breathy, metallic wheeze that rises and falls four times, grows louder as it arrives and lands on a low thud, with a long echo, then repeats. The old one was a filter sweeping over a hum and nobody recognized it.
+- How it's made: `src/app/ringsynth.ts` calculates every sample from scratch (layered metal-string tones, scraped noise through a tuned comb, noise through two moving resonances, a tape-style echo and a reverb), with a seeded random generator so it always sounds the same. No recording is sampled or embedded. It is about 8 s long, worked out once a few seconds after the app opens, and looped while a call rings. Browser and desktop app play the same samples.
+- `node scripts/ringtone-preview.mjs [folder] [loops]` writes the same sound to a WAV file for listening outside the app.
+- "Play it" in the ringtone settings now plays the whole sound once (about 8 s). Picking your own sound file or turning the ringtone off work as before.
+
 ## Version 60 (2026-12-02)
 
 - Deleted the unused in-window call mode: `src/app/incall.ts`, `InCallView.tsx`, the "Run calls in this app window" setting and their styles. It was an earlier attempt to run a call inside the installed app's own window; that window doesn't allow the camera or microphone, so the mode never switched on. Every call opens the call page, as before.

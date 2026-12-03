@@ -1,12 +1,14 @@
-// The sound of an incoming call. The built-in ringtone is made here with Web
-// Audio, an original sound: a slow, rising and falling wheezing groan over a
-// low hum, repeating while the call rings. Each person can instead pick a
+// The sound of an incoming call. The built-in ringtone is an original sound,
+// calculated from scratch in ringsynth.ts (no recording is sampled): a
+// breathy, metallic wheeze that rises and falls, grows louder as it arrives
+// and lands on a low thud, repeating while the call rings. Each person can instead pick a
 // sound file of their own, kept only in this browser (IndexedDB), or turn the
 // ringtone off. Browsers only play sound once the person has clicked or typed
 // in the page, so the page unlocks audio on the first click and the incoming
 // call banner says when it couldn't play.
 
 import { signal } from "@preact/signals";
+import { renderRing } from "./ringsynth";
 
 export type RingChoice = "builtin" | "custom" | "off";
 const CHOICE_KEY = "cm.ringtone";
@@ -66,7 +68,6 @@ addEventListener("keydown", unlock, true);
 
 let playing = false;
 let stopFns: (() => void)[] = [];
-let loopT = 0;
 
 /** Start ringing (no-op when the ringtone is off). */
 export function startRingtone() {
@@ -79,7 +80,6 @@ export function startRingtone() {
 export function stopRingtone() {
   playing = false;
   soundBlocked.value = false;
-  clearTimeout(loopT);
   for (const f of stopFns.splice(0)) {
     try {
       f();
@@ -105,106 +105,37 @@ async function play() {
   if (playing) builtinLoop(a);
 }
 
-function loopBuffer(a: AudioContext, buf: AudioBuffer) {
+function loopBuffer(a: AudioContext, buf: AudioBuffer, level = 0.8) {
   const src = a.createBufferSource();
   src.buffer = buf;
   src.loop = true;
   const g = a.createGain();
-  g.gain.value = 0.8;
+  g.gain.value = level;
   src.connect(g).connect(a.destination);
   src.start();
   stopFns.push(() => src.stop());
 }
 
-/** One cycle of the built-in sound, about 3.2 s, then again while ringing. */
+// The built-in sound is about 8 s of samples, worked out once. That takes about
+// half a second, so it is done shortly after the app opens rather than when a
+// call arrives.
+const RING_RATE = 44100;
+let ringSamples: Float32Array | null = null;
+function builtinSamples(): Float32Array {
+  if (!ringSamples) ringSamples = renderRing(RING_RATE);
+  return ringSamples;
+}
+window.setTimeout(() => {
+  const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
+  if (idle) idle(() => builtinSamples());
+  else builtinSamples();
+}, 4000);
+
 function builtinLoop(a: AudioContext) {
-  const t = a.currentTime + 0.05;
-  const len = 3.2;
-  const out = a.createGain();
-  out.gain.value = 0.5;
-  out.connect(a.destination);
-
-  // The groan: two detuned sawtooth voices through a resonant band-pass whose
-  // centre sweeps up and back down twice, with a slow tremolo.
-  const bp = a.createBiquadFilter();
-  bp.type = "bandpass";
-  bp.Q.value = 9;
-  bp.frequency.setValueAtTime(260, t);
-  bp.frequency.exponentialRampToValueAtTime(1300, t + 0.8);
-  bp.frequency.exponentialRampToValueAtTime(300, t + 1.6);
-  bp.frequency.exponentialRampToValueAtTime(1500, t + 2.3);
-  bp.frequency.exponentialRampToValueAtTime(240, t + len);
-  const env = a.createGain();
-  env.gain.setValueAtTime(0.0001, t);
-  env.gain.exponentialRampToValueAtTime(0.9, t + 0.35);
-  env.gain.setValueAtTime(0.9, t + len - 0.5);
-  env.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  const trem = a.createGain();
-  trem.gain.value = 0.7;
-  const lfo = a.createOscillator();
-  lfo.frequency.value = 5.5;
-  const lfoDepth = a.createGain();
-  lfoDepth.gain.value = 0.3;
-  lfo.connect(lfoDepth).connect(trem.gain);
-  const voices = [70, 70 * 1.012, 105].map((f) => {
-    const o = a.createOscillator();
-    o.type = "sawtooth";
-    o.frequency.setValueAtTime(f, t);
-    o.frequency.linearRampToValueAtTime(f * 1.06, t + 0.8);
-    o.frequency.linearRampToValueAtTime(f * 0.97, t + 1.6);
-    o.frequency.linearRampToValueAtTime(f * 1.08, t + 2.3);
-    o.frequency.linearRampToValueAtTime(f, t + len);
-    o.connect(bp);
-    return o;
-  });
-  bp.connect(trem).connect(env).connect(out);
-
-  // The wheeze: filtered noise that breathes in and out with the sweep.
-  const noise = a.createBufferSource();
-  const nb = a.createBuffer(1, Math.ceil(a.sampleRate * len), a.sampleRate);
-  const d = nb.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  noise.buffer = nb;
-  const hp = a.createBiquadFilter();
-  hp.type = "bandpass";
-  hp.Q.value = 2;
-  hp.frequency.setValueAtTime(900, t);
-  hp.frequency.exponentialRampToValueAtTime(2600, t + 0.8);
-  hp.frequency.exponentialRampToValueAtTime(800, t + 1.6);
-  hp.frequency.exponentialRampToValueAtTime(3000, t + 2.3);
-  hp.frequency.exponentialRampToValueAtTime(700, t + len);
-  const ng = a.createGain();
-  ng.gain.setValueAtTime(0.0001, t);
-  ng.gain.exponentialRampToValueAtTime(0.25, t + 0.7);
-  ng.gain.exponentialRampToValueAtTime(0.04, t + 1.5);
-  ng.gain.exponentialRampToValueAtTime(0.28, t + 2.2);
-  ng.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  noise.connect(hp).connect(ng).connect(out);
-
-  // A soft low thump at the start of each cycle.
-  const thump = a.createOscillator();
-  thump.type = "sine";
-  thump.frequency.setValueAtTime(90, t);
-  thump.frequency.exponentialRampToValueAtTime(45, t + 0.4);
-  const tg = a.createGain();
-  tg.gain.setValueAtTime(0.0001, t);
-  tg.gain.exponentialRampToValueAtTime(0.6, t + 0.03);
-  tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
-  thump.connect(tg).connect(out);
-
-  const all = [...voices, lfo, noise, thump];
-  for (const n of all) n.start(t);
-  for (const n of all) n.stop(t + len + 0.05);
-  stopFns.push(() => {
-    out.gain.cancelScheduledValues(a.currentTime);
-    out.gain.setValueAtTime(0, a.currentTime);
-    for (const n of all) n.stop();
-  });
-  loopT = window.setTimeout(() => {
-    if (!playing) return;
-    stopFns = [];
-    builtinLoop(a);
-  }, (len + 0.4) * 1000);
+  const data = builtinSamples();
+  const buf = a.createBuffer(1, data.length, RING_RATE);
+  buf.getChannelData(0).set(data);
+  loopBuffer(a, buf, 0.6);
 }
 
 // ---- new message sound ----------------------------------------------------------
@@ -262,10 +193,10 @@ export function playChime(force = false) {
   });
 }
 
-/** Play the current choice for a few seconds (from a click in settings). */
+/** Play the current choice once through (from a click in settings). */
 export function previewRingtone() {
   startRingtone();
-  window.setTimeout(stopRingtone, 3600);
+  window.setTimeout(stopRingtone, 8200);
 }
 
 // ---- a ringtone file of your own, kept in this browser -----------------------------
