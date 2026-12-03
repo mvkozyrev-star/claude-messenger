@@ -1196,7 +1196,7 @@ function CallButton({ conv }: { conv: string }) {
   return (
     <a
       class={`btn ${a ? "call-live" : ""}`}
-      href={joinLink(secret, S.convs.value[conv]?.kind === "dm", !a, !!c?.claude)}
+      href={joinLink(secret, S.convs.value[conv]?.kind === "dm", !a)}
       target="_blank"
       rel="opener"
       title={a ? `Join the call ${S.nameOf(a.by)} started at ${new Date(a.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Start a voice or video call in this chat"}
@@ -1246,7 +1246,7 @@ function Ring() {
         <span class="small">{soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : ""}{inAppCalls() ? "The call opens right here." : "The call opens in its own window, or in your browser."}</span>
       </div>
       <div class="ring-actions">
-        <a class="btn primary" href={joinLink(r.secret, c?.kind === "dm", false, !!c?.claude)} target="_blank" rel="opener" onClick={(e) => (popCall(e, r.secret), answerRing())}>
+        <a class="btn primary" href={joinLink(r.secret, c?.kind === "dm")} target="_blank" rel="opener" onClick={(e) => (popCall(e, r.secret), answerRing())}>
           Join
         </a>
         <button onClick={stopRinging}>Dismiss</button>

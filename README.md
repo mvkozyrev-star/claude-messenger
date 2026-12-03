@@ -33,19 +33,19 @@ RoomTalk is an independent project. It is not made, endorsed or supported by Ant
 
 Each copy is separate and private until you share it.
 
+## What's new in version 58
+
+- **Claude is no longer in calls.** Claude's tile, Add Claude / Ask Claude on the call page, and asking through a teammate are gone: they could only work for people who opened the call from RoomTalk in a browser, not from the Claude desktop app. **⏺ Record** and **📝 Transcript** stay, and so do **✨ Ask Claude**, @Claude and **🎙 Talk to Claude** in chats.
+
 ## What's new in version 57
 
 - **Talk to Claude by voice.** Press **🎙 Talk to Claude** in a chat that has Claude (or in your own Claude chat), speak, and Claude answers aloud. Each turn is kept in the chat as ordinary messages. This runs inside RoomTalk, so it works in the Claude desktop app, where calls open in your browser and can't reach Claude by themselves.
-- **Claude joins every call page** when the chat has Claude, also for people who joined from the desktop app.
-- **Ask Claude through a teammate.** If your call page was opened from the desktop app, you can still ask Claude once someone in the call joined from RoomTalk in Chrome or Edge: your question goes through their RoomTalk and uses their Claude usage. They see a notice and can turn it off.
-- **Ask by voice** in a call: press 🎙 in the Ask Claude box and say your question.
 
 ## What's new in version 56
 
 - **Claude speaks only when asked.** Add Claude to a chat and it stays quiet. Press **✨ Ask Claude** beside Send (or type @Claude), and Claude answers with one message, like anyone else in the chat. Each answer uses the asker's Claude usage.
 - **Delivered and read marks** on your own messages: 🕓 sending, ✓ sent, ✓✓ delivered, blue ✓✓ read. In a group, hover the mark to see who has read it.
 - **Live transcript in calls.** **📝 Transcript** on the call page writes down what everyone says (each browser writes down its own person's voice; Chrome or Edge), with captions and a notice for everyone.
-- **Claude in calls.** Claude has its own tile and says nothing until someone presses **✨ Ask Claude**. Adding Claude to a call turns on the transcript, and Claude gets the whole transcript of the call when asked; everyone sees the answer and it can be read aloud.
 - **Recording.** **⏺ Record** records the call as video or sound only, saved on your computer or shared in the chat (stored in Claude), with its transcript and, if you like, a summary from Claude. Everyone in the call sees that it is recording. Claude can't listen to a recording itself: it works from the transcript.
 
 ## What's new in versions 49 to 55

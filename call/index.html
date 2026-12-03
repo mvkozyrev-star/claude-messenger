@@ -52,11 +52,6 @@
   <p id="flags" class="flags" role="status" aria-live="polite" hidden></p>
   <div id="tiles" class="tiles"></div>
   <div id="captions" class="captions" aria-live="off" hidden></div>
-  <form id="askForm" class="panel" hidden>
-    <label>Ask Claude <input id="askQ" maxlength="300" autocomplete="off" placeholder="e.g. What have we decided so far?"></label>
-    <div class="row"><button class="primary">Ask</button><button type="button" id="askVoice" aria-pressed="false" hidden title="The next thing you say is your question for Claude (uses the transcript's speech recognition).">🎙 Ask by voice</button><button type="button" id="askCancel">Cancel</button></div>
-    <p id="askNote" class="muted small"></p>
-  </form>
   <form id="recForm" class="panel" hidden>
     <strong>Record this call</strong>
     <p class="muted small">Everyone in the call sees that it's recording, and who started it.</p>
@@ -76,9 +71,8 @@
     <button id="mic" aria-pressed="true">🎙 Mute</button>
     <button id="cam" aria-pressed="true">📷 Camera off</button>
     <button id="screen">🖥 Share screen</button>
-    <button id="tx" aria-pressed="false" title="Writes down what everyone says, for everyone in the call (and for Claude). Each browser writes down its own person's voice.">📝 Transcript</button>
-    <button id="askBtn">✨ Add Claude</button>
-    <button id="rec">⏺ Record</button>
+    <button id="tx" aria-pressed="false" title="Writes down what everyone says, for everyone in the call. Each browser writes down its own person's voice.">📝 Transcript</button>
+    <button id="rec" title="Record this call. Everyone in the call sees that it's recording.">⏺ Record</button>
     <button id="leave" class="danger">End call</button>
   </nav>
 </main>

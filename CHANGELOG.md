@@ -1,5 +1,13 @@
 # Changelog
 
+## Version 58 (2026-12-02)
+
+- Claude is taken out of calls. It only worked for part of a call: a call page opened from the Claude desktop app has no RoomTalk behind it and can't reach Claude, and passing questions through someone else's RoomTalk needed at least one person joined from a browser.
+- Removed from the call page (`extras.js`, `index.html`, `call.css`): Claude's tile, Add Claude / Ask Claude, Ask by voice, the `&c=1` link flag, starting the transcript because Claude joined, and passing questions through another participant.
+- Removed from RoomTalk: `&c=1` on call links, the call page's `ask` request, `askInCall`, `buildCallPrompt`, and Claude's tile and Ask Claude in the in-app call window.
+- Kept: 📝 Transcript and ⏺ Record on the call page (video or sound, saved locally or shared in the chat, with the transcript and an optional summary Claude writes in the chat after the recording stops). In chats: ✨ Ask Claude, @Claude and 🎙 Talk to Claude.
+- `call/call.js` is still unchanged; the call page's cache name is `roomtalk-call-v3`.
+
 ## Version 57 (2026-12-02)
 
 - **Talk to Claude** (🎙 in the header of a chat that has Claude, and in your own Claude chat): a voice conversation inside RoomTalk, with no call page. Claude's speech-to-text (`dictation`) hears you, a pause of about two seconds sends what you said as your message, Claude answers with its one message, and the answer is read aloud in a Claude voice (the new `tts` capability), then it listens again. It works where the view has dictation: Chromium browsers and the Claude desktop app's main window. Where there is no Claude voice, the answer is only shown. Neither is offered to people outside the artifact's organization.

@@ -91,12 +91,10 @@ const pairCalls = new Set<string>();
  * The link you open to join a call: the call link with your mark, and "p=1"
  * for a call between two people, so the call page ends it when either leaves.
  */
-export function joinLink(secret: string, pair?: boolean, calling?: boolean, withClaude?: boolean): string {
+export function joinLink(secret: string, pair?: boolean, calling?: boolean): string {
   if (pair) pairCalls.add(secret);
   // "o=1": you're the one calling, so the call page plays the ringing tone until someone answers.
-  // "c=1": the chat has Claude, so Claude is in the call (its tile shows and the transcript starts), also on a call page with no link back here.
-  const claude = withClaude ?? !!S.convs.value[chatOfCall.get(secret) ?? ""]?.claude;
-  return `${callLink(secret)}&w=${markOf(secret)}${pairCalls.has(secret) ? "&p=1" : ""}${calling ? "&o=1" : ""}${claude ? "&c=1" : ""}`;
+  return `${callLink(secret)}&w=${markOf(secret)}${pairCalls.has(secret) ? "&p=1" : ""}${calling ? "&o=1" : ""}`;
 }
 /**
  * A link that ends the call in the browser it opens in: the call page it loads
@@ -666,7 +664,7 @@ S.newMsgHooks.push((conv, m, text) => {
 // ---- carrying setup between call pages ---------------------------------------
 
 interface FromPage {
-  mc: "ready" | "signal" | "bye" | "joined" | "gone" | "ask" | "rec" | "sum";
+  mc: "ready" | "signal" | "bye" | "joined" | "gone" | "rec" | "sum";
   tag?: string;
   data?: unknown;
   /** With "gone": the mark of the person whose call page left. */
@@ -722,8 +720,7 @@ window.addEventListener("message", (e: MessageEvent) => {
       {
         mc: "ready",
         name: S.me.value ? S.nameOf(S.me.value.uid) : "",
-        // What this Messenger can do for the call: ask Claude, and keep recordings in the chat (largest part).
-        claude: !!conv?.claude,
+        // What this Messenger can do for a recording: have Claude summarize its transcript, and keep it in the chat (largest part).
         ask: !!conv && S.canAsk(),
         store: !!conv && S.myRole.value !== "reader" ? (S.me.value?.canStore ? MAX_FILE : MAX_RELAYED) : 0,
       },
@@ -731,7 +728,7 @@ window.addEventListener("message", (e: MessageEvent) => {
     );
     return;
   }
-  if (m.mc === "ask" || m.mc === "rec" || m.mc === "sum") return void fromCallPage(m.tag, src, m as unknown as Record<string, unknown>);
+  if (m.mc === "rec" || m.mc === "sum") return void fromCallPage(m.tag, src, m as unknown as Record<string, unknown>);
   if (m.mc === "signal" && typeof m.data === "string" && m.data.length <= MAX_SIGNAL) {
     const room = S.platform()?.caps.room;
     if (!room) return void src.postMessage({ mc: "error", text: "Messenger isn't connected right now." }, CALL_ORIGIN);
@@ -741,26 +738,13 @@ window.addEventListener("message", (e: MessageEvent) => {
   }
 });
 
-/** The call page asks Messenger for Claude, or hands it a recording: only for the chat this call belongs to. */
+/** The call page hands Messenger a recording: only for the chat this call belongs to. */
 async function fromCallPage(tag: string, src: Window, m: Record<string, unknown>) {
   const secret = secretOfTag.get(tag);
   const conv = secret ? chatOfCall.get(secret) : undefined;
   const id = typeof m.id === "string" ? m.id.slice(0, 40) : "";
   const answer = (x: Record<string, unknown>) => src.postMessage({ ...x, id }, CALL_ORIGIN);
-  if (!conv || !S.convs.value[conv]) return answer({ mc: m.mc === "ask" ? "answer" : "stored", err: "RoomTalk doesn't know this call's chat any more." });
-  if (m.mc === "ask") {
-    const q = typeof m.q === "string" ? m.q.trim().slice(0, 300) : "";
-    if (!q) return;
-    const people = Array.isArray(m.people) ? m.people.filter((x): x is string => typeof x === "string").slice(0, 12) : [];
-    // A question passed on from someone else in the call (their call page has no RoomTalk behind it): it is asked in their name.
-    const asker = typeof m.asker === "string" ? m.asker.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 40) : "";
-    try {
-      answer({ mc: "answer", text: await S.askInCall(conv, q, cleanLines(m.lines), people, asker || undefined) });
-    } catch (e) {
-      answer({ mc: "answer", err: String(e) });
-    }
-    return;
-  }
+  if (!conv || !S.convs.value[conv]) return answer({ mc: "stored", err: "RoomTalk doesn't know this call's chat any more." });
   if (m.mc === "sum") {
     const ok = await S.summarizeCall(conv, cleanLines(m.lines)).catch(() => false);
     return answer({ mc: "stored", what: "summary", ok });

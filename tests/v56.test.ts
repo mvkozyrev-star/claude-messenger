@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerText, buildCallPrompt, buildCallSummary, buildPrompt, cleanLines, transcriptText } from "../src/app/ask";
+import { answerText, buildCallSummary, buildPrompt, cleanLines, transcriptText } from "../src/app/ask";
 import { cleanSeen, parseReq, SEEN_MAX } from "../src/app/model";
 
 describe("delivered and read receipts", () => {
@@ -28,7 +28,7 @@ describe("one answer from Claude", () => {
   });
 });
 
-describe("Claude in a call", () => {
+describe("call transcripts", () => {
   it("cleans and caps transcript lines, keeping the newest", () => {
     const raw = [{ who: "Ann", text: "first" }, { who: 5, text: "x" }, { who: "Ben", text: "  " }, ...Array.from({ length: 300 }, (_, i) => ({ who: "Ben", text: `line ${i} ` + "z".repeat(100) }))];
     const l = cleanLines(raw);
@@ -38,14 +38,6 @@ describe("Claude in a call", () => {
     expect(l.every((x) => x.who === "Ben" || x.who === "Ann")).toBe(true);
     expect(cleanLines("nope")).toEqual([]);
   });
-  it("builds a call prompt with the transcript as data", () => {
-    const p = buildCallPrompt({ chat: "Team", asker: "Ann", question: "What did we decide?", lines: [{ who: "Ben", text: "Ship on Friday" }], people: ["Ann", "Ben"] });
-    expect(p).toContain("Ben: Ship on Friday");
-    expect(p).toContain("Ann asks: What did we decide?");
-    expect(p).toContain("stay silent unless someone asks");
-    const none = buildCallPrompt({ chat: "Team", asker: "Ann", question: "Hi", lines: [], people: [] });
-    expect(none).toContain("no transcript");
-  });
   it("summary and transcript file", () => {
     expect(buildCallSummary({ chat: "Team", asker: "Ann", lines: [{ who: "Ben", text: "ok" }] })).toContain("Ben: ok");
     const t = transcriptText("Call", [{ who: "Ben", text: "ok", t: 0 }, { who: "Ann", text: "yes" }]);
@@ -53,21 +45,6 @@ describe("Claude in a call", () => {
     expect(t).toContain("Ann: yes");
   });
 });
-
-describe("the whole transcript goes to Claude", () => {
-  it("sends every line of an ordinary call, and says when a very long one was cut", () => {
-    const hour = Array.from({ length: 1500 }, (_, i) => ({ who: "Ann", text: `point ${i}` }));
-    const p = buildCallPrompt({ chat: "T", asker: "Ann", question: "q", lines: hour, people: [] });
-    expect(p).toContain("Ann: point 0");
-    expect(p).toContain("Ann: point 1499");
-    expect(p).not.toContain("left out");
-    const huge = Array.from({ length: 800 }, (_, i) => ({ who: "Ann", text: `${i} ` + "w".repeat(480) }));
-    const q = buildCallPrompt({ chat: "T", asker: "Ann", question: "q", lines: huge, people: [] });
-    expect(q).toContain("earliest");
-    expect(q).toContain("Ann: 799 ");
-  });
-});
-
 describe("talking to Claude", () => {
   it("makes an answer fit for reading aloud", async () => {
     const { speakable } = await import("../src/app/ask");

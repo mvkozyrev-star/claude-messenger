@@ -5,11 +5,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" />
     <script type="application/json" id="cm-config">{"url": ""}</script>
     <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications", "menu-bar"]}</script>
-    <link rel="modulepreload" crossorigin href="./assets/app-core-iGgwm4Kw.js">
-    <link rel="modulepreload" crossorigin href="./assets/app-features-Ccqx1YJs.js">
-    <link rel="modulepreload" crossorigin href="./assets/app-ui-Ck26mwxo.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-core-DmVw-Zu8.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-features-DBMLaJNF.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-ui-B8noIBkd.js">
     <link rel="modulepreload" crossorigin href="./assets/platform-BxDNVfYQ.js">
-    <link rel="modulepreload" crossorigin href="./assets/spike-CQRXtEiC.js">
+    <link rel="modulepreload" crossorigin href="./assets/spike-CtK5P-jX.js">
     <style>
 /* Messenger layout. Colour tokens and base controls come from styles.css. */
 :root {
@@ -1542,19 +1542,10 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
 /* The mark sits at the end of the message's last line, in room kept free for it. */
 .msg-body:has(> .tick) > .md > :last-child { padding-right: 2.6em; }
 .msg-body > .tick { display: block; width: fit-content; margin: -1.45em 0 0 auto; line-height: 1.45em; }
-/* In-app call: recording and transcript notes, Claude's tile, Ask Claude */
+/* In-app call: recording and transcript notes */
 .incall-flags { display: flex; flex-direction: column; gap: 4px; padding: 0 12px; font-size: 13px; }
 .incall-flags > span { padding: 4px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); }
 .rec-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #d93025; }
-.incall-tile.claude { background: linear-gradient(135deg, #3b2a5c, #1b2428); color: #fff; }
-.incall-claude { position: absolute; inset: 0; padding: 10px 12px 30px; overflow-y: auto; font-size: 13px; }
-.incall-claude p { margin: 4px 0; }
-.incall-claude .muted { color: #c9d4d9; }
-.incall-claude-face { font-size: 28px; display: block; text-align: center; }
-.incall-tile.claude.thinking .incall-claude-face { animation: incall-pulse 1s infinite; }
-@keyframes incall-pulse { 50% { transform: scale(1.18); } }
-.incall-ask { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 12px; }
-.incall-ask input { flex: 1 1 240px; }
 /* ---- version 57: Talk to Claude ---- */
 .talk { display: flex; align-items: center; gap: 10px; margin: 0 16px 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .talk-mic { width: 44px; height: 44px; border-radius: 50%; font-size: 1.2rem; padding: 0; flex: none; }
@@ -1742,4 +1733,4 @@ a { color: var(--accent); }
 /*$vite$:1*/
 </style>
 <div id="app"></div>
-<script type="module" src="./assets/index-BmE3nxBH.js"></script>
+<script type="module" src="./assets/index-DS8z5ofZ.js"></script>

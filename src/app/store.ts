@@ -11,7 +11,7 @@ import type {
 } from "../platform/runtime";
 import { WriteQueue } from "../platform/platform";
 import { allBuckets, appendAudit, buildExport, deleteGroup as deleteGroupData, type ExportFile } from "./admin";
-import { answerText, buildCallPrompt, buildCallSummary, buildCatchUp, buildPrompt, callsClaude, type AskItem, type CallLine } from "./ask";
+import { answerText, buildCallSummary, buildCatchUp, buildPrompt, callsClaude, type AskItem, type CallLine } from "./ask";
 import { cleanPrefs, modeOf, shouldNotify, type NotifyMode, type NotifyPrefs, type Quiet } from "./notify";
 import { isoWeek, weekMinus } from "../domain/buckets";
 import { shortId, ulid } from "../domain/ids";
@@ -436,7 +436,7 @@ export async function start(p: Platform) {
 }
 
 /** This build's version. The store page records it in meta/app; older pages then offer a reload. */
-export const APP_VERSION = 57;
+export const APP_VERSION = 58;
 /** A newer version someone has opened, or 0. */
 export const newerVersion = signal(0);
 
@@ -1197,27 +1197,6 @@ async function runAsk(prompt: string): Promise<string | null> {
   } catch (e) {
     notice.value = askFailed(e);
     return null;
-  }
-}
-
-/** Ask Claude from a call (the call page's Ask Claude): the answer goes back to the call, nothing is posted. */
-export async function askInCall(conv: string, question: string, lines: CallLine[], people: string[], asker?: string): Promise<string> {
-  const c = convs.value[conv];
-  const uid = me.value?.uid;
-  const sample = P?.caps.sample;
-  if (!c || !uid) throw "This call's chat isn't open in RoomTalk.";
-  if (!sample) throw "Asking Claude isn't available in this RoomTalk view.";
-  busy(conv, 1);
-  try {
-    const prompt = buildCallPrompt({ chat: c.kind === "group" ? c.name : "a direct message", asker: asker || nameOf(uid), question, lines, people });
-    const r = await sample(prompt, { modelTier: "default", cache: false });
-    const text = r.text.trim();
-    if (!text) throw "Claude gave no answer.";
-    return text.slice(0, 2000);
-  } catch (e) {
-    throw typeof e === "string" ? e : askFailed(e);
-  } finally {
-    busy(conv, -1);
   }
 }
 

@@ -1,4 +1,4 @@
-// Call extras: a live transcript, Claude as a quiet participant, and recording.
+// Call extras: a live transcript and recording.
 //
 // Transcript. Anyone can turn it on for the call. Each person's browser then
 // writes down their own voice (the browser's speech recognition: Chrome and Edge
@@ -7,25 +7,15 @@
 // on and can stop writing down their own voice. Nothing is stored unless a
 // recording is shared in the chat.
 //
-// Claude. Claude only knows the call through its transcript and says nothing
-// until someone presses Ask Claude. The question goes to that person's RoomTalk
-// tab (the one that opened this call), which asks Claude with their own Claude
-// usage and hands the answer back. The answer shows on Claude's tile for
-// everyone in the call and can be read aloud.
-//
-// A call page opened from the Claude desktop app has no RoomTalk tab behind it
-// (the app opens links in the default browser). Claude still joins there when
-// the call link says the chat has Claude ("&c=1"), and its person can ask
-// through someone in the call whose page does have RoomTalk behind it: the
-// question travels over the data channel, that person's RoomTalk asks Claude
-// with that person's Claude usage, and the answer goes to everyone. Whoever
-// lends their RoomTalk this way sees a notice and can turn it off.
-//
 // Recording. The person who starts it picks video (this call's tab, as they see
 // it) or sound only, and where it goes: saved on their computer, or shared in the
 // chat through their RoomTalk tab, where it is stored in Claude like any shared
 // file (in parts when it outgrows one file). Everyone in the call sees that it is
 // recording and who started it.
+//
+// Claude is not in calls (taken out in version 58). The one thing Claude still
+// does for a call is optional and happens afterwards, in the chat: a summary of a
+// recording's transcript.
 //
 // Uses call.js's own state (me, peers, toMessenger, keys, $, notice), as the two
 // files share one page, and hooks into it by wrapping a few of its top-level
@@ -88,9 +78,9 @@ const runHooks = (name, ...args) => {
 
 (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
-  /** What this page's RoomTalk tab can do for the call, from its "ready". */
-  const link = { ask: false, store: 0, claude: false, ready: false };
-  /** The call's transcript: {who, text, t}. Claude's answers are in it too. */
+  /** What this page's RoomTalk tab can do for the call, from its "ready" (ask: it can have a summary written). */
+  const link = { ask: false, store: 0, ready: false };
+  /** The call's transcript: {who, text, t}. */
   const lines = [];
   const MAX_LINES = 20000;
 
@@ -102,27 +92,7 @@ const runHooks = (name, ...args) => {
   const broadcast = (data) => {
     for (const p of peers.values()) if (p.open) p.send(data);
   };
-  const others = () => [...peers.values()].filter((p) => p.open).map((p) => p.name || "Guest");
   const linked = () => link.ready && !!messenger && !messenger.closed;
-  /** The call link says the chat has Claude. */
-  const claudeFlag = /(?:^#|&)c=1(?:&|$)/.test(location.hash);
-  /** I can ask Claude myself, through my own RoomTalk. */
-  const canAskSelf = () => linked() && link.ask;
-  /** Others may ask through my RoomTalk (my Claude usage); mine to turn off. */
-  let lend = true;
-  const hosting = () => canAskSelf() && lend && !!claudeTile;
-  /** Someone in the call who lends their RoomTalk for questions, if any. */
-  const hostPeer = () => [...peers.entries()].find(([, p]) => p.open && p.claudeHost) || null;
-  let saidHost = null;
-  /** Tell the others whether questions can go through me, when that changes. */
-  function tellHost() {
-    const h = hosting();
-    if (h !== saidHost) {
-      saidHost = h;
-      broadcast({ claude: { host: h } });
-    }
-    showFlags();
-  }
   const tagNow = async () => (keys ? (await keys).tag : "");
   let seq = 0;
   const nextId = () => `${me.id.slice(0, 6)}-${++seq}`;
@@ -136,21 +106,8 @@ const runHooks = (name, ...args) => {
     if (recBy) parts.push(`<span class="dot"></span> Recording, started by ${esc(recBy)}`);
     if (txBy)
       parts.push(
-        `📝 Transcript on, ${txBy === "Claude" ? "because Claude is in the call" : `started by ${esc(txBy)}`}. ${txMine ? "Your words are written down for everyone in the call." : txOptOut ? "Your own voice isn't written down." : SR ? (micOn() ? "" : "Your microphone is off, so nothing of yours is written down.") : "This browser can't write down your voice (Chrome or Edge can); you still see the others'."}`,
+        `📝 Transcript on, started by ${esc(txBy)}. ${txMine ? "Your words are written down for everyone in the call." : txOptOut ? "Your own voice isn't written down." : SR ? (micOn() ? "" : "Your microphone is off, so nothing of yours is written down.") : "This browser can't write down your voice (Chrome or Edge can); you still see the others'."}`,
       );
-    const lending = claudeTile && canAskSelf() && peers.size > 0;
-    if (lending) parts.push(lend ? "✨ Others in the call can ask Claude through your RoomTalk; their questions use your Claude usage." : "✨ Only your own questions go to Claude through your RoomTalk.");
-    flags.innerHTML = parts.map((p) => `<span>${p}</span>`).join("");
-    if (lending) {
-      const b = document.createElement("button");
-      b.className = "link";
-      b.textContent = lend ? "Only my questions" : "Let the others ask too";
-      b.onclick = () => {
-        lend = !lend;
-        tellHost();
-      };
-      flags.lastElementChild.append(" ", b);
-    }
     const txSpan = txBy ? flags.children[recBy ? 1 : 0] : null;
     if (txBy && txMine) {
       const b = document.createElement("button");
@@ -187,7 +144,7 @@ const runHooks = (name, ...args) => {
       caps.hidden = true;
       return;
     }
-    const last = lines.filter((l) => l.who !== "Claude").slice(-2);
+    const last = lines.slice(-2);
     caps.textContent = "";
     for (const l of last) {
       const p = document.createElement("p");
@@ -218,7 +175,6 @@ const runHooks = (name, ...args) => {
   let txMine = false; // this browser is writing down my voice
   let txOptOut = false;
   let rec = null;
-  let speaking = false; // Claude is being read aloud here: don't write that down as my words
   const micOn = () => !!(me.stream && me.stream.getAudioTracks().some((t) => t.enabled && t.readyState === "live"));
 
   function startMine() {
@@ -232,7 +188,7 @@ const runHooks = (name, ...args) => {
     rec.interimResults = true;
     rec.lang = navigator.language || "en-US";
     rec.onresult = (e) => {
-      if (!micOn() || speaking) {
+      if (!micOn()) {
         interim = "";
         return showCaptions();
       }
@@ -243,12 +199,6 @@ const runHooks = (name, ...args) => {
         if (!text) continue;
         if (r.isFinal) {
           const t = Date.now();
-          if (voiceAsk) {
-            // Said after pressing the microphone in Ask Claude: this is the question.
-            setVoiceAsk(false);
-            ask(text);
-            continue;
-          }
           addLine(me.name, text, t);
           broadcast({ cap: { text: text.slice(0, 500), t } });
         } else partial += ` ${text}`;
@@ -313,165 +263,6 @@ const runHooks = (name, ...args) => {
     }
   };
 
-  // ---- Claude's tile ------------------------------------------------------------------
-
-  let claudeTile = null;
-  let readAloud = (() => {
-    try {
-      return localStorage.getItem("call.claudeAloud") !== "0";
-    } catch {
-      return true;
-    }
-  })();
-  function showClaude() {
-    if (claudeTile) return claudeTile;
-    const el = document.createElement("div");
-    el.className = "tile claude";
-    el.innerHTML = `<div class="claude-face" aria-hidden="true">✨</div><div class="claude-say" aria-live="polite"></div><span class="label">Claude · speaks only when asked</span>`;
-    const b = document.createElement("button");
-    b.className = "claude-aloud";
-    const showAloud = () => {
-      b.textContent = readAloud ? "🔊" : "🔈";
-      b.title = readAloud ? "Claude's answers are read aloud here. Click to only show them." : "Claude's answers only show here. Click to have them read aloud.";
-    };
-    showAloud();
-    b.onclick = () => {
-      readAloud = !readAloud;
-      try {
-        localStorage.setItem("call.claudeAloud", readAloud ? "1" : "0");
-      } catch {}
-      if (!readAloud && window.speechSynthesis) speechSynthesis.cancel();
-      showAloud();
-    };
-    el.append(b);
-    $("tiles").append(el);
-    claudeTile = { el, say: el.querySelector(".claude-say") };
-    // Claude follows the call through its transcript, so Claude joining turns it on for everyone.
-    if (!txBy && me.joined) {
-      txOptOut = false;
-      setTranscript(true, "Claude", true);
-      say("Claude joined the call, so the transcript is on: what everyone says is written down, and Claude reads it when asked.");
-    }
-    $("askBtn").textContent = "✨ Ask Claude";
-    setTimeout(() => (tellHost(), refreshAsk()));
-    return claudeTile;
-  }
-  function claudeSays(text, sub) {
-    const t = showClaude();
-    t.say.textContent = "";
-    if (sub) {
-      const q = document.createElement("p");
-      q.className = "claude-q";
-      q.textContent = sub;
-      t.say.append(q);
-    }
-    const a = document.createElement("p");
-    a.textContent = text;
-    t.say.append(a);
-    t.el.classList.remove("thinking");
-  }
-  function speak(text) {
-    if (!readAloud || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== "function") return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.slice(0, 1500));
-    u.rate = 1.05;
-    speaking = true;
-    claudeTile && claudeTile.el.classList.add("speaking");
-    u.onend = u.onerror = () => {
-      speaking = false;
-      claudeTile && claudeTile.el.classList.remove("speaking");
-    };
-    speechSynthesis.speak(u);
-  }
-  function answered(q, a, by) {
-    addLine(by, `(to Claude) ${q}`);
-    addLine("Claude", a);
-    claudeSays(a, `${by} asked: ${q}`);
-    speak(a);
-  }
-
-  // ---- Ask Claude ---------------------------------------------------------------------
-
-  const asks = new Map(); // id -> {q, by, peer}: questions waiting for an answer (peer: who to tell when it fails)
-  let voiceAsk = false;
-  function setVoiceAsk(on) {
-    voiceAsk = on;
-    $("askVoice").setAttribute("aria-pressed", String(on));
-    $("askVoice").textContent = on ? "🎙 Listening: say your question" : "🎙 Ask by voice";
-  }
-  function refreshAsk() {
-    const host = hostPeer();
-    const ok = canAskSelf() || !!host;
-    $("askBtn").disabled = !ok;
-    $("askBtn").title = canAskSelf()
-      ? "Ask Claude about the call. Claude knows it only from the transcript, and uses your Claude usage. Everyone in the call sees the answer."
-      : host
-        ? `Ask Claude about the call. Your question goes through ${host[1].name}'s RoomTalk and uses their Claude usage. Everyone in the call sees the answer.`
-        : linked()
-          ? "Claude isn't available in your RoomTalk view (it may need permission in the page's Permissions menu)."
-          : "This call page has no RoomTalk behind it (it was opened from the Claude desktop app, or outside RoomTalk), so it can't reach Claude. Once someone joins from RoomTalk open in Chrome or Edge, everyone can ask Claude through them. To talk to Claude yourself, use Talk to Claude in RoomTalk.";
-    $("rec").title = "Record this call. Everyone in the call sees that it's recording.";
-  }
-  setInterval(() => me.joined && (tellHost(), refreshAsk()), 3000);
-  $("askBtn").onclick = () => {
-    if ($("askBtn").disabled) return;
-    if (!claudeTile) {
-      // First press: Claude joins the call (and the transcript starts); it still says nothing until asked.
-      showClaude();
-      broadcast({ claude: { here: true } });
-    }
-    $("recForm").hidden = true;
-    $("askForm").hidden = !$("askForm").hidden;
-    $("askNote").textContent = txBy ? "Claude gets the whole transcript of the call so far, and your question." : "The transcript was turned off, so Claude gets only what was written down before. Turn 📝 Transcript back on so Claude can follow the call.";
-    $("askVoice").hidden = !txMine;
-    setVoiceAsk(false);
-    if (!$("askForm").hidden) $("askQ").focus();
-  };
-  $("askCancel").onclick = () => {
-    setVoiceAsk(false);
-    $("askForm").hidden = true;
-  };
-  $("askVoice").onclick = () => setVoiceAsk(!voiceAsk);
-  $("askForm").onsubmit = (e) => {
-    e.preventDefault();
-    ask($("askQ").value);
-  };
-
-  /** Send Claude through my own RoomTalk: my question, or one passed on from someone in the call. */
-  async function askRoomTalk(id, q, by, peer) {
-    asks.set(id, { q, by, peer });
-    const sent = toMessenger({ mc: "ask", tag: await tagNow(), id, q, ...(peer ? { asker: by } : {}), people: [me.name, ...others()], lines: lines.filter((l) => l.who !== "RoomTalk") });
-    if (!sent) asks.delete(id);
-    return sent;
-  }
-
-  async function ask(text) {
-    const q = String(text).trim().slice(0, 300);
-    if (!q) return;
-    $("askQ").value = "";
-    $("askForm").hidden = true;
-    setVoiceAsk(false);
-    const t = showClaude();
-    t.el.classList.add("thinking");
-    t.say.textContent = `${me.name} asked: ${q}\nThinking…`;
-    broadcast({ claude: { thinking: true, q, by: me.name } });
-    if (canAskSelf()) {
-      if (!(await askRoomTalk(nextId(), q, me.name, null))) {
-        claudeSays("I can't be asked from here: the RoomTalk tab that opened this call is closed.");
-        broadcast({ claude: { cancel: true } });
-      }
-      return;
-    }
-    const host = hostPeer();
-    if (!host) {
-      claudeSays("Nobody in the call can reach me right now: it takes someone who joined from RoomTalk in Chrome or Edge.");
-      return void broadcast({ claude: { cancel: true } });
-    }
-    // Through someone else's RoomTalk; the answer comes back to everyone the usual way.
-    host[1].send({ claude: { ask: { id: nextId(), q } } });
-    setTimeout(() => claudeTile && claudeTile.el.classList.contains("thinking") && claudeSays("No answer came back. Try again."), 60_000);
-  }
-
   // ---- recording ----------------------------------------------------------------------
 
   let recBy = ""; // who is recording ("" when nobody)
@@ -489,7 +280,6 @@ const runHooks = (name, ...args) => {
 
   $("rec").onclick = () => {
     if (recording) return void stopRecording();
-    $("askForm").hidden = true;
     const f = $("recForm");
     f.hidden = !f.hidden;
     const chatOk = linked() && link.store > 0;
@@ -677,31 +467,6 @@ const runHooks = (name, ...args) => {
       showFlags();
       return true;
     }
-    if (data.claude && typeof data.claude === "object") {
-      const c = data.claude;
-      const by = String(c.by || p.name).slice(0, 40);
-      if (typeof c.host === "boolean") {
-        p.claudeHost = c.host;
-        refreshAsk();
-      } else if (c.ask && typeof c.ask === "object" && typeof c.ask.q === "string") {
-        // Someone whose page has no RoomTalk behind it asks through mine.
-        const q = c.ask.q.trim().slice(0, 300);
-        const busy = [...asks.values()].filter((a) => a.peer).length >= 2;
-        if (!q || !hosting() || busy) p.send({ claude: { failed: busy ? "Claude is busy with other questions. Try again in a moment." : "That person's RoomTalk can't ask Claude for others right now." } });
-        else
-          void askRoomTalk(nextId(), q, p.name, id).then((sent) => {
-            if (!sent) p.send({ claude: { failed: "That person's RoomTalk isn't reachable any more." } });
-          });
-      } else if (typeof c.failed === "string") claudeSays(`Couldn't answer: ${c.failed.slice(0, 300)}`);
-      else if (c.here) showClaude();
-      else if (c.thinking && typeof c.q === "string") {
-        const t = showClaude();
-        t.el.classList.add("thinking");
-        t.say.textContent = `${by} asked: ${c.q.slice(0, 300)}\nThinking…`;
-      } else if (c.cancel) claudeTile && claudeTile.el.classList.remove("thinking");
-      else if (typeof c.q === "string" && typeof c.a === "string") answered(c.q.slice(0, 300), c.a.slice(0, 2000), by);
-      return true;
-    }
     return false;
   });
 
@@ -709,8 +474,6 @@ const runHooks = (name, ...args) => {
   hooks.open.push((id, p) => {
     if (txBy) p.send({ tx: { on: true, by: txBy } });
     if (recording) p.send({ rec: { on: true, by: me.name } });
-    if (claudeTile) p.send({ claude: { here: true } });
-    if (hosting()) p.send({ claude: { host: true } });
     showFlags();
   });
 
@@ -720,26 +483,13 @@ const runHooks = (name, ...args) => {
   });
 
   hooks.join.push(() => {
-    refreshAsk();
     if (txBy) startMine();
-    if (link.claude || claudeFlag) {
-      showClaude();
-      broadcast({ claude: { here: true } });
-    }
   });
 
   hooks.leave.push(() => {
     if (recording) stopRecording();
     stopMine();
     txBy = recBy = "";
-    if (window.speechSynthesis) speechSynthesis.cancel();
-    if (claudeTile) claudeTile.el.remove();
-    claudeTile = null;
-    saidHost = null;
-    asks.clear();
-    setVoiceAsk(false);
-    $("askForm").hidden = true;
-    $("askBtn").textContent = "✨ Add Claude";
     showFlags();
     showCaptions();
   });
@@ -748,28 +498,7 @@ const runHooks = (name, ...args) => {
     if (m.mc === "ready") {
       link.ready = true;
       link.ask = m.ask === true;
-      link.claude = m.claude === true;
       link.store = typeof m.store === "number" && m.store > 0 ? Math.min(m.store, 20 * 1048576) : 0;
-      if (link.claude && me.joined && !claudeTile) {
-        showClaude();
-        broadcast({ claude: { here: true } });
-      }
-      refreshAsk();
-      tellHost();
-    } else if (m.mc === "answer" && typeof m.id === "string" && asks.has(m.id)) {
-      const { q, by, peer } = asks.get(m.id);
-      asks.delete(m.id);
-      if (typeof m.text === "string" && m.text.trim()) {
-        const a = m.text.trim().slice(0, 2000);
-        answered(q, a, by);
-        broadcast({ claude: { q, a, by } });
-      } else {
-        const why = String(m.err || "no answer").slice(0, 300);
-        const asker = peer && peers.get(peer);
-        if (asker) asker.send({ claude: { failed: why } });
-        else if (!peer) claudeSays(`Couldn't answer: ${why}`);
-        broadcast({ claude: { cancel: true } });
-      }
     } else if (m.mc === "stored") {
       if (m.err) say(String(m.err).slice(0, 300));
       else if (m.what === "summary") say(m.ok ? "Claude's summary of the call is in the chat." : "Claude couldn't write a summary of the call.");
@@ -777,14 +506,12 @@ const runHooks = (name, ...args) => {
     }
   });
 
-  refreshAsk();
   showFlags();
 
   // For automated tests only.
   window.__callExtras = {
     lines: () => lines.slice(),
-    state: () => ({ tx: txBy, mine: txMine, rec: recBy, recording: !!recording, claude: !!claudeTile, link: { ...link }, hosting: hosting(), host: (hostPeer() || [])[0] || null }),
-    ask: (q) => ask(q),
+    state: () => ({ tx: txBy, mine: txMine, rec: recBy, recording: !!recording, link: { ...link } }),
     hear: (text) => {
       const t = Date.now();
       addLine(me.name, text, t);
