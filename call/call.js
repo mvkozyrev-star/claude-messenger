@@ -1166,27 +1166,93 @@ async function getMedia(video, audio) {
   }
 }
 
-function setTrackEnabled(kind, on) {
-  if (!me.stream) return false;
-  const ts = kind === "audio" ? me.stream.getAudioTracks() : me.stream.getVideoTracks();
-  ts.forEach((t) => (t.enabled = on));
-  return ts.length > 0;
+/** My live track of this kind, if the browser gave me one (an unplugged device ends it). */
+const liveTrack = (kind) => (me.stream ? (kind === "audio" ? me.stream.getAudioTracks() : me.stream.getVideoTracks()) : []).find((t) => t.readyState === "live") || null;
+
+/** Show the Mute and Camera buttons as they are: on only when that track is live and enabled. */
+function showMediaButtons() {
+  const a = liveTrack("audio");
+  const v = liveTrack("video");
+  const mic = !!(a && a.enabled);
+  const cam = !!(v && v.enabled);
+  $("mic").setAttribute("aria-pressed", String(mic));
+  $("mic").textContent = mic ? "🎙 Mute" : "🔇 Unmute";
+  $("cam").setAttribute("aria-pressed", String(cam));
+  $("cam").textContent = cam ? "📷 Camera off" : "📷 Camera on";
 }
 
-$("mic").onclick = () => {
-  const btn = $("mic");
-  const on = btn.getAttribute("aria-pressed") !== "true";
-  if (!setTrackEnabled("audio", on)) return;
-  btn.setAttribute("aria-pressed", String(on));
-  btn.textContent = on ? "🎙 Mute" : "🔇 Unmute";
-};
-$("cam").onclick = () => {
-  const btn = $("cam");
-  const on = btn.getAttribute("aria-pressed") !== "true";
-  if (!setTrackEnabled("video", on)) return;
-  btn.setAttribute("aria-pressed", String(on));
-  btn.textContent = on ? "📷 Camera off" : "📷 Camera on";
-};
+/**
+ * A microphone or camera that was off when you joined (or failed then) has no track yet,
+ * so turning it on asks the browser for one now and sends it to everyone. Each call
+ * already has a slot for sound and video from the first offer, so the new track goes
+ * straight into it with no second round of negotiation.
+ */
+async function addMyTrack(kind) {
+  let s;
+  try {
+    s = await navigator.mediaDevices.getUserMedia(kind === "audio" ? { audio: true } : { video: { width: { ideal: 1280 }, height: { ideal: 720 } } });
+  } catch (err) {
+    status(kind === "audio" ? `Couldn't turn on your microphone (${err.name}).` : `Couldn't turn on your camera (${err.name}).`);
+    return false;
+  }
+  const track = kind === "audio" ? s.getAudioTracks()[0] : s.getVideoTracks()[0];
+  if (!track) return false;
+  if (!me.joined) {
+    track.stop();
+    return false;
+  }
+  if (!me.stream) me.stream = new MediaStream();
+  for (const old of kind === "audio" ? me.stream.getAudioTracks() : me.stream.getVideoTracks()) {
+    me.stream.removeTrack(old);
+    old.stop();
+  }
+  me.stream.addTrack(track);
+  track.onended = showMediaButtons;
+  // Every connection, including ones still connecting, gets it.
+  const sending = kind === "video" ? myTrack("video") : track;
+  const conns = [...[...peers.values()].map((p) => ({ pc: p.pc, open: p.open })), ...[...pending.values()].map((o) => ({ pc: o.pc, open: false }))];
+  for (const { pc, open } of conns) {
+    if (pc.signalingState === "closed") continue;
+    const t = transceiverOf(pc, kind);
+    if (t) await t.sender.replaceTrack(sending).catch(() => {});
+    else if (sending && open) pc.addTrack(sending, me.stream); // an older call page: renegotiates over the data channel
+  }
+  if (kind === "video") void adaptVideo();
+  // My own tile picks up the new track.
+  const mine = document.querySelector(".tile.me");
+  if (mine) {
+    const v = mine.querySelector("video");
+    if (!(kind === "video" && me.screen)) v.srcObject = new MediaStream(me.stream.getTracks());
+    const st = mine.querySelector(".state");
+    if (st && st.textContent === "No camera or microphone") st.textContent = camsPaused ? "Camera paused" : "";
+  }
+  gotMyTrack(track);
+  return true;
+}
+/** extras.js hooks this to put a new microphone into a recording in progress. */
+function gotMyTrack(track) {}
+
+let mediaBusy = false;
+async function toggleMedia(kind) {
+  if (mediaBusy) return;
+  const t = liveTrack(kind);
+  if (t) {
+    t.enabled = !t.enabled;
+  } else {
+    mediaBusy = true;
+    $(kind === "audio" ? "mic" : "cam").disabled = true;
+    try {
+      await addMyTrack(kind);
+    } finally {
+      mediaBusy = false;
+      $(kind === "audio" ? "mic" : "cam").disabled = false;
+    }
+  }
+  showMediaButtons();
+}
+
+$("mic").onclick = () => void toggleMedia("audio");
+$("cam").onclick = () => void toggleMedia("video");
 $("screen").onclick = async () => {
   if (me.screen) return stopScreen();
   if (!navigator.mediaDevices.getDisplayMedia) return status("This browser can't share its screen.");
@@ -1264,8 +1330,9 @@ $("join").onclick = async () => {
   const mine = tile(me.id, name, true);
   mine.video.srcObject = me.stream;
   if (!me.stream) mine.state.textContent = "No camera or microphone";
-  $("mic").disabled = !me.stream || me.stream.getAudioTracks().length === 0;
-  $("cam").disabled = !me.stream || me.stream.getVideoTracks().length === 0;
+  // Off at join (or unavailable) still lets you turn it on later in the call.
+  $("mic").disabled = $("cam").disabled = typeof navigator.mediaDevices?.getUserMedia !== "function";
+  showMediaButtons();
   $("lobby").hidden = true;
   $("stage").hidden = false;
   $("join").disabled = false;
