@@ -1,5 +1,10 @@
 # Changelog
 
+## Version 65 (2026-12-03)
+
+- Fixed: a Claude profile photo added after RoomTalk opened wasn't picked up, and Settings said the account had none. RoomTalk now asks Claude again for your own photo when the page opens, whenever its window gets focus, and when you open Settings → Profile picture (which also has a "Check again" button). It reads both `user.me()` and `profiles()`, and also takes a photo given as a raster image `data:` URL (only an SVG drawn initial counts as "no photo").
+- Settings → Profile picture shows what Claude gave for your avatar ("From Claude: ...") when it isn't a photo, to help find out why.
+
 ## Version 64 (2026-12-03)
 
 - Profile pictures. Avatars in chats, the sidebar and Settings now show a picture instead of only an initial on a coloured circle. The initial is still drawn for anyone without a picture.

@@ -422,7 +422,8 @@ export async function start(p: Platform) {
   lastRead.value = lsGet<Record<string, number>>(k("lastRead"), {});
   notifyPrefs.value = cleanPrefs(lsGet<unknown>(k("notify"), {}));
   current.value = lsGet<string | null>(k("current"), null);
-  void loadNames([uid]);
+  void loadNames([uid]).then(refreshMyPhoto);
+  window.addEventListener("focus", () => void refreshMyPhoto());
   setGroupUid(uid);
   void loadIdentity(uid).then(publishKey);
   // Lets Claude (the share menu) learn whose it is: data/users/me/whoami.
@@ -439,7 +440,7 @@ export async function start(p: Platform) {
 }
 
 /** This build's version. The store page records it in meta/app; older pages then offer a reload. */
-export const APP_VERSION = 64;
+export const APP_VERSION = 65;
 /** A newer version someone has opened, or 0. */
 export const newerVersion = signal(0);
 
@@ -610,6 +611,47 @@ export function picOf(uid: string | null | undefined): string {
   return p?.pic || names.value[uid]?.photo || "";
 }
 
+/**
+ * Whether an avatarUrl from Claude is a real photo. Claude gives a drawn initial
+ * (an SVG data: URL) when there is none; a photo comes from the page's own
+ * address, or as a raster image data: URL.
+ */
+function isPhotoUrl(u: unknown): u is string {
+  if (typeof u !== "string" || !u) return false;
+  if (!u.startsWith("data:")) return /^(https?:|blob:|\/)/.test(u);
+  return /^data:image\/(?:png|jpe?g|webp|gif|avif)[;,]/i.test(u);
+}
+
+/**
+ * Ask Claude again for your own photo (it may be added after the page opened).
+ * Reads user.me() as well as profiles(), as either may carry it.
+ */
+/** What Claude gave for your avatar on the last check (me() / profiles()), for the Settings dialog. */
+export const myPhotoSeen = signal("");
+function urlKind(u: unknown): string {
+  if (typeof u !== "string" || !u) return "nothing";
+  const m = /^data:([^;,]*)/.exec(u);
+  if (m) return `data ${m[1] || "?"}`;
+  return /^https?:/.test(u) ? `address ${new URL(u).host}` : u.slice(0, 12);
+}
+
+export async function refreshMyPhoto(): Promise<void> {
+  const uid = me.value?.uid;
+  const user = P?.caps.user;
+  if (!uid || !user) return;
+  const [v, ps] = await Promise.all([
+    user.me().catch(() => null),
+    user.profiles([uid]).catch(() => ({}) as Record<string, never>),
+  ]);
+  const pr = (ps as Record<string, { avatarUrl?: string }>)[uid];
+  myPhotoSeen.value = [v?.avatarUrl, pr?.avatarUrl].map(urlKind).join(" / ");
+  const photo = isPhotoUrl(v?.avatarUrl) ? v!.avatarUrl : isPhotoUrl(pr?.avatarUrl) ? pr!.avatarUrl : undefined;
+  const cur = names.value[uid];
+  if (cur?.photo !== photo) names.value = { ...names.value, [uid]: { ...(cur ?? { name: v?.name || "", guest: false }), photo } };
+  photoTried = "";
+  await shareClaudePhoto();
+}
+
 /** This viewer's own Claude photo, made small enough to share, or "" when Claude has none. */
 export const myClaudePhoto = signal<string>("");
 let photoTried = "";
@@ -765,8 +807,7 @@ async function loadNames(ids: string[]) {
         name: pr.name,
         guest: pr.guest,
         color: pr.color,
-        // Claude gives a drawn initial as a data: URL when there is no photo; RoomTalk draws its own.
-        photo: pr.avatarUrl && !pr.avatarUrl.startsWith("data:") ? pr.avatarUrl : undefined,
+        photo: isPhotoUrl(pr.avatarUrl) ? pr.avatarUrl : undefined,
       };
     names.value = { ...names.value, ...add };
   }
