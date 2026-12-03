@@ -2,7 +2,7 @@
   "name": "roomtalk",
   "displayName": "RoomTalk",
   "description": "A messenger for Claude: your own team chat with group chats, encrypted direct messages, threads, files, search, @Claude in any chat, delivered and read marks, and voice and video calls for up to 12 people (cameras pause above 6) with a live transcript, recording and Claude as a quiet participant.",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "author": {
     "name": "Mikhail Kozyrev"
   },

@@ -2077,15 +2077,15 @@ function shortId(prefix, len = 8) {
 }
 // src/domain/dmcrypto.ts
 var subtle = () => globalThis.crypto.subtle;
-var enc$1 = new TextEncoder();
-var dec$1 = new TextDecoder();
-function b64$1(buf) {
+var enc = new TextEncoder();
+var dec = new TextDecoder();
+function b64(buf) {
 	const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
 	let s = "";
 	for (const b of bytes) s += String.fromCharCode(b);
 	return btoa(s);
 }
-function unb64$1(s) {
+function unb64(s) {
 	const bin = atob(s);
 	const out = new Uint8Array(bin.length);
 	for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -2114,7 +2114,7 @@ async function kek(priv, pub, salt, uid) {
 		name: "HKDF",
 		hash: "SHA-256",
 		salt,
-		info: enc$1.encode(`claude-messenger-dm-v1|${uid}`)
+		info: enc.encode(`claude-messenger-dm-v1|${uid}`)
 	}, hk, {
 		name: "AES-KW",
 		length: 256
@@ -2131,19 +2131,19 @@ async function seal(payload, recipients) {
 	const ct = await subtle().encrypt({
 		name: "AES-GCM",
 		iv
-	}, cek, enc$1.encode(JSON.stringify(payload)));
+	}, cek, enc.encode(JSON.stringify(payload)));
 	const eph = await subtle().generateKey(ECDH, true, ["deriveBits"]);
 	const keys = {};
 	for (const [uid, jwk] of Object.entries(recipients)) {
 		const k = await kek(eph.privateKey, await importPub(jwk), salt, uid);
-		keys[uid] = b64$1(await subtle().wrapKey("raw", cek, k, "AES-KW"));
+		keys[uid] = b64(await subtle().wrapKey("raw", cek, k, "AES-KW"));
 	}
-	const epk = b64$1(enc$1.encode(JSON.stringify(await subtle().exportKey("jwk", eph.publicKey))));
+	const epk = b64(enc.encode(JSON.stringify(await subtle().exportKey("jwk", eph.publicKey))));
 	return {
-		iv: b64$1(iv),
-		ct: b64$1(ct),
+		iv: b64(iv),
+		ct: b64(ct),
 		epk,
-		salt: b64$1(salt),
+		salt: b64(salt),
 		keys
 	};
 }
@@ -2151,17 +2151,17 @@ async function seal(payload, recipients) {
 async function open(s, uid, privJwk) {
 	const wrapped = s.keys[uid];
 	if (!wrapped) throw new Error("not a recipient");
-	const epk = await importPub(JSON.parse(dec$1.decode(unb64$1(s.epk))));
-	const k = await kek(await importPriv(privJwk), epk, unb64$1(s.salt), uid);
-	const cek = await subtle().unwrapKey("raw", unb64$1(wrapped), k, "AES-KW", {
+	const epk = await importPub(JSON.parse(dec.decode(unb64(s.epk))));
+	const k = await kek(await importPriv(privJwk), epk, unb64(s.salt), uid);
+	const cek = await subtle().unwrapKey("raw", unb64(wrapped), k, "AES-KW", {
 		name: "AES-GCM",
 		length: 256
 	}, false, ["decrypt"]);
 	const pt = await subtle().decrypt({
 		name: "AES-GCM",
-		iv: unb64$1(s.iv)
-	}, cek, unb64$1(s.ct));
-	return JSON.parse(dec$1.decode(pt));
+		iv: unb64(s.iv)
+	}, cek, unb64(s.ct));
+	return JSON.parse(dec.decode(pt));
 }
 var ECDSA = {
 	name: "ECDSA",
@@ -2180,7 +2180,7 @@ async function generateSigner() {
 }
 async function sign(text, privJwk) {
 	const k = await subtle().importKey("jwk", privJwk, ECDSA, false, ["sign"]);
-	return b64$1(await subtle().sign(SIGN, k, enc$1.encode(text)));
+	return b64(await subtle().sign(SIGN, k, enc.encode(text)));
 }
 async function verify(text, sig, pubJwk) {
 	try {
@@ -2190,7 +2190,7 @@ async function verify(text, sig, pubJwk) {
 			x: pubJwk.x,
 			y: pubJwk.y
 		}, ECDSA, false, ["verify"]);
-		return await subtle().verify(SIGN, k, unb64$1(sig), enc$1.encode(text));
+		return await subtle().verify(SIGN, k, unb64(sig), enc.encode(text));
 	} catch {
 		return false;
 	}
@@ -2200,11 +2200,11 @@ function newGroupKey() {
 }
 /** A short fingerprint of a group key, so the store page can tell versions apart without the key. */
 async function fingerprint(raw) {
-	return b64$1(new Uint8Array(await subtle().digest("SHA-256", raw)).subarray(0, 12)).replace(/\+/g, "-").replace(/\//g, "_");
+	return b64(new Uint8Array(await subtle().digest("SHA-256", raw)).subarray(0, 12)).replace(/\+/g, "-").replace(/\//g, "_");
 }
 var gkCache = /* @__PURE__ */ new Map();
 function gkImport(raw) {
-	const id = b64$1(raw);
+	const id = b64(raw);
 	let k = gkCache.get(id);
 	if (!k) gkCache.set(id, k = subtle().importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]));
 	return k;
@@ -2215,22 +2215,22 @@ async function gseal(payload, raw, v, fp, aad) {
 	const ct = await subtle().encrypt({
 		name: "AES-GCM",
 		iv,
-		additionalData: enc$1.encode(aad)
-	}, await gkImport(raw), enc$1.encode(JSON.stringify(payload)));
+		additionalData: enc.encode(aad)
+	}, await gkImport(raw), enc.encode(JSON.stringify(payload)));
 	return {
 		v,
 		fp,
-		iv: b64$1(iv),
-		ct: b64$1(ct)
+		iv: b64(iv),
+		ct: b64(ct)
 	};
 }
 async function gopen(s, raw, aad) {
 	const pt = await subtle().decrypt({
 		name: "AES-GCM",
-		iv: unb64$1(s.iv),
-		additionalData: enc$1.encode(aad)
-	}, await gkImport(raw), unb64$1(s.ct));
-	return JSON.parse(dec$1.decode(pt));
+		iv: unb64(s.iv),
+		additionalData: enc.encode(aad)
+	}, await gkImport(raw), unb64(s.ct));
+	return JSON.parse(dec.decode(pt));
 }
 // src/app/e2e.ts
 /** Payload budget per sealed part, in UTF-8 bytes, so a request fits in 4 KiB. */
@@ -2468,7 +2468,7 @@ function keyOf(conv, v, fp) {
 			try {
 				const p = await open(part, name, k.priv);
 				if (typeof p.k !== "string" || p.conv !== conv || p.v !== v) return null;
-				const raw = unb64$1(p.k);
+				const raw = unb64(p.k);
 				return raw.length === 32 && await fingerprint(raw) === fp ? raw : null;
 			} catch {
 				return null;
@@ -2555,7 +2555,7 @@ async function wrapFor(conv, v, fp, raw, to, newId) {
 	for (let i = 0; i < names.length; i += 24) {
 		const some = Object.fromEntries(names.slice(i, i + 24).map((n) => [n, to[n]]));
 		const part = await seal({
-			k: b64$1(raw),
+			k: b64(raw),
 			conv,
 			v
 		}, some);
@@ -2654,8 +2654,8 @@ var convs = y$1({});
 var buckets = y$1({});
 var people = y$1({});
 var names = y$1({});
-var peers$1 = y$1([]);
-var live$1 = y$1({});
+var peers = y$1([]);
+var live = y$1({});
 var outbox = y$1([]);
 var failures = y$1({});
 var current = y$1(null);
@@ -2702,13 +2702,13 @@ var peerHooks = [];
 var roomHooks = [];
 var bootAt = Date.now();
 var queue = new WriteQueue();
-var relayOnline = O(() => (me.value?.canStore ?? false) || peers$1.value.some((p) => p.relay && !p.sameTab));
+var relayOnline = O(() => (me.value?.canStore ?? false) || peers.value.some((p) => p.relay && !p.sameTab));
 /** True when this page is the one that stores requests. */
 var isLeader = O(() => {
 	if (!me.value?.canStore) return false;
-	const mine = peers$1.value.find((p) => p.sameTab);
+	const mine = peers.value.find((p) => p.sameTab);
 	if (!mine) return true;
-	return peers$1.value.filter((p) => p.relay).map((p) => p.peer).sort()[0] === mine.peer;
+	return peers.value.filter((p) => p.relay).map((p) => p.peer).sort()[0] === mine.peer;
 });
 var myConvs = O(() => {
 	const uid = me.value?.uid;
@@ -2738,7 +2738,7 @@ function messagesOf(conv) {
 		}
 	}
 	const uid = me.value?.uid;
-	for (const l of Object.values(live$1.value)) {
+	for (const l of Object.values(live.value)) {
 		if (l.conv !== conv || seen.has(l.id)) continue;
 		out.push(opened(conv, l.id, {
 			id: l.id,
@@ -2944,9 +2944,9 @@ function watchVersion(db) {
 	const ref = db.doc("meta/app");
 	const take = (v) => {
 		const n = Number(v?.v ?? 0) || 0;
-		if (n > 59) newerVersion.value = n;
-		else if (n < 59 && me.value?.canStore) ref.set({
-			v: 59,
+		if (n > 60) newerVersion.value = n;
+		else if (n < 60 && me.value?.canStore) ref.set({
+			v: 60,
 			at: Date.now()
 		}).catch(() => {});
 	};
@@ -3109,7 +3109,7 @@ function applyBuckets(s) {
 	buckets.value = next;
 	noteSeen();
 	const stored = new Set(Object.values(next).flatMap((b) => Object.keys(b.msgs)));
-	if (Object.keys(live$1.value).some((id) => stored.has(id))) live$1.value = Object.fromEntries(Object.entries(live$1.value).filter(([id]) => !stored.has(id)));
+	if (Object.keys(live.value).some((id) => stored.has(id))) live.value = Object.fromEntries(Object.entries(live.value).filter(([id]) => !stored.has(id)));
 	if (Object.keys(carry.value).some((id) => stored.has(id))) setCarry(Object.fromEntries(Object.entries(carry.value).filter(([id]) => !stored.has(id))));
 	settleOutbox();
 	if (current.value && !document.hidden && document.hasFocus()) markRead(current.value);
@@ -3234,23 +3234,23 @@ function connectRoom(room) {
 	const sync = () => {
 		const raw = room.peers();
 		rawPeers.value = raw;
-		peers$1.value = raw.map(toPeer);
+		peers.value = raw.map(toPeer);
 		for (const h of peerHooks) h(raw);
-		if (isLeader.value) for (const p of peers$1.value) {
+		if (isLeader.value) for (const p of peers.value) {
 			if (p.sameTab || !p.uid) continue;
 			for (const raw of p.out) {
 				const req = parseReq(raw);
 				if (req) handle(req, p.uid, p.guest);
 			}
 		}
-		else for (const p of peers$1.value) {
+		else for (const p of peers.value) {
 			if (p.sameTab || !p.uid) continue;
 			for (const raw of p.out) {
 				const req = parseReq(raw);
 				if (req?.type === "post") keepCarried(p.uid, req);
 			}
 		}
-		loadNames(peers$1.value.map((p) => p.uid).filter((x) => !!x));
+		loadNames(peers.value.map((p) => p.uid).filter((x) => !!x));
 	};
 	sync();
 	room.onPeers(sync);
@@ -3265,9 +3265,9 @@ function connectRoom(room) {
 		if (req.type === "post" && !m.sameTab) {
 			const conv = convs.value[req.conv];
 			keepCarried(m.by, req);
-			if (conv?.members.includes(me.value?.uid ?? "") && !live$1.value[req.id] && !isStored(req.id)) queueMicrotask(() => announceLive(req.id));
-			if (conv?.members.includes(me.value?.uid ?? "")) live$1.value = {
-				...live$1.value,
+			if (conv?.members.includes(me.value?.uid ?? "") && !live.value[req.id] && !isStored(req.id)) queueMicrotask(() => announceLive(req.id));
+			if (conv?.members.includes(me.value?.uid ?? "")) live.value = {
+				...live.value,
 				[req.id]: {
 					id: req.id,
 					conv: req.conv,
@@ -3439,7 +3439,7 @@ function passOnCarried() {
 	}
 	if (!ROOM || !relayOnline.value || canSend.value === false) return;
 	passing = Date.now();
-	const here = new Set(peers$1.value.map((p) => p.uid));
+	const here = new Set(peers.value.map((p) => p.uid));
 	const due = list.filter((c) => !here.has(c.by) || Date.now() - c.at > 6e4).slice(0, 3);
 	for (const c of due) ROOM.emit("req", { fwd: {
 		by: c.by,
@@ -3966,7 +3966,7 @@ function canRemove(conv) {
 	if (!c || c.kind !== "group" || !uid || !c.members.includes(uid)) return false;
 	return myRole.value === "admin" || c.createdBy === uid && myRole.value !== "reader";
 }
-function leave$1(conv) {
+function leave(conv) {
 	submit({
 		type: "leave",
 		id: ulid(),
@@ -4770,7 +4770,7 @@ function announceNew(prev, next) {
 }
 /** A message heard live from its sender, before (or without) a store page saving it. */
 function announceLive(id) {
-	const l = live$1.value[id];
+	const l = live.value[id];
 	if (!l || l.by === me.value?.uid) return;
 	const m = {
 		by: l.by,
@@ -4849,517 +4849,6 @@ function install() {
 function dmIdWith(other) {
 	return dmId(me.value?.uid ?? "", other);
 }
-// src/app/incall.ts
-var ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
-var MAX_PEERS = 5;
-var MAX_SIGNAL$1 = 3600;
-var OFFER_TIMEOUT = 3e4;
-var OFF_KEY = "cm.incall.off";
-var enc = new TextEncoder();
-var dec = new TextDecoder();
-var b64 = (u8) => {
-	let s = "";
-	for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768));
-	return btoa(s);
-};
-var unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-var randomId = (n) => b64(crypto.getRandomValues(new Uint8Array(n))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-var hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join("");
-/** Whether the person turned in-app calls off (calls then open in the browser). */
-var inAppOff = y$1(readOff());
-function readOff() {
-	try {
-		return localStorage.getItem(OFF_KEY) === "1";
-	} catch {
-		return false;
-	}
-}
-function setInAppOff(off) {
-	inAppOff.value = off;
-	try {
-		if (off) localStorage.setItem(OFF_KEY, "1");
-		else localStorage.removeItem(OFF_KEY);
-	} catch {}
-}
-/**
-* Whether a call can run in this window: the installed app (its desktop window
-* exists), with WebRTC, and a window that allows the microphone or camera.
-* Checked without asking anything, so a refusal never shows a prompt.
-*/
-function inAppPossible() {
-	if (!(platform()?.caps.desktop)?.window || !platform()?.caps.room) return false;
-	if (typeof RTCPeerConnection !== "function" || !navigator.mediaDevices?.getUserMedia) return false;
-	const doc = document;
-	const pol = doc.permissionsPolicy ?? doc.featurePolicy;
-	if (!pol?.allowsFeature) return false;
-	try {
-		return pol.allowsFeature("microphone") || pol.allowsFeature("camera");
-	} catch {
-		return false;
-	}
-}
-var inAppCalls = () => !inAppOff.value && inAppPossible();
-/** The call running in this window, if any. */
-var live = y$1(null);
-var call = null;
-var peers = /* @__PURE__ */ new Map();
-var pending = /* @__PURE__ */ new Map();
-var seen = /* @__PURE__ */ new Set();
-var helloT = 0;
-function show(patch = {}) {
-	const l = live.value;
-	if (!l) return;
-	const tiles = [...peers.entries()].map(([id, p]) => ({
-		id,
-		name: p.name,
-		stream: p.remote,
-		state: p.failed ? "failed" : p.open ? "open" : "connecting",
-		video: p.remote.getVideoTracks().some((t) => !t.muted && t.readyState === "live")
-	}));
-	live.value = {
-		...l,
-		...patch,
-		tiles
-	};
-}
-async function pipe(bytes, stream) {
-	return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
-}
-async function keysOf(secret) {
-	const tag = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(`messenger-call/tag/${secret}`)))).slice(0, 24);
-	const raw = await crypto.subtle.digest("SHA-256", enc.encode(`messenger-call/key/${secret}`));
-	return {
-		tag,
-		key: await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"])
-	};
-}
-/** Compress, then encrypt: "iv.ciphertext" in base64, as the call page does. */
-async function sealSignal(obj, key) {
-	const iv = crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(12));
-	const z = await pipe(enc.encode(JSON.stringify(obj)), new CompressionStream("deflate-raw"));
-	const ct = new Uint8Array(await crypto.subtle.encrypt({
-		name: "AES-GCM",
-		iv
-	}, key, z));
-	return `${b64(iv)}.${b64(ct)}`;
-}
-async function unsealSignal(s, key) {
-	const [iv, ct] = String(s).split(".");
-	if (!iv || !ct) throw new Error("bad");
-	const z = new Uint8Array(await crypto.subtle.decrypt({
-		name: "AES-GCM",
-		iv: unb64(iv)
-	}, key, unb64(ct)));
-	return JSON.parse(dec.decode(await pipe(z, new DecompressionStream("deflate-raw"))));
-}
-async function signal_(obj) {
-	if (!call) return;
-	const data = await sealSignal({
-		...obj,
-		from: call.id
-	}, call.key);
-	if (data.length > MAX_SIGNAL$1) return;
-	seen.add(data);
-	platform()?.caps.room?.emit("post", { call: {
-		tag: call.tag,
-		data
-	} }).catch(() => show({ note: "RoomTalk couldn't pass the call setup on. Your access may not allow it." }));
-	spread(data, 1, null);
-}
-function spread(data, hop, except) {
-	for (const [id, p] of peers) if (id !== except && p.open) p.send({
-		fwd: data,
-		hop
-	});
-}
-async function incoming$1(data, hop, fromPeer) {
-	if (!call || typeof data !== "string" || data.length > MAX_SIGNAL$1 || seen.has(data)) return;
-	seen.add(data);
-	if (seen.size > 500) seen.delete(seen.values().next().value);
-	let s;
-	try {
-		s = await unsealSignal(data, call.key);
-	} catch {
-		return;
-	}
-	if (!s || typeof s !== "object") return;
-	if (hop === 0) spread(data, 2, null);
-	else if (hop === 1) {
-		platform()?.caps.room?.emit("post", { call: {
-			tag: call.tag,
-			data
-		} }).catch(() => {});
-		spread(data, 2, fromPeer);
-	}
-	onSignal(s);
-}
-async function onSignal(s) {
-	if (!call || typeof s.from !== "string" || s.from === call.id) return;
-	if (s.to && s.to !== call.id) return;
-	const from = s.from;
-	try {
-		if (s.t === "hello") {
-			signal_({
-				t: "here",
-				to: from
-			});
-			maybeOffer(from);
-		} else if (s.t === "here") maybeOffer(from);
-		else if (s.t === "offer" && typeof s.sdp === "string") {
-			if (peers.has(from) || peers.size >= MAX_PEERS) return;
-			const sdp = await answerOffer(from, s.sdp);
-			signal_({
-				t: "answer",
-				to: from,
-				id: s.id,
-				sdp
-			});
-		} else if (s.t === "answer" && typeof s.sdp === "string" && typeof s.id === "string") await takeAnswer(s.id, from, s.sdp);
-	} catch (err) {
-		console.warn("call setup failed", err);
-	}
-}
-async function maybeOffer(to) {
-	if (!call || call.id > to || peers.has(to) || peers.size >= MAX_PEERS) return;
-	for (const o of pending.values()) if (o.to === to) return;
-	const o = await makeOffer(to);
-	signal_({
-		t: "offer",
-		to,
-		id: o.id,
-		sdp: o.sdp
-	});
-}
-roomHooks.push((_by, sameTab, data) => {
-	if (sameTab || !call || !data || typeof data !== "object") return;
-	const c = data.call;
-	if (!c || c.tag !== call.tag) return;
-	incoming$1(c.data, 0, null);
-});
-function gathered(pc, ms = 4e3) {
-	if (pc.iceGatheringState === "complete") return Promise.resolve();
-	return new Promise((res) => {
-		const t = setTimeout(res, ms);
-		pc.addEventListener("icegatheringstatechange", () => {
-			if (pc.iceGatheringState === "complete") {
-				clearTimeout(t);
-				res();
-			}
-		});
-	});
-}
-var local = () => live.value?.local ?? null;
-var myTrack = (kind) => (kind === "video" ? local()?.getVideoTracks()[0] : local()?.getAudioTracks()[0]) ?? null;
-var transceiverOf = (pc, kind) => pc.getTransceivers().find((t) => t.receiver.track && t.receiver.track.kind === kind && t.currentDirection !== "stopped");
-async function makeOffer(to) {
-	const pc = new RTCPeerConnection({ iceServers: ICE });
-	const dc = pc.createDataChannel("call");
-	const st = local();
-	for (const kind of ["audio", "video"]) pc.addTransceiver(myTrack(kind) ?? kind, {
-		direction: "sendrecv",
-		streams: st ? [st] : []
-	});
-	await pc.setLocalDescription(await pc.createOffer());
-	await gathered(pc);
-	const id = randomId(9);
-	pending.set(id, {
-		pc,
-		dc,
-		to,
-		made: Date.now()
-	});
-	return {
-		id,
-		sdp: pc.localDescription.sdp
-	};
-}
-function dropPending(id) {
-	const o = pending.get(id);
-	if (!o) return;
-	pending.delete(id);
-	if (peers.get(o.to)?.pc !== o.pc) o.pc.close();
-}
-async function answerOffer(from, sdp) {
-	const pc = new RTCPeerConnection({ iceServers: ICE });
-	const got = new Promise((res) => pc.ondatachannel = (e) => res(e.channel));
-	await pc.setRemoteDescription({
-		type: "offer",
-		sdp
-	});
-	const st = local();
-	for (const kind of ["audio", "video"]) {
-		const t = transceiverOf(pc, kind);
-		if (!t) continue;
-		t.direction = "sendrecv";
-		await t.sender.replaceTrack(myTrack(kind)).catch(() => {});
-		if (st) t.sender.setStreams?.(st);
-	}
-	await pc.setLocalDescription(await pc.createAnswer());
-	await gathered(pc);
-	adopt(from, pc, null);
-	got.then((dc) => attachChannel(from, pc, dc));
-	return pc.localDescription.sdp;
-}
-async function takeAnswer(offerId, from, sdp) {
-	const o = pending.get(offerId);
-	if (!o || o.to !== from) return;
-	pending.delete(offerId);
-	await o.pc.setRemoteDescription({
-		type: "answer",
-		sdp
-	});
-	adopt(from, o.pc, o.dc);
-}
-function adopt(id, pc, dc) {
-	if (!call || peers.has(id) || peers.size >= MAX_PEERS) return void pc.close();
-	const p = {
-		pc,
-		dc: null,
-		name: "…",
-		polite: call.id > id,
-		makingOffer: false,
-		ignoreOffer: false,
-		open: false,
-		failed: false,
-		remote: new MediaStream(),
-		send: () => {}
-	};
-	peers.set(id, p);
-	const take = (t) => {
-		for (const old of p.remote.getTracks()) if (old.kind === t.kind && old !== t) p.remote.removeTrack(old);
-		if (!p.remote.getTracks().includes(t)) p.remote.addTrack(t);
-		t.onmute = t.onunmute = t.onended = () => show();
-		show();
-	};
-	pc.ontrack = (e) => take(e.track);
-	for (const t of pc.getTransceivers()) if (t.receiver.track && /recv/.test(t.currentDirection ?? "")) take(t.receiver.track);
-	pc.onicecandidate = (e) => {
-		if (e.candidate) p.send({ candidate: e.candidate });
-	};
-	pc.onconnectionstatechange = () => {
-		const s = pc.connectionState;
-		if (s === "failed") {
-			p.failed = true;
-			show({ note: "Couldn't connect directly to someone. Their network or yours may need a relay (TURN) server." });
-		}
-		if (s === "closed" || s === "failed" && p.open) dropPeer(id, true);
-	};
-	pc.onnegotiationneeded = async () => {
-		if (!p.open) return;
-		try {
-			p.makingOffer = true;
-			await pc.setLocalDescription();
-			p.send({ description: pc.localDescription });
-		} catch (err) {
-			console.warn("offer failed", err);
-		} finally {
-			p.makingOffer = false;
-		}
-	};
-	setTimeout(() => {
-		if (peers.get(id) === p && !p.open) dropPeer(id, true);
-	}, OFFER_TIMEOUT);
-	if (dc) attachChannel(id, pc, dc);
-	show();
-}
-function attachChannel(id, pc, dc) {
-	const p = peers.get(id);
-	if (!p || p.pc !== pc) return;
-	p.dc = dc;
-	p.send = (data) => {
-		if (dc.readyState === "open") dc.send(JSON.stringify(data));
-	};
-	const start = () => {
-		if (p.open || !call) return;
-		p.open = true;
-		p.send({
-			hello: me.value ? nameOf(me.value.uid) : "",
-			w: call.mark
-		});
-		for (const kind of ["audio", "video"]) {
-			const t = myTrack(kind);
-			if (t && !pc.getSenders().some((x) => x.track === t)) pc.addTrack(t, local() ?? new MediaStream([t]));
-		}
-		show();
-	};
-	dc.onopen = start;
-	if (dc.readyState === "open") start();
-	dc.onclose = () => dropPeer(id, true);
-	dc.onmessage = (e) => {
-		let data;
-		try {
-			data = JSON.parse(String(e.data));
-		} catch {
-			return;
-		}
-		if (data && typeof data === "object") onDirect(id, p, data);
-	};
-}
-var str = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
-/** Data channel messages about the transcript or a recording; true when taken. */
-function onExtras(p, data) {
-	const o = (k) => data[k] && typeof data[k] === "object" ? data[k] : null;
-	if (o("cap")) return true;
-	const tx = o("tx");
-	if (tx) {
-		show({ txBy: tx.on ? str(tx.by, 40) || p.name : "" });
-		return true;
-	}
-	const rec = o("rec");
-	if (rec) {
-		show({ recBy: rec.on ? str(rec.by, 40) || p.name : "" });
-		return true;
-	}
-	if (o("claude")) return true;
-	return false;
-}
-async function onDirect(id, p, data) {
-	const pc = p.pc;
-	if (onExtras(p, data)) return show();
-	if (typeof data.hello === "string") {
-		p.name = data.hello.slice(0, 40) || "Guest";
-		if (typeof data.w === "string" && /^[a-z2-7]{6,16}$/.test(data.w)) p.w = data.w;
-		return show();
-	}
-	if (data.bye) {
-		dropPeer(id, true);
-		if (live.value?.pair && peers.size === 0) leave(false, true);
-		return;
-	}
-	if (data.end === "all") return leave(false, true);
-	if (typeof data.fwd === "string") return void incoming$1(data.fwd, data.hop === 1 ? 1 : 2, id);
-	try {
-		if (data.description && typeof data.description === "object") {
-			const d = data.description;
-			const collision = d.type === "offer" && (p.makingOffer || pc.signalingState !== "stable");
-			p.ignoreOffer = !p.polite && collision;
-			if (p.ignoreOffer) return;
-			await pc.setRemoteDescription(d);
-			if (d.type === "offer") {
-				await pc.setLocalDescription();
-				p.send({ description: pc.localDescription });
-			}
-		} else if (data.candidate && typeof data.candidate === "object") await pc.addIceCandidate(data.candidate).catch(() => {});
-	} catch (err) {
-		console.warn("negotiation failed", err);
-	}
-}
-function dropPeer(id, quiet) {
-	const p = peers.get(id);
-	if (!p) return;
-	peers.delete(id);
-	if (!quiet) p.send({ bye: true });
-	p.pc.close();
-	show();
-}
-async function getMedia() {
-	try {
-		return {
-			stream: await navigator.mediaDevices.getUserMedia({
-				audio: true,
-				video: {
-					width: { ideal: 640 },
-					height: { ideal: 360 }
-				}
-			}),
-			note: ""
-		};
-	} catch {
-		try {
-			return {
-				stream: await navigator.mediaDevices.getUserMedia({ audio: true }),
-				note: "Camera unavailable; you're in with sound only."
-			};
-		} catch (err) {
-			return {
-				stream: null,
-				note: `No microphone or camera (${err instanceof Error ? err.name : "error"}). You can still see and hear the others, or open the call in your browser.`
-			};
-		}
-	}
-}
-/**
-* Join a call in this window. `onLeft` runs once when you leave, with whether
-* the call ended for everyone (the chat then gets its "end" message).
-*/
-async function joinInApp(conv, secret, pair, mark, onLeft) {
-	if (call?.secret === secret) return;
-	if (call) leave(false, true);
-	const { tag, key } = await keysOf(secret);
-	call = {
-		secret,
-		tag,
-		key,
-		id: randomId(12),
-		mark,
-		onLeft
-	};
-	live.value = {
-		conv,
-		secret,
-		pair,
-		local: null,
-		mic: true,
-		cam: true,
-		note: "Starting your camera and microphone…",
-		tiles: []
-	};
-	const m = await getMedia();
-	if (call?.secret !== secret) {
-		m.stream?.getTracks().forEach((t) => t.stop());
-		return;
-	}
-	show({
-		local: m.stream,
-		cam: !!m.stream?.getVideoTracks().length,
-		mic: !!m.stream?.getAudioTracks().length,
-		note: m.note
-	});
-	signal_({ t: "hello" });
-	clearInterval(helloT);
-	let n = 0;
-	helloT = window.setInterval(() => {
-		if (!call || peers.size > 0 || ++n > 40) return;
-		for (const [id, o] of pending) if (Date.now() - o.made > OFFER_TIMEOUT) dropPending(id);
-		signal_({ t: "hello" });
-	}, 15e3);
-}
-/** Whether this window is in that call. */
-var inAppIn = (secret) => call?.secret === secret;
-var inAppActive = () => !!call;
-/**
-* Leave the call here. `all`: end it for everyone (the others' windows and call
-* pages hang up too). `tell`: say so in the chat (not when the chat told us).
-*/
-function leave(all, tell) {
-	const c = call;
-	if (!c) return;
-	if (all) for (const p of peers.values()) p.send({ end: "all" });
-	const finish = () => {
-		call = null;
-		clearInterval(helloT);
-		for (const id of [...peers.keys()]) dropPeer(id, false);
-		for (const id of [...pending.keys()]) dropPending(id);
-		seen.clear();
-		live.value?.local?.getTracks().forEach((t) => t.stop());
-		live.value = null;
-		if (tell) c.onLeft(all);
-	};
-	if (all) setTimeout(finish, 300);
-	else finish();
-}
-function toggle(kind) {
-	const l = live.value;
-	if (!l?.local) return;
-	const ts = kind === "audio" ? l.local.getAudioTracks() : l.local.getVideoTracks();
-	if (!ts.length) return;
-	const on = !(kind === "audio" ? l.mic : l.cam);
-	ts.forEach((t) => t.enabled = on);
-	show(kind === "audio" ? { mic: on } : { cam: on });
-}
-if (typeof window !== "undefined") window.addEventListener("pagehide", () => {
-	if (call) for (const p of peers.values()) p.send({ bye: true });
-});
 // src/app/ringtone.ts
 var CHOICE_KEY = "cm.ringtone";
 var DB_NAME = "cm-ringtone";
@@ -5773,705 +5262,6 @@ notifiedHooks.push(() => {
 	const st = myStatus.value;
 	if (st !== "busy" && st !== "call") playChime();
 });
-// src/app/call.ts
-/** The call page's address, set at build time. Empty: calls are off. */
-var CALL_URL = "https://parasite-call.vercel.app/".trim().replace(/#.*$/, "");
-var CALL_ORIGIN = (() => {
-	try {
-		return CALL_URL ? new URL(CALL_URL).origin : "";
-	} catch {
-		return "";
-	}
-})();
-var SECRET = /^[A-Za-z0-9_-]{16,64}$/;
-var MAX_SIGNAL = 3600;
-/** The secret of a call link in a message, if the message has one for our call page. */
-function callSecretIn(text) {
-	if (!CALL_URL || !text) return null;
-	const at = text.indexOf(`${CALL_URL}#r=`);
-	if (at < 0) return null;
-	const m = /^[A-Za-z0-9_-]{16,64}/.exec(text.slice(at + CALL_URL.length + 3));
-	return m ? m[0] : null;
-}
-/**
-* Call links this page tried to open, by secret: "waiting" until the call page
-* answers, "open" once it has, "quiet" when it didn't answer within a few
-* seconds (it opened elsewhere, or not at all).
-*/
-var callState = y$1({});
-var secretOfTag = /* @__PURE__ */ new Map();
-function setCallState(secret, st) {
-	callState.value = {
-		...callState.value,
-		[secret]: st
-	};
-}
-/** Call windows this page opened: their tag (a hash of the secret, as the room sees it) -> window. */
-var windows = /* @__PURE__ */ new Map();
-async function tagOf(secret) {
-	const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`messenger-call/tag/${secret}`));
-	return [...new Uint8Array(d)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-function newSecret() {
-	const bytes = crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(16));
-	return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-/** The call link for a secret. */
-var callLink = (secret) => `${CALL_URL}#r=${secret}`;
-/**
-* This page's mark in each call: a short random word that goes on the link you
-* open (so your call page can show it to the others' call pages) and in your
-* join message (so everyone's Messenger knows the mark is you). When someone's
-* call page sees a mark leave, its Messenger can say who left.
-*/
-var marks = /* @__PURE__ */ new Map();
-function markOf(secret) {
-	let m = marks.get(secret);
-	if (!m) {
-		m = Array.from(crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(8)), (b) => "abcdefghijklmnopqrstuvwxyz234567"[b & 31]).join("");
-		marks.set(secret, m);
-	}
-	return m;
-}
-/** Calls between two people (a direct message): when one of them leaves, the call is over. */
-var pairCalls = /* @__PURE__ */ new Set();
-/**
-* The link you open to join a call: the call link with your mark, and "p=1"
-* for a call between two people, so the call page ends it when either leaves.
-*/
-function joinLink(secret, pair, calling) {
-	if (pair) pairCalls.add(secret);
-	return `${callLink(secret)}&w=${markOf(secret)}${pairCalls.has(secret) ? "&p=1" : ""}${calling ? "&o=1" : ""}`;
-}
-/**
-* A link that ends the call in the browser it opens in: the call page it loads
-* tells the call's own tab there to hang up. For when Messenger has no link to
-* the call's tab (the desktop app opens calls in your browser).
-*/
-var endLink = (secret, all) => `${callLink(secret)}&end=${all ? "all" : "me"}`;
-/** Whether this page can reach the call's tab itself. */
-var callLinked = (secret) => callState.value[secret] === "open";
-/**
-* Open the call in its own small browser window (no tabs) instead of a tab,
-* where the browser allows it. Runs in the click, before the link's own
-* action: when the window opens, the link's tab is cancelled; when it's
-* refused (outside guests, some browsers), the link opens its tab as before.
-* The desktop app hands every new window to your default browser, so there
-* the link alone opens it, and only once.
-*/
-function popCall(e, secret) {
-	if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-	const w = Math.min(1100, screen.availWidth - 40);
-	const h = Math.min(760, screen.availHeight - 60);
-	if (inAppCalls()) {
-		e.preventDefault();
-		inAppNext = secret;
-		return;
-	}
-	if (mayRunPrograms() && platform()?.caps.desktop?.childProcess) {
-		e.preventDefault();
-		appWindow(secret, w, h);
-		return;
-	}
-	if (/Electron|Claude\//.test(navigator.userAgent)) return;
-	const left = Math.max(0, Math.round((screen.availWidth - w) / 2));
-	const top = Math.max(0, Math.round((screen.availHeight - h) / 2));
-	let win = null;
-	try {
-		win = window.open(e.currentTarget?.href || joinLink(secret), "", `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
-	} catch {
-		win = null;
-	}
-	if (win) e.preventDefault();
-}
-/**
-* Whether this published page asks for "full-access" (its manifest tag says so).
-* Claude refuses to publish that while outside people are invited to the
-* artifact, so the tag leaves it out for now and calls open in the browser.
-*/
-function mayRunPrograms() {
-	try {
-		const m = JSON.parse(document.getElementById("claude-artifacts-manifest")?.textContent ?? "{}");
-		return Array.isArray(m.permissions) && m.permissions.includes("full-access");
-	} catch {
-		return false;
-	}
-}
-/** The browser process showing each call, by secret. */
-var procs = /* @__PURE__ */ new Map();
-async function browserPaths() {
-	const d = platform()?.caps.desktop;
-	const plat = await d?.os?.platform().catch(() => "") ?? "";
-	const home = await d?.os?.homedir().catch(() => "") ?? "";
-	if (plat === "win32") return {
-		plat,
-		profile: `${home}\\AppData\\Local\\ClaudeMessenger\\CallWindow`,
-		list: [
-			"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
-			"C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
-			"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-			"C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-			`${home}\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe`
-		]
-	};
-	return {
-		plat,
-		profile: `${home}/.claude-messenger/call-window`,
-		list: plat === "darwin" ? [
-			"/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-			"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-			"/Applications/Chromium.app/Contents/MacOS/Chromium"
-		] : [
-			"/usr/bin/microsoft-edge",
-			"/usr/bin/google-chrome",
-			"/usr/bin/chromium",
-			"/usr/bin/chromium-browser"
-		]
-	};
-}
-function cantOpen(err) {
-	notice.value = `Couldn't open the call window (${err instanceof Error ? err.message : String(err)}). Open the call link in your browser instead.`;
-}
-async function appWindow(secret, w, h) {
-	const d = platform()?.caps.desktop;
-	const cp = d?.childProcess;
-	if (!d || !cp) return;
-	if (procs.has(secret)) return;
-	const link = joinLink(secret);
-	for (const [s, p] of procs) {
-		procs.delete(s);
-		p.kill().catch(() => {});
-		leftCall(s);
-	}
-	try {
-		const { list, profile, plat } = await browserPaths();
-		let path = "";
-		for (const p of list) if (!path && await d.fs?.exists(p).catch(() => false)) path = p;
-		if (!path) {
-			await cp.exec(plat === "win32" ? `start "" "${link}"` : plat === "darwin" ? `open "${link}"` : `xdg-open "${link}"`);
-			return;
-		}
-		const left = Math.max(0, Math.round((screen.availWidth - w) / 2));
-		const top = Math.max(0, Math.round((screen.availHeight - h) / 2));
-		const proc = cp.spawn(path, [
-			`--app=${link}`,
-			`--user-data-dir=${profile}`,
-			`--window-size=${w},${h}`,
-			`--window-position=${left},${top}`,
-			"--no-first-run",
-			"--no-default-browser-check"
-		]);
-		const started = Date.now();
-		procs.set(secret, proc);
-		updateOnCall();
-		proc.on("error", (err) => {
-			if (procs.get(secret) !== proc) return;
-			procs.delete(secret);
-			cantOpen(err);
-			updateOnCall();
-		});
-		proc.on("exit", () => {
-			if (procs.get(secret) !== proc) return;
-			procs.delete(secret);
-			if (Date.now() - started > 3e3) leftCall(secret);
-			updateOnCall();
-		});
-		proc.pid.then((pid) => pid && setCallState(secret, "open"));
-	} catch (err) {
-		cantOpen(err);
-	}
-}
-/** A call link clicked in the installed app, to start in its window once its chat is known. */
-var inAppNext = "";
-/** Chat of each call this page has joined, so it can say when you left. */
-var convOfSecret = /* @__PURE__ */ new Map();
-/** Chat of each call this page has opened, kept after you leave (you may join again from the call's tab). */
-var chatOfCall = /* @__PURE__ */ new Map();
-/** Watch for the call page a call link just opened to answer. */
-function callOpened(secret, conv) {
-	if (!CALL_URL || !SECRET.test(secret)) return;
-	if (conv) {
-		convOfSecret.set(secret, conv);
-		chatOfCall.set(secret, conv);
-	}
-	if (ringing.value?.secret === secret) stopRinging();
-	if (inAppNext === secret && conv) {
-		inAppNext = "";
-		setCallState(secret, "open");
-		joinInApp(conv, secret, convs.value[conv]?.kind === "dm", markOf(secret), (all) => {
-			if (callState.value[secret] === "open") setCallState(secret, "quiet");
-			if (!all) return leftCall(secret);
-			convOfSecret.delete(secret);
-			post(conv, `${evText("end", secret)} all`);
-			updateOnCall();
-		}).then(updateOnCall);
-		return;
-	}
-	tagOf(secret).then((tag) => secretOfTag.set(tag, secret));
-	setCallState(secret, "waiting");
-	setTimeout(() => {
-		if (callState.value[secret] === "waiting") setCallState(secret, "quiet");
-	}, 6e3);
-}
-var EV = /^📞call:(start|ring|join|end)\b/;
-/** The call event a message carries, if it is one. */
-function callEvent(text) {
-	const secret = callSecretIn(text);
-	if (!secret || !text) return null;
-	const m = EV.exec(text.trimStart());
-	if (!m) return {
-		ev: /Calling again/.test(text) ? "ring" : "start",
-		secret
-	};
-	const t = text.trimEnd();
-	if (m[1] === "end") {
-		if (/ all$/.test(t)) return {
-			ev: "end",
-			secret,
-			all: true
-		};
-		const of = / for=([A-Za-z0-9_-]{1,64})$/.exec(t);
-		return of ? {
-			ev: "end",
-			secret,
-			of: of[1]
-		} : {
-			ev: "end",
-			secret
-		};
-	}
-	const w = / w=([a-z2-7]{6,16})$/.exec(t);
-	return w ? {
-		ev: m[1],
-		secret,
-		mark: w[1]
-	} : {
-		ev: m[1],
-		secret
-	};
-}
-var evText = (ev, secret) => `📞call:${ev} ${callLink(secret)}${ev === "end" ? "" : ` w=${markOf(secret)}`}`;
-var RING_MS = 9e4;
-/** The calls in a chat, in the order they started. */
-function callsIn(conv) {
-	const out = /* @__PURE__ */ new Map();
-	const pair = convs.value[conv]?.kind === "dm";
-	const msgs = messagesOf(conv).filter((m) => !m.del && !m.ai && !m.sealed).sort((a, b) => a.st - b.st);
-	for (const m of msgs) {
-		const e = callEvent(m.text);
-		if (!e) continue;
-		let c = out.get(e.secret);
-		if (!c) {
-			c = {
-				secret: e.secret,
-				by: m.by,
-				at: m.st,
-				first: m.id,
-				ringAt: m.st,
-				joined: /* @__PURE__ */ new Map([[m.by, m.st]]),
-				left: /* @__PURE__ */ new Map(),
-				marks: /* @__PURE__ */ new Map()
-			};
-			if (e.mark) c.marks.set(e.mark, m.by);
-			out.set(e.secret, c);
-			continue;
-		}
-		if (e.ev === "end") {
-			if (e.of) {
-				if (c.joined.has(e.of) && !c.left.has(e.of)) c.left.set(e.of, m.st);
-			} else c.left.set(m.by, m.st);
-			if (e.all) {
-				for (const u of c.joined.keys()) if (!c.left.has(u)) c.left.set(u, m.st);
-			}
-			const still = [...c.joined.keys()].filter((u) => !c.left.has(u));
-			if (pair && c.joined.size > 1 && still.length === 1) c.left.set(still[0], m.st);
-		} else {
-			if (e.mark) c.marks.set(e.mark, m.by);
-			if (e.ev === "ring" || e.ev === "start") c.ringAt = m.st;
-			if (!c.joined.has(m.by)) c.joined.set(m.by, m.st);
-			c.left.delete(m.by);
-		}
-	}
-	return [...out.values()];
-}
-/** Whether someone may still be in the call. */
-function callLive(c, now = Date.now()) {
-	if (now - c.at >= 72e5 || ![...c.joined.keys()].some((u) => !c.left.has(u))) return false;
-	return c.joined.size > 1 || now - c.ringAt < RING_MS;
-}
-/** What a call's line says, for this viewer. */
-function callLine(c, now = Date.now()) {
-	const uid = me.value?.uid;
-	const live = callLive(c, now);
-	const others = [...c.joined.keys()].filter((u) => u !== c.by);
-	const who = nameOf(c.by);
-	if (!others.length) {
-		if (live && now - c.ringAt < RING_MS) return {
-			kind: "ringing",
-			text: c.by === uid ? "You're calling…" : `${who} is calling…`
-		};
-		return {
-			kind: "missed",
-			text: c.by === uid ? "You called · no answer" : `Missed call from ${who}`
-		};
-	}
-	if (live) return {
-		kind: "live",
-		text: `Call in progress · started by ${c.by === uid ? "you" : who}`
-	};
-	const answered = Math.min(...others.map((u) => c.joined.get(u)));
-	const ended = c.left.size ? Math.max(...c.left.values()) : 0;
-	return {
-		kind: "done",
-		text: ended > answered ? `Call · ${duration(ended - answered)}` : "Call"
-	};
-}
-function duration(ms) {
-	const s = Math.round(ms / 1e3);
-	if (s < 60) return `${s} s`;
-	const m = Math.round(s / 60);
-	if (m < 60) return `${m} min`;
-	return `${Math.floor(m / 60)} h ${m % 60} min`;
-}
-/** The newest call in a chat that someone may still be in. */
-function activeCall(conv, now = Date.now()) {
-	const live = callsIn(conv).filter((c) => callLive(c, now));
-	return live[live.length - 1] ?? null;
-}
-/** A new call's secret per chat, made before the click so the Call link can point at it. */
-var nextSecret = /* @__PURE__ */ new Map();
-/** Where a chat's Call link goes: the call running there, or a new one. */
-function callTarget(conv) {
-	const live = activeCall(conv);
-	if (live) return {
-		secret: live.secret,
-		live
-	};
-	let s = nextSecret.get(conv);
-	if (!s) nextSecret.set(conv, s = newSecret());
-	return {
-		secret: s,
-		live: null
-	};
-}
-/**
-* The click on a chat's Call link (the link opens the call page itself).
-* Starts a call, or joins the one running; joining after the ring has ended,
-* with nobody else in it, rings the others again.
-*/
-function callClicked(conv, secret) {
-	if (ringing.value?.conv === conv) stopRinging();
-	const live = activeCall(conv);
-	const uid = me.value?.uid ?? "";
-	if (!live || live.secret !== secret) {
-		nextSecret.delete(conv);
-		post(conv, evText("start", secret));
-	} else if (Date.now() - live.ringAt > RING_MS && ![...live.joined.keys()].some((u) => u !== uid && !live.left.has(u))) post(conv, evText("ring", secret));
-	else if (!live.joined.has(uid) || live.left.has(uid)) post(conv, evText("join", secret));
-	callOpened(secret, conv);
-}
-/** The click on the Call link beside a person: their direct message, then its call. */
-function personCallClicked(uid, secret) {
-	const conv = openDm(uid);
-	openConv(conv);
-	callClicked(conv, secret);
-}
-var AWAY_MS = 8e3;
-var BACK_MS = 2e3;
-var lastHere = Date.now();
-var lastActive = 0;
-var backT = 0;
-for (const ev of [
-	"pointerdown",
-	"pointermove",
-	"keydown",
-	"wheel"
-]) window.addEventListener(ev, () => lastActive = Date.now(), {
-	capture: true,
-	passive: true
-});
-setInterval(() => {
-	if (document.visibilityState !== "visible" || !(document.hasFocus() || Date.now() - lastActive < 1500)) return;
-	const now = Date.now();
-	const away = now - lastHere;
-	lastHere = now;
-	if (away < AWAY_MS) return;
-	clearTimeout(backT);
-	backT = window.setTimeout(() => Date.now() - lastHere < 1500 && closeUnheard(now), BACK_MS);
-}, 500);
-/** Close, for you, the calls this page can't hear from that you joined before going away. */
-function closeUnheard(back) {
-	const uid = me.value?.uid ?? "";
-	for (const conv of Object.keys(convs.value)) for (const c of callsIn(conv)) {
-		if (!callLive(c) || !inCall(c) || callLinked(c.secret) || procs.has(c.secret)) continue;
-		if ((c.joined.get(uid) ?? Infinity) + AWAY_MS > back) continue;
-		endCall(conv, c.secret, convs.value[conv]?.kind === "dm");
-	}
-}
-var ALONE_MS = 5e3;
-function soloCheck(conv, secret) {
-	if (convs.value[conv]?.kind !== "group") return;
-	setTimeout(() => {
-		const uid = me.value?.uid ?? "";
-		const c = callsIn(conv).find((x) => x.secret === secret);
-		if (!c || !callLive(c) || c.joined.size < 2) return;
-		const still = [...c.joined.keys()].filter((u) => !c.left.has(u));
-		if (still.length !== 1 || still[0] === uid) return;
-		post(conv, `${evText("end", secret)} for=${still[0]}`);
-	}, ALONE_MS);
-}
-setInterval(() => {
-	const uid = me.value?.uid ?? "";
-	for (const [secret, conv] of convOfSecret) {
-		if (callState.value[secret] !== "open") continue;
-		const c = callsIn(conv).find((x) => x.secret === secret);
-		if (c && c.left.has(uid)) post(conv, evText("join", secret));
-	}
-}, 5e3);
-/** Whether you're in this call, as far as the chat knows. */
-function inCall(c) {
-	const uid = me.value?.uid ?? "";
-	return c.joined.has(uid) && !c.left.has(uid);
-}
-/**
-* Leave a call from Messenger (the button on its line), for when its tab closed
-* without Messenger hearing, as when it opened in another browser. In a direct
-* message, or with everyone: the call ends for all.
-*/
-function endCall(conv, secret, all) {
-	convOfSecret.delete(secret);
-	const proc = procs.get(secret);
-	procs.delete(secret);
-	proc?.kill().catch(() => {});
-	hangUp(secret, all);
-	if (ringing.value?.secret === secret) stopRinging();
-	post(conv, `${evText("end", secret)}${all ? " all" : ""}`);
-	if (!all) soloCheck(conv, secret);
-	updateOnCall();
-}
-/**
-* Tell the call's tab (when this page has a link to it) to leave the call, or
-* to end it for everyone: it passes that to the other call pages directly, so
-* their tabs hang up too. Then close the tab if the browser lets us.
-*/
-function hangUp(secret, all) {
-	if (inAppIn(secret)) {
-		leave(all, false);
-		if (callState.value[secret] === "open") setCallState(secret, "quiet");
-	}
-	tagOf(secret).then((tag) => {
-		const w = windows.get(tag);
-		windows.delete(tag);
-		if (callState.value[secret] === "open") setCallState(secret, "quiet");
-		if (w) {
-			try {
-				w.postMessage({
-					mc: "end",
-					all
-				}, CALL_ORIGIN);
-			} catch {}
-			setTimeout(() => {
-				try {
-					w.close();
-				} catch {}
-			}, 900);
-		}
-		updateOnCall();
-	});
-}
-/** The call's "Open in browser" link was clicked: leave here, the call page takes over (calls open there from now on). */
-function toBrowser(secret) {
-	setInAppOff(true);
-	leave(false, false);
-	if (callState.value[secret] === "open") setCallState(secret, "quiet");
-	updateOnCall();
-}
-/** Note in the chat that you left a call (when this page knows: the call page said so, or its tab closed). */
-function leftCall(secret) {
-	const conv = convOfSecret.get(secret);
-	if (!conv) return;
-	convOfSecret.delete(secret);
-	post(conv, `${evText("end", secret)}${convs.value[conv]?.kind === "dm" ? " all" : ""}`);
-	soloCheck(conv, secret);
-	updateOnCall();
-}
-/** An incoming call shown on the page until it is joined, dismissed or rings out. */
-var ringing = y$1(null);
-var ringT = 0;
-/** Whether a call should still ring here: nobody hung up on it, it isn't over, and you're not in it. */
-function stillRinging(conv, secret) {
-	const c = callsIn(conv).find((x) => x.secret === secret);
-	if (!c) return true;
-	const uid = me.value?.uid ?? "";
-	if (Date.now() - c.ringAt >= RING_MS || !callLive(c)) return false;
-	if (c.left.has(c.by)) return false;
-	return !(c.joined.has(uid) && !c.left.has(uid));
-}
-/** Stop the ring if the call it's for has ended or been answered here. */
-function checkRinging() {
-	const r = ringing.value;
-	if (r && !stillRinging(r.conv, r.secret)) stopRinging();
-}
-function stopRinging() {
-	ringing.value = null;
-	clearTimeout(ringT);
-	stopRingtone();
-	setTrayCall(null);
-}
-/** The click on the ringing call's Join link. */
-function answerRing() {
-	const r = ringing.value;
-	if (!r) return;
-	stopRinging();
-	openConv(r.conv);
-	post(r.conv, evText("join", r.secret));
-	callOpened(r.secret, r.conv);
-}
-newMsgHooks.push((conv, m, text) => {
-	const e = m.ai ? null : callEvent(text);
-	if (!e) return false;
-	if (e.ev === "join" || e.ev === "end") {
-		if (m.by === me.value?.uid && ringing.value?.secret === e.secret) stopRinging();
-		if (e.ev === "end" && ringing.value?.secret === e.secret) setTimeout(checkRinging, 0);
-		if (e.ev === "end" && !e.of && Date.now() - m.st < 6e4 && (e.all || m.by === me.value?.uid) && convOfSecret.has(e.secret)) {
-			convOfSecret.delete(e.secret);
-			hangUp(e.secret, false);
-		}
-		return true;
-	}
-	if (Date.now() - m.st > RING_MS || chatMode(conv) === "mute" || convOfSecret.has(e.secret) || !stillRinging(conv, e.secret)) return true;
-	const c = convs.value[conv];
-	const who = nameOf(m.by);
-	const where = c && c.kind === "group" ? ` in ${convTitle(c)}` : "";
-	ringing.value = {
-		conv,
-		secret: e.secret,
-		by: m.by,
-		at: Date.now()
-	};
-	clearTimeout(ringT);
-	ringT = window.setTimeout(stopRinging, RING_MS);
-	if (!inQuiet(notifyPrefs.value.quiet, /* @__PURE__ */ new Date())) startRingtone();
-	const label = `📞 Join ${who}'s call`.slice(0, 60);
-	setTrayCall({
-		label,
-		href: joinLink(e.secret)
-	});
-	if (isAway()) systemNotify(`📞 ${who} is calling${where}. Open RoomTalk and press Join, or pick "${label}" on its tray icon.`);
-	return true;
-});
-window.addEventListener("message", (e) => {
-	if (!CALL_ORIGIN || e.origin !== CALL_ORIGIN || !e.source) return;
-	const m = e.data;
-	if (!m || typeof m !== "object" || typeof m.tag !== "string" || !/^[0-9a-f]{24}$/.test(m.tag)) return;
-	const src = e.source;
-	const known = windows.get(m.tag);
-	if (known && known !== src) return;
-	if (!known) {
-		if (!openedByLink(src)) return;
-		windows.set(m.tag, src);
-	}
-	if (m.mc === "bye") {
-		const secret = secretOfTag.get(m.tag);
-		if (secret) leftCall(secret);
-		return;
-	}
-	if (m.mc === "joined") {
-		const secret = secretOfTag.get(m.tag);
-		const conv = secret && chatOfCall.get(secret);
-		if (!secret || !conv) return;
-		setCallState(secret, "open");
-		convOfSecret.set(secret, conv);
-		const c = callsIn(conv).find((x) => x.secret === secret);
-		if (c && !inCall(c) && myRole.value !== "reader") post(conv, evText("join", secret));
-		updateOnCall();
-		return;
-	}
-	if (m.mc === "gone") {
-		const secret = secretOfTag.get(m.tag);
-		const conv = secret && chatOfCall.get(secret);
-		if (!secret || !conv || typeof m.w !== "string") return;
-		const c = callsIn(conv).find((x) => x.secret === secret);
-		const who = c?.marks.get(m.w);
-		if (c && who && who !== me.value?.uid && c.joined.has(who) && !c.left.has(who) && myRole.value !== "reader") post(conv, `${evText("end", secret)} for=${who}`);
-		return;
-	}
-	if (m.mc === "ready") {
-		const secret = secretOfTag.get(m.tag);
-		if (secret) setCallState(secret, "open");
-		src.postMessage({
-			mc: "ready",
-			name: me.value ? nameOf(me.value.uid) : ""
-		}, CALL_ORIGIN);
-		return;
-	}
-	if (m.mc === "signal" && typeof m.data === "string" && m.data.length <= MAX_SIGNAL) {
-		const room = platform()?.caps.room;
-		if (!room) return void src.postMessage({
-			mc: "error",
-			text: "Messenger isn't connected right now."
-		}, CALL_ORIGIN);
-		room.emit("post", { call: {
-			tag: m.tag,
-			data: m.data
-		} }).catch(() => {
-			src.postMessage({
-				mc: "error",
-				text: "Messenger couldn't pass the call setup on. Your access may not allow it."
-			}, CALL_ORIGIN);
-		});
-	}
-});
-/** Whether this window is a tab we opened (window.open or the rel=opener link). */
-function openedByLink(src) {
-	try {
-		return src.opener === window;
-	} catch {
-		return false;
-	}
-}
-roomHooks.push((_by, sameTab, data) => {
-	if (sameTab || !data || typeof data !== "object") return;
-	const c = data.call;
-	if (!c || typeof c.tag !== "string" || typeof c.data !== "string" || c.data.length > MAX_SIGNAL) return;
-	const w = windows.get(c.tag);
-	if (!w) return;
-	if (w.closed) return void windows.delete(c.tag);
-	w.postMessage({
-		mc: "signal",
-		data: c.data
-	}, CALL_ORIGIN);
-});
-setInterval(() => {
-	checkRinging();
-	for (const [tag, w] of windows) {
-		if (!w.closed) continue;
-		windows.delete(tag);
-		const secret = secretOfTag.get(tag);
-		if (secret) {
-			if (callState.value[secret] === "open") setCallState(secret, "quiet");
-			leftCall(secret);
-		}
-	}
-	updateOnCall();
-}, 3e3);
-/** Whether you're in a call: a call tab of this page is open, or a call you joined here has someone else in it. */
-function updateOnCall() {
-	const uid = me.value?.uid ?? "";
-	let on = procs.size > 0 || inAppActive();
-	if (!on) for (const [secret, conv] of convOfSecret) {
-		if (callState.value[secret] === "open") {
-			on = true;
-			break;
-		}
-		const c = callsIn(conv).find((x) => x.secret === secret);
-		if (c && callLive(c) && [...c.joined.keys()].some((u) => u !== uid && !c.left.has(u))) {
-			on = true;
-			break;
-		}
-	}
-	if (onCall.value !== on) onCall.value = on;
-}
 // src/app/Phone.tsx
 function Phone({ tone = "ok" }) {
 	return /* @__PURE__ */ a("svg", {
@@ -6485,132 +5275,6 @@ function Phone({ tone = "ok" }) {
 			fill: "currentColor",
 			d: "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"
 		})
-	});
-}
-// src/app/InCallView.tsx
-function Video({ stream, muted, mirror }) {
-	const ref = T(null);
-	A$1(() => {
-		const v = ref.current;
-		if (!v) return;
-		if (v.srcObject !== stream) v.srcObject = stream;
-		v.play().catch(() => {});
-	});
-	return /* @__PURE__ */ a("video", {
-		ref,
-		autoplay: true,
-		playsInline: true,
-		muted,
-		class: mirror ? "mirror" : ""
-	});
-}
-function InCall() {
-	const l = live.value;
-	if (!l) return null;
-	const c = convs.value[l.conv];
-	const title = c ? convTitle(c) : "Call";
-	const me$4 = me.value ? nameOf(me.value.uid) : "You";
-	const n = l.tiles.length;
-	return /* @__PURE__ */ a("div", {
-		class: "incall",
-		role: "dialog",
-		"aria-label": `Call in ${title}`,
-		children: [
-			/* @__PURE__ */ a("div", {
-				class: "incall-head",
-				children: [/* @__PURE__ */ a("strong", { children: [
-					/* @__PURE__ */ a(Phone, {}),
-					" ",
-					title
-				] }), /* @__PURE__ */ a("span", {
-					class: "small",
-					children: n === 0 ? "Waiting for the others to join…" : `${n + 1} in the call`
-				})]
-			}),
-			(l.recBy || l.txBy) && /* @__PURE__ */ a("div", {
-				class: "incall-flags",
-				role: "status",
-				children: [l.recBy && /* @__PURE__ */ a("span", { children: [
-					/* @__PURE__ */ a("span", { class: "rec-dot" }),
-					" Recording, started by ",
-					l.recBy
-				] }), l.txBy && /* @__PURE__ */ a("span", { children: [
-					"📝 Transcript on, started by ",
-					l.txBy,
-					". This window can't write down your own voice; open the call in Chrome or Edge for that."
-				] })]
-			}),
-			/* @__PURE__ */ a("div", {
-				class: `incall-grid n${Math.min(n + 1, 6)}`,
-				children: [/* @__PURE__ */ a("div", {
-					class: "incall-tile me",
-					children: [l.local?.getVideoTracks().length && l.cam ? /* @__PURE__ */ a(Video, {
-						stream: l.local,
-						muted: true,
-						mirror: true
-					}) : /* @__PURE__ */ a("div", {
-						class: "incall-face",
-						children: me$4.slice(0, 1).toUpperCase()
-					}), /* @__PURE__ */ a("span", {
-						class: "incall-name",
-						children: [
-							me$4,
-							" (you)",
-							l.mic ? "" : " · muted"
-						]
-					})]
-				}), l.tiles.map((t) => /* @__PURE__ */ a("div", {
-					class: "incall-tile",
-					children: [
-						/* @__PURE__ */ a(Video, { stream: t.stream }),
-						!t.video && /* @__PURE__ */ a("div", {
-							class: "incall-face",
-							children: t.name.slice(0, 1).toUpperCase()
-						}),
-						/* @__PURE__ */ a("span", {
-							class: "incall-name",
-							children: [t.name, t.state === "connecting" ? " · connecting…" : t.state === "failed" ? " · couldn't connect" : ""]
-						})
-					]
-				}, t.id))]
-			}),
-			l.note && /* @__PURE__ */ a("p", {
-				class: "incall-note small",
-				children: l.note
-			}),
-			/* @__PURE__ */ a("div", {
-				class: "incall-bar",
-				children: [
-					/* @__PURE__ */ a("button", {
-						onClick: () => toggle("audio"),
-						disabled: !l.local?.getAudioTracks().length,
-						"aria-pressed": !l.mic,
-						children: l.mic ? "🎙 Mute" : "🔇 Unmute"
-					}),
-					/* @__PURE__ */ a("button", {
-						onClick: () => toggle("video"),
-						disabled: !l.local?.getVideoTracks().length,
-						"aria-pressed": !l.cam,
-						children: l.cam ? "📷 Camera off" : "📷 Camera on"
-					}),
-					/* @__PURE__ */ a("a", {
-						class: "btn",
-						href: joinLink(l.secret, l.pair),
-						target: "_blank",
-						rel: "noopener",
-						title: "Leave here and open the call in your browser, where you can also record it and turn on the transcript",
-						onClick: () => toBrowser(l.secret),
-						children: "Open in browser"
-					}),
-					/* @__PURE__ */ a("button", {
-						class: "danger",
-						onClick: () => leave(l.pair, true),
-						title: l.pair ? "Ends the call for both of you" : "Takes you out; the call carries on for the others",
-						children: l.pair ? "End call" : "Leave"
-					})
-				]
-			})
-		]
 	});
 }
 // src/app/files.ts
@@ -7364,4 +6028,4 @@ function removeContact(uid) {
 		hide: chatPartners.value.has(uid) && !v.hide.includes(uid) ? [...v.hide, uid] : v.hide
 	});
 }
-export { addMembers as $, parseQuery as $n, plainText as $t, personCallClicked as A, ulid as An, isOwnerUid as At, customName as B, measure as Bn, myRole as Bt, callLinked as C, voiceAsk as Cn, enableNotifications as Ct, endLink as D, open as Dn, givenName as Dt, endCall as E, generateIdentity as En, focusMsg as Et, myStatus as F, allBuckets as Fn, markRead as Ft, setCustomRingtone as G, fromTokens as Gn, notifyPrefs as Gt, playChime as H, runRetention as Hn, names as Ht, setStatusChoice as I, appendAudit as In, me as It, soundBlocked as J, mentionName as Jn, openConv as Jt, setMsgSound as K, toTokens as Kn, notifyState as Kt, statusChoice as L, auditMonth as Ln, mentionsOf as Lt, ringing as M, callsClaude as Mn, leave$1 as Mt, stopRinging as N, speakable as Nn, loadAllHistory as Nt, inCall as O, seal as On, install as Ot, STATUS_LABEL as P, DOC_LIMIT as Pn, loadHistory as Pt, setInAppOff as Q, matches as Qn, people as Qt, statusOf as R, dayStart as Rn, messagesOf as Rt, callLine as S, updateTray as Sn, editMsg as St, callsIn as T, b64$1 as Tn, exportChats as Tt, previewRingtone as U, staleBuckets as Un, newerVersion as Ut, msgSound as V, readAudit as Vn, nameOf as Vt, ringChoice as W, activeQuery as Wn, notice as Wt, inAppOff as X, fold as Xn, outbox as Xt, inAppCalls as Y, a as Yn, openDm as Yt, inAppPossible as Z, isEmpty as Zn, peers$1 as Zt, Phone as _, toast as _n, Q as _r, deleteGroup as _t, openPicture as a, relayOnline as an, findLinks as ar, canAsk as at, callClicked as b, typing as bn, discard as bt, download as c, retry as cn, bucketPath as cr, canRenameGroup as ct, isPreviewable as d, setChatMode as dn, y$1 as dr, chatMode as dt, platform as en, CARD_KINDS as er, adminDb as et, loadFile as f, setClaude as fn, A$1 as fr, claudeChat as ft, InCall as g, start as gn, $ as gr, current as gt, uploads as h, setRole as hn, w$2 as hr, createGroup as ht, Viewer as i, receiptOf as in, classifyLink as ir, badgeUnread as it, popCall as j, MODES as jn, isSoloClaude as jt, joinLink as k, unb64$1 as kn, installState as kt, fileMode as l, roleOf as ln, emptyBucket as lr, carried as lt, setFileMode as m, setQuiet as mn, d$2 as mr, convs as mt, contacts as n, reactionsOf as nn, REACTIONS as nr, askClaude as nt, assetUsage as o, removeMember as on, createPlatform as or, canDeleteGroup as ot, sendFile as p, setNick as pn, T as pr, convTitle as pt, setRingChoice as q, Markdown as qn, openClaudeChat as qt, removeContact as r, ready as rn, ROLES as rr, asking as rt, dismissUpload as s, renameGroup as sn, bucketId as sr, canRemove as st, addContact as t, post as tn, MAX_TEXT as tr, askAboutMsg as tt, fmtSize as u, searchQ as un, isoWeek as ur, catchUp as ut, CALL_URL as v, toggleReact as vn, deleteMsg as vt, callTarget as w, missingKeys as wn, encrypts as wt, callEvent as x, unreadOf as xn, dmIdWith as xt, answerRing as y, tts as yn, dictation as yt, clearCustomRingtone as z, exportMarkdown as zn, myConvs as zt };
+export { deleteGroup as $, y$1 as $n, setQuiet as $t, setMsgSound as A, runRetention as An, notifyState as At, badgeUnread as B, matches as Bn, reactionsOf as Bt, clearCustomRingtone as C, allBuckets as Cn, myRole as Ct, previewRingtone as D, exportMarkdown as Dn, newerVersion as Dt, playChime as E, dayStart as En, newMsgHooks as Et, addMembers as F, Markdown as Fn, peers as Ft, carried as G, ROLES as Gn, renameGroup as Gt, canDeleteGroup as H, CARD_KINDS as Hn, receiptOf as Ht, adminDb as I, mentionName as In, people as It, claudeChat as J, createPlatform as Jn, roomHooks as Jt, catchUp as K, classifyLink as Kn, retry as Kt, askAboutMsg as L, a as Ln, plainText as Lt, soundBlocked as M, activeQuery as Mn, openConv as Mt, startRingtone as N, fromTokens as Nn, openDm as Nt, ringChoice as O, measure as On, notice as Ot, stopRingtone as P, toTokens as Pn, outbox as Pt, current as Q, isoWeek as Qn, setNick as Qt, askClaude as R, fold as Rn, platform as Rt, statusOf as S, DOC_LIMIT as Sn, myConvs as St, msgSound as T, auditMonth as Tn, names as Tt, canRemove as U, MAX_TEXT as Un, relayOnline as Ut, canAsk as V, parseQuery as Vn, ready as Vt, canRenameGroup as W, REACTIONS as Wn, removeMember as Wt, convs as X, bucketPath as Xn, setChatMode as Xt, convTitle as Y, bucketId as Yn, searchQ as Yt, createGroup as Z, emptyBucket as Zn, setClaude as Zt, STATUS_LABEL as _, ulid as _n, loadHistory as _t, openPicture as a, toggleReact as an, Q as ar, enableNotifications as at, setStatusChoice as b, callsClaude as bn, mentionsOf as bt, download as c, unreadOf as cn, focusMsg as ct, isPreviewable as d, missingKeys as dn, installState as dt, setRole as en, A$1 as er, deleteMsg as et, loadFile as f, b64 as fn, isAway as ft, Phone as g, unb64 as gn, loadAllHistory as gt, uploads as h, seal as hn, leave as ht, Viewer as i, toast as in, $ as ir, editMsg as it, setRingChoice as j, staleBuckets as jn, openClaudeChat as jt, setCustomRingtone as k, readAudit as kn, notifyPrefs as kt, fileMode as l, updateTray as ln, givenName as lt, setFileMode as m, open as mn, isSoloClaude as mt, contacts as n, start as nn, d$2 as nr, discard as nt, assetUsage as o, tts as on, encrypts as ot, sendFile as p, generateIdentity as pn, isOwnerUid as pt, chatMode as q, findLinks as qn, roleOf as qt, removeContact as r, systemNotify as rn, w$2 as rr, dmIdWith as rt, dismissUpload as s, typing as sn, exportChats as st, addContact as t, setTrayCall as tn, T as tr, dictation as tt, fmtSize as u, voiceAsk as un, install as ut, myStatus as v, MODES as vn, markRead as vt, customName as w, appendAudit as wn, nameOf as wt, statusChoice as x, speakable as xn, messagesOf as xt, onCall as y, inQuiet as yn, me as yt, asking as z, isEmpty as zn, post as zt };

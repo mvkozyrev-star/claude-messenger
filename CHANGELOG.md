@@ -1,5 +1,9 @@
 # Changelog
 
+## Version 60 (2026-12-02)
+
+- Deleted the unused in-window call mode: `src/app/incall.ts`, `InCallView.tsx`, the "Run calls in this app window" setting and their styles. It was an earlier attempt to run a call inside the installed app's own window; that window doesn't allow the camera or microphone, so the mode never switched on. Every call opens the call page, as before.
+
 ## Version 59 (2026-12-02)
 
 - Rule from now on: the call page behaves the same whether it was opened from RoomTalk in a browser or from the Claude desktop app. Nothing in `extras.js` depends on a RoomTalk tab behind the page any more.

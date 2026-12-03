@@ -1,5 +1,5 @@
-import { $ as addMembers, $n as parseQuery, $t as plainText, A as personCallClicked, At as isOwnerUid, B as customName, Bt as myRole, C as callLinked, Cn as voiceAsk, Ct as enableNotifications, D as endLink, Dt as givenName, E as endCall, Et as focusMsg, F as myStatus, Ft as markRead, G as setCustomRingtone, Gn as fromTokens, Gt as notifyPrefs, H as playChime, Ht as names, I as setStatusChoice, It as me, J as soundBlocked, Jn as mentionName, Jt as openConv, K as setMsgSound, Kn as toTokens, Kt as notifyState, L as statusChoice, Lt as mentionsOf, M as ringing, Mn as callsClaude, Mt as leave, N as stopRinging, Nn as speakable, Nt as loadAllHistory, O as inCall, Ot as install, P as STATUS_LABEL, Pt as loadHistory, Q as setInAppOff, Qn as matches, Qt as people, R as statusOf, Rt as messagesOf, S as callLine, Sn as updateTray, St as editMsg, T as callsIn, U as previewRingtone, Ut as newerVersion, V as msgSound, Vt as nameOf, W as ringChoice, Wn as activeQuery, Wt as notice, X as inAppOff, Xn as fold, Xt as outbox, Y as inAppCalls, Yn as a, Yt as openDm, Z as inAppPossible, Zn as isEmpty, Zt as peers, _ as Phone, _n as toast, _t as deleteGroup, a as openPicture, an as relayOnline, ar as findLinks, at as canAsk, b as callClicked, bn as typing, bt as discard, c as download, cn as retry, ct as canRenameGroup, d as isPreviewable, dn as setChatMode, dr as y, dt as chatMode, en as platform, er as CARD_KINDS, f as loadFile, fn as setClaude, fr as A, ft as claudeChat, g as InCall, gn as start, gr as $, gt as current, h as uploads, hn as setRole, hr as w, ht as createGroup, i as Viewer, in as receiptOf, ir as classifyLink, it as badgeUnread, j as popCall, jn as MODES, jt as isSoloClaude, k as joinLink, kt as installState, ln as roleOf, lt as carried, mn as setQuiet, mr as d, mt as convs, n as contacts, nn as reactionsOf, nr as REACTIONS, nt as askClaude, on as removeMember, or as createPlatform, ot as canDeleteGroup, p as sendFile, pn as setNick, pr as T, pt as convTitle, q as setRingChoice, qn as Markdown, qt as openClaudeChat, r as removeContact, rn as ready, rr as ROLES, rt as asking, s as dismissUpload, sn as renameGroup, st as canRemove, t as addContact, tn as post, tr as MAX_TEXT, tt as askAboutMsg, u as fmtSize, un as searchQ, ut as catchUp, v as CALL_URL, vn as toggleReact, vt as deleteMsg, w as callTarget, wn as missingKeys, wt as encrypts, x as callEvent, xn as unreadOf, xt as dmIdWith, y as answerRing, yn as tts, yt as dictation, z as clearCustomRingtone, zt as myConvs } from "./app-core-Dt0OsXXe.js";
-import { a as addEvent, c as hasConnectors, d as plain, f as prefill, h as startAction, i as actionOpen, l as inputOf, m as sendMail, n as CALENDAR, o as addresses, p as runTool, r as MAIL, s as describe, t as AdminPanel, u as listConnectors } from "./app-features-BNwNERTU.js";
+import { $ as deleteGroup, $n as y, $t as setQuiet, A as setMsgSound, At as notifyState, B as badgeUnread, Bn as matches, Bt as reactionsOf, C as clearCustomRingtone, Ct as myRole, D as previewRingtone, Dt as newerVersion, E as playChime, F as addMembers, Fn as Markdown, Ft as peers, G as carried, Gn as ROLES, Gt as renameGroup, H as canDeleteGroup, Hn as CARD_KINDS, Ht as receiptOf, In as mentionName, It as people, J as claudeChat, Jn as createPlatform, K as catchUp, Kn as classifyLink, Kt as retry, L as askAboutMsg, Ln as a, Lt as plainText, M as soundBlocked, Mn as activeQuery, Mt as openConv, Nn as fromTokens, Nt as openDm, O as ringChoice, Ot as notice, Pn as toTokens, Pt as outbox, Q as current, Qt as setNick, R as askClaude, Rn as fold, Rt as platform, S as statusOf, St as myConvs, T as msgSound, Tt as names, U as canRemove, Un as MAX_TEXT, Ut as relayOnline, V as canAsk, Vn as parseQuery, Vt as ready, W as canRenameGroup, Wn as REACTIONS, Wt as removeMember, X as convs, Xt as setChatMode, Y as convTitle, Yt as searchQ, Z as createGroup, Zt as setClaude, _ as STATUS_LABEL, _t as loadHistory, a as openPicture, an as toggleReact, at as enableNotifications, b as setStatusChoice, bn as callsClaude, bt as mentionsOf, c as download, cn as unreadOf, ct as focusMsg, d as isPreviewable, dn as missingKeys, dt as installState, en as setRole, er as A, et as deleteMsg, f as loadFile, g as Phone, gt as loadAllHistory, h as uploads, ht as leave, i as Viewer, in as toast, ir as $, it as editMsg, j as setRingChoice, jt as openClaudeChat, k as setCustomRingtone, kt as notifyPrefs, ln as updateTray, lt as givenName, mt as isSoloClaude, n as contacts, nn as start, nr as d, nt as discard, on as tts, ot as encrypts, p as sendFile, pt as isOwnerUid, q as chatMode, qn as findLinks, qt as roleOf, r as removeContact, rr as w, rt as dmIdWith, s as dismissUpload, sn as typing, t as addContact, tr as T, tt as dictation, u as fmtSize, un as voiceAsk, ut as install, v as myStatus, vn as MODES, vt as markRead, w as customName, wt as nameOf, x as statusChoice, xn as speakable, xt as messagesOf, yt as me, z as asking, zn as isEmpty, zt as post } from "./app-core-BcmTJt-0.js";
+import { A as ringing, C as callsIn, D as joinLink, E as inCall, O as personCallClicked, S as callTarget, T as endLink, _ as answerRing, a as addEvent, b as callLine, c as hasConnectors, d as plain, f as prefill, g as CALL_URL, h as startAction, i as actionOpen, j as stopRinging, k as popCall, l as inputOf, m as sendMail, n as CALENDAR, o as addresses, p as runTool, r as MAIL, s as describe, t as AdminPanel, u as listConnectors, v as callClicked, w as endCall, x as callLinked, y as callEvent } from "./app-features-ClQO_mDg.js";
 // src/platform/runtime.ts
 var CAP_NAMES = [
 	"db",
@@ -98,7 +98,6 @@ function App() {
 			searching ? /* @__PURE__ */ a(SearchView, {}) : cur ? /* @__PURE__ */ a(ConvView, { conv: cur }, cur.id) : /* @__PURE__ */ a(Welcome, {}),
 			/* @__PURE__ */ a(Toast, {}),
 			/* @__PURE__ */ a(Ring, {}),
-			/* @__PURE__ */ a(InCall, {}),
 			/* @__PURE__ */ a(Viewer, {}),
 			actionOpen.value?.kind === "any" && /* @__PURE__ */ a(ConnectorDialog, {}, `any${actionOpen.value.conv}${actionOpen.value.title}`),
 			actionOpen.value && actionOpen.value.kind !== "any" && /* @__PURE__ */ a(ActionDialog, {}, `${actionOpen.value.kind}${actionOpen.value.conv}${actionOpen.value.title}`)
@@ -199,7 +198,7 @@ function Sidebar() {
 							/* @__PURE__ */ a("span", {
 								class: "version",
 								title: "This page's version of RoomTalk",
-								children: ["v", 59]
+								children: ["v", 60]
 							})
 						]
 					}),
@@ -1162,21 +1161,6 @@ function NotifySettings({ onClose }) {
 					})
 				] }),
 				/* @__PURE__ */ a(RingtoneSettings, {}),
-				inAppPossible() && /* @__PURE__ */ a("section", { children: [
-					/* @__PURE__ */ a("h3", { children: "Calls" }),
-					/* @__PURE__ */ a("label", {
-						class: "check",
-						children: [/* @__PURE__ */ a("input", {
-							type: "checkbox",
-							checked: !inAppOff.value,
-							onChange: (e) => setInAppOff(!e.target.checked)
-						}), "Run calls in this app window"]
-					}),
-					/* @__PURE__ */ a("p", {
-						class: "muted small",
-						children: "Turn this off to open calls in your browser instead."
-					})
-				] }),
 				/* @__PURE__ */ a("section", { children: [
 					/* @__PURE__ */ a("h3", { children: "Each chat" }),
 					/* @__PURE__ */ a("p", {
@@ -1628,7 +1612,7 @@ function Ring() {
 					where
 				] }), /* @__PURE__ */ a("span", {
 					class: "small",
-					children: [soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : "", inAppCalls() ? "The call opens right here." : "The call opens in its own window, or in your browser."]
+					children: [soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : "", "The call opens in its own window, or in your browser."]
 				})]
 			}),
 			/* @__PURE__ */ a("div", {

@@ -5,11 +5,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" />
     <script type="application/json" id="cm-config">{"url": ""}</script>
     <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications", "menu-bar"]}</script>
-    <link rel="modulepreload" crossorigin href="./assets/app-core-Dt0OsXXe.js">
-    <link rel="modulepreload" crossorigin href="./assets/app-features-BNwNERTU.js">
-    <link rel="modulepreload" crossorigin href="./assets/app-ui-u9JNZ352.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-core-BcmTJt-0.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-features-ClQO_mDg.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-ui-DDboRR1m.js">
     <link rel="modulepreload" crossorigin href="./assets/platform-BxDNVfYQ.js">
-    <link rel="modulepreload" crossorigin href="./assets/spike-CmfcLCnc.js">
+    <link rel="modulepreload" crossorigin href="./assets/spike-U8HVwFSZ.js">
     <style>
 /* Messenger layout. Colour tokens and base controls come from styles.css. */
 :root {
@@ -1340,89 +1340,6 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
   }
 }
 
-/* ---- a call in the app's own window ---- */
-.incall {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 16px;
-  background: #111418;
-  color: #f2f4f6;
-}
-.incall-head {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.incall-grid {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
-}
-.incall-grid.n1 {
-  grid-template-columns: 1fr;
-}
-.incall-tile {
-  position: relative;
-  min-height: 140px;
-  border-radius: 10px;
-  overflow: hidden;
-  background: #1f252c;
-  display: grid;
-  place-items: center;
-}
-.incall-tile video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.incall-tile video.mirror {
-  transform: scaleX(-1);
-}
-.incall-face {
-  position: relative;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 2rem;
-  background: #36404b;
-}
-.incall-name {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.55);
-  font-size: 0.85rem;
-}
-.incall-note {
-  margin: 0;
-  color: #c9d1d9;
-}
-.incall-bar {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-.incall-bar .danger {
-  background: #c62828;
-  color: #fff;
-  border-color: #c62828;
-}
-
 /* Claude in Contacts and in a members list. */
 .ai-dot {
   width: 1.1em;
@@ -1542,10 +1459,6 @@ a.side-call { display: inline-block; text-decoration: none; color: inherit; }
 /* The mark sits at the end of the message's last line, in room kept free for it. */
 .msg-body:has(> .tick) > .md > :last-child { padding-right: 2.6em; }
 .msg-body > .tick { display: block; width: fit-content; margin: -1.45em 0 0 auto; line-height: 1.45em; }
-/* In-app call: recording and transcript notes */
-.incall-flags { display: flex; flex-direction: column; gap: 4px; padding: 0 12px; font-size: 13px; }
-.incall-flags > span { padding: 4px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); }
-.rec-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #d93025; }
 /* ---- version 57: Talk to Claude ---- */
 .talk { display: flex; align-items: center; gap: 10px; margin: 0 16px 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .talk-mic { width: 44px; height: 44px; border-radius: 50%; font-size: 1.2rem; padding: 0; flex: none; }
@@ -1733,4 +1646,4 @@ a { color: var(--accent); }
 /*$vite$:1*/
 </style>
 <div id="app"></div>
-<script type="module" src="./assets/index-gxznFpz9.js"></script>
+<script type="module" src="./assets/index-Dmbipb5Z.js"></script>

@@ -8,8 +8,6 @@ import { fold, isEmpty, matches, parseQuery } from "./search";
 import { Markdown, mentionName } from "./markdown";
 import { activeQuery, fromTokens, toTokens, type Who } from "./mentions";
 import * as S from "./store";
-import { InCall } from "./InCallView";
-import { inAppCalls, inAppOff, inAppPossible, setInAppOff } from "./incall";
 import { CALL_URL, answerRing, callClicked, popCall, endCall, endLink, inCall, callEvent, callLine, callLinked, joinLink, callsIn, callTarget, personCallClicked, ringing, stopRinging } from "./call";
 import { clearCustomRingtone, customName, msgSound, playChime, previewRingtone, ringChoice, setCustomRingtone, setMsgSound, setRingChoice, soundBlocked } from "./ringtone";
 import { Phone } from "./Phone";
@@ -94,7 +92,6 @@ export function App() {
       {searching ? <SearchView /> : cur ? <ConvView conv={cur} key={cur.id} /> : <Welcome />}
       <Toast />
       <Ring />
-      <InCall />
       <Viewer />
       {actionOpen.value?.kind === "any" && <ConnectorDialog key={`any${actionOpen.value.conv}${actionOpen.value.title}`} />}
       {actionOpen.value && actionOpen.value.kind !== "any" && <ActionDialog key={`${actionOpen.value.kind}${actionOpen.value.conv}${actionOpen.value.title}`} />}
@@ -855,16 +852,6 @@ function NotifySettings({ onClose }: { onClose: () => void }) {
 
         <RingtoneSettings />
 
-        {inAppPossible() && (
-          <section>
-            <h3>Calls</h3>
-            <label class="check">
-              <input type="checkbox" checked={!inAppOff.value} onChange={(e) => setInAppOff(!(e.target as HTMLInputElement).checked)} />
-              Run calls in this app window
-            </label>
-            <p class="muted small">Turn this off to open calls in your browser instead.</p>
-          </section>
-        )}
 
         <section>
           <h3>Each chat</h3>
@@ -1243,7 +1230,7 @@ function Ring() {
         <span>
           <strong>{S.nameOf(r.by)}</strong> is calling{where}
         </span>
-        <span class="small">{soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : ""}{inAppCalls() ? "The call opens right here." : "The call opens in its own window, or in your browser."}</span>
+        <span class="small">{soundBlocked.value ? "Click anywhere on this page to hear the ringtone. " : ""}The call opens in its own window, or in your browser.</span>
       </div>
       <div class="ring-actions">
         <a class="btn primary" href={joinLink(r.secret, c?.kind === "dm")} target="_blank" rel="opener" onClick={(e) => (popCall(e, r.secret), answerRing())}>

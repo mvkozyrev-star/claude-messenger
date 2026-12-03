@@ -16,7 +16,6 @@ import * as S from "./store";
 import { inQuiet } from "./notify";
 import { startRingtone, stopRingtone } from "./ringtone";
 import { onCall } from "./status";
-import { inAppActive, inAppCalls, inAppIn, joinInApp, leave as leaveInApp, setInAppOff } from "./incall";
 
 /** The call page's address, set at build time. Empty: calls are off. */
 export const CALL_URL = ((import.meta.env.VITE_CALL_URL as string | undefined) ?? "").trim().replace(/#.*$/, "");
@@ -119,12 +118,6 @@ export function popCall(e: MouseEvent, secret: string) {
   if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   const w = Math.min(1100, screen.availWidth - 40);
   const h = Math.min(760, screen.availHeight - 60);
-  if (inAppCalls()) {
-    // The installed app's window allows calls: the call runs right here (callOpened starts it).
-    e.preventDefault();
-    inAppNext = secret;
-    return;
-  }
   if (mayRunPrograms() && S.platform()?.caps.desktop?.childProcess) {
     // Messenger installed as its own app: the call opens in a browser app window.
     e.preventDefault();
@@ -256,9 +249,6 @@ async function appWindow(secret: string, w: number, h: number) {
   }
 }
 
-/** A call link clicked in the installed app, to start in its window once its chat is known. */
-let inAppNext = "";
-
 /** Chat of each call this page has joined, so it can say when you left. */
 const convOfSecret = new Map<string, string>();
 /** Chat of each call this page has opened, kept after you leave (you may join again from the call's tab). */
@@ -272,18 +262,6 @@ export function callOpened(secret: string, conv?: string) {
     chatOfCall.set(secret, conv);
   }
   if (ringing.value?.secret === secret) stopRinging();
-  if (inAppNext === secret && conv) {
-    inAppNext = "";
-    setCallState(secret, "open");
-    void joinInApp(conv, secret, S.convs.value[conv]?.kind === "dm", markOf(secret), (all) => {
-      if (callState.value[secret] === "open") setCallState(secret, "quiet");
-      if (!all) return leftCall(secret);
-      convOfSecret.delete(secret);
-      S.post(conv, `${evText("end", secret)} all`);
-      updateOnCall();
-    }).then(updateOnCall);
-    return;
-  }
   void tagOf(secret).then((tag) => secretOfTag.set(tag, secret));
   setCallState(secret, "waiting");
   setTimeout(() => {
@@ -546,10 +524,6 @@ export function endCall(conv: string, secret: string, all: boolean) {
  * their tabs hang up too. Then close the tab if the browser lets us.
  */
 function hangUp(secret: string, all: boolean) {
-  if (inAppIn(secret)) {
-    leaveInApp(all, false);
-    if (callState.value[secret] === "open") setCallState(secret, "quiet");
-  }
   void tagOf(secret).then((tag) => {
     const w = windows.get(tag);
     windows.delete(tag);
@@ -566,14 +540,6 @@ function hangUp(secret: string, all: boolean) {
     }
     updateOnCall();
   });
-}
-
-/** The call's "Open in browser" link was clicked: leave here, the call page takes over (calls open there from now on). */
-export function toBrowser(secret: string) {
-  setInAppOff(true);
-  leaveInApp(false, false);
-  if (callState.value[secret] === "open") setCallState(secret, "quiet");
-  updateOnCall();
 }
 
 /** Note in the chat that you left a call (when this page knows: the call page said so, or its tab closed). */
@@ -767,7 +733,7 @@ setInterval(() => {
 /** Whether you're in a call: a call tab of this page is open, or a call you joined here has someone else in it. */
 function updateOnCall() {
   const uid = S.me.value?.uid ?? "";
-  let on = procs.size > 0 || inAppActive();
+  let on = procs.size > 0;
   if (!on)
     for (const [secret, conv] of convOfSecret) {
       if (callState.value[secret] === "open") {

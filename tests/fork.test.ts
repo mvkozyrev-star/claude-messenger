@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { fingerprint, generateIdentity, generateSigner, gopen, gseal, newGroupKey, seal, sign, verify } from "../src/domain/dmcrypto";
 import { parseReq, signedText } from "../src/app/model";
 import { assetTypeOf } from "../src/app/files";
-import { callKeys, sealSignal, unsealSignal } from "../src/app/incall";
 
 describe("signed posts", () => {
   const post = { type: "post" as const, id: "p1", conv: "g_abcdef", text: "hello", t: 5 };
@@ -52,16 +51,5 @@ describe("asset types", () => {
     expect(assetTypeOf("report.pdf", "")).toBe("application/pdf");
     expect(assetTypeOf("tool.exe", "application/octet-stream")).toBeNull();
     expect(assetTypeOf("fake.png", "text/html")).toBeNull();
-  });
-});
-
-describe("in-app call setup", () => {
-  it("seals like the call page and opens only with the same link", async () => {
-    const a = await callKeys("abcdefghijklmnop1234");
-    const b = await callKeys("zzzzzzzzzzzzzzzz9999");
-    expect(a.tag).toMatch(/^[0-9a-f]{24}$/);
-    const s = await sealSignal({ t: "hello", from: "me" }, a.key);
-    expect(await unsealSignal(s, a.key)).toEqual({ t: "hello", from: "me" });
-    await expect(unsealSignal(s, b.key)).rejects.toBeTruthy();
   });
 });
