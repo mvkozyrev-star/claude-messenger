@@ -1,5 +1,13 @@
 # Changelog
 
+## Version 63 (2026-12-03)
+
+- Fixed: someone who joined a call with the camera or microphone off couldn't turn it on later. The page only asked the browser for the devices ticked in the lobby, and the Mute and Camera buttons stayed greyed out when there was no track to switch on.
+- Now both buttons always work. Turning on a camera or microphone that has no track yet asks the browser for it at that moment (the browser may show its permission prompt then) and sends it to everyone in the call, including people still connecting. Each connection already has a slot for sound and video from the first offer, so the new track goes straight in with no renegotiation. The same happens if the camera failed at join ("joining with sound only") or a device was unplugged.
+- The buttons now show the real state at join: "Unmute" and "Camera on" when you joined with them off.
+- A microphone turned on during a recording is added to that recording.
+- The call page's cache name is `roomtalk-call-v6`. Changes are in `call/call.js` (`toggleMedia`, `addMyTrack`, `showMediaButtons`) and a small hook in `call/extras.js`. Browser and desktop app behave the same.
+
 ## Version 62 (2026-12-03)
 
 - Better call recordings. The first real recording (12 s, two people) was a 1920x910 picture of the whole browser tab at 15 frames a second and about 1 Mbit/s: soft, jerky, with the page's notices, captions and buttons in it, two 640x360 cameras stretched up, and no length in the file, so players showed no duration and couldn't jump around.

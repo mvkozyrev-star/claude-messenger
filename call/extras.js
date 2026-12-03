@@ -25,7 +25,7 @@
 "use strict";
 
 /** Hooks into call.js. direct(id, p, data) returns true when it took a data channel message. */
-const hooks = { direct: [], open: [], track: [], leave: [], join: [] };
+const hooks = { direct: [], open: [], track: [], mine: [], leave: [], join: [] };
 const runHooks = (name, ...args) => {
   for (const h of hooks[name]) {
     try {
@@ -61,6 +61,11 @@ const runHooks = (name, ...args) => {
       });
     if (dc.readyState === "open") fire();
     else dc.addEventListener("open", fire);
+  };
+  const origGot = gotMyTrack;
+  gotMyTrack = function (track) {
+    origGot(track);
+    runHooks("mine", track);
   };
   const origLeave = leaveCall;
   leaveCall = function (quiet, why) {
@@ -623,6 +628,11 @@ const runHooks = (name, ...args) => {
 
   // A new person's sound joins a recording in progress.
   hooks.track.push((p, t) => {
+    if (recording && t.kind === "audio") recording.wire(t);
+  });
+
+  // My microphone, turned on after the recording started, joins it too.
+  hooks.mine.push((t) => {
     if (recording && t.kind === "audio") recording.wire(t);
   });
 
