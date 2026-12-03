@@ -5,25 +5,24 @@
 // send the sound to their speech service for this) and passes each finished line
 // to everyone over the call's data channels. Everyone sees a notice while it is
 // on and can stop writing down their own voice. Nothing is stored unless a
-// recording is shared in the chat.
+// recording keeps the transcript.
 //
 // Recording. The person who starts it picks video (this call's tab, as they see
-// it) or sound only, and where it goes: saved on their computer, or shared in the
-// chat through their RoomTalk tab, where it is stored in Claude like any shared
-// file (in parts when it outgrows one file). Everyone in the call sees that it is
-// recording and who started it.
+// it) or sound only. The file, and the transcript if one was kept, are saved on
+// their computer. Everyone in the call sees that it is recording and who started
+// it.
 //
-// Claude is not in calls (taken out in version 58). The one thing Claude still
-// does for a call is optional and happens afterwards, in the chat: a summary of a
-// recording's transcript.
+// Both work the same wherever the call page was opened from (RoomTalk in a
+// browser, or the Claude desktop app): nothing here needs RoomTalk behind the
+// page, and Claude has no part in calls.
 //
-// Uses call.js's own state (me, peers, toMessenger, keys, $, notice), as the two
+// Uses call.js's own state (me, peers, $, notice), as the two
 // files share one page, and hooks into it by wrapping a few of its top-level
 // functions, so call.js itself stays as it is.
 "use strict";
 
 /** Hooks into call.js. direct(id, p, data) returns true when it took a data channel message. */
-const hooks = { direct: [], open: [], track: [], leave: [], messenger: [], join: [] };
+const hooks = { direct: [], open: [], track: [], leave: [], join: [] };
 const runHooks = (name, ...args) => {
   for (const h of hooks[name]) {
     try {
@@ -70,16 +69,10 @@ const runHooks = (name, ...args) => {
     await origJoin.call(this, e);
     if (me.joined) runHooks("join");
   };
-  window.addEventListener("message", (e) => {
-    if (e.source !== messenger || !e.data || typeof e.data !== "object") return;
-    runHooks("messenger", e.data);
-  });
 })();
 
 (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
-  /** What this page's RoomTalk tab can do for the call, from its "ready" (ask: it can have a summary written). */
-  const link = { ask: false, store: 0, ready: false };
   /** The call's transcript: {who, text, t}. */
   const lines = [];
   const MAX_LINES = 20000;
@@ -92,10 +85,6 @@ const runHooks = (name, ...args) => {
   const broadcast = (data) => {
     for (const p of peers.values()) if (p.open) p.send(data);
   };
-  const linked = () => link.ready && !!messenger && !messenger.closed;
-  const tagNow = async () => (keys ? (await keys).tag : "");
-  let seq = 0;
-  const nextId = () => `${me.id.slice(0, 6)}-${++seq}`;
 
   // ---- page parts ------------------------------------------------------------------
 
@@ -283,16 +272,6 @@ const runHooks = (name, ...args) => {
     if (recording) return void stopRecording();
     const f = $("recForm");
     f.hidden = !f.hidden;
-    const chatOk = linked() && link.store > 0;
-    $("recChat").disabled = !chatOk;
-    if (!chatOk && $("recChat").checked) $("recLocal").checked = true;
-    $("recChatNote").textContent = chatOk
-      ? `Shared in the chat and stored in Claude, in files of up to ${Math.floor(link.store / 1048576)} MB (about ${Math.max(1, Math.floor(link.store / 1048576 / 4))} minutes of video or ${Math.floor(link.store / 1048576 / 0.25)} minutes of sound each).`
-      : linked()
-        ? "Your RoomTalk access can't share files in this chat."
-        : "Needs the call opened from RoomTalk in this browser.";
-    $("recSum").disabled = !(chatOk && link.ask);
-    if ($("recSum").disabled) $("recSum").checked = false;
     if (!window.MediaRecorder) $("recNote").textContent = "This browser can't record.";
     if (!navigator.mediaDevices.getDisplayMedia) {
       $("recAudio").checked = true;
@@ -304,9 +283,7 @@ const runHooks = (name, ...args) => {
     e.preventDefault();
     void startRecording({
       kind: $("recVideo").checked ? "video" : "audio",
-      where: $("recChat").checked && !$("recChat").disabled ? "chat" : "local",
       transcript: $("recTx").checked,
-      summary: $("recSum").checked && !$("recSum").disabled,
     });
   };
 
@@ -345,12 +322,8 @@ const runHooks = (name, ...args) => {
       wire,
       display,
       stream,
-      part: 0,
-      parts: 0,
       startedAt: Date.now(),
-      limit: opts.where === "chat" ? Math.floor(link.store * 0.92) : Infinity,
       title: `RoomTalk call ${STAMP()}`,
-      ending: false,
       mr: null,
     };
     recording = r;
@@ -361,29 +334,20 @@ const runHooks = (name, ...args) => {
     recBy = me.name;
     broadcast({ rec: { on: true, by: me.name } });
     showFlags();
-    nextPart(r);
+    record(r);
   }
 
-  /** One recorder per file: a chat recording starts a new file before it outgrows what the chat takes. */
-  function nextPart(r) {
+  function record(r) {
     const mr = new MediaRecorder(r.stream, {
       mimeType: r.type,
       audioBitsPerSecond: 48_000,
-      ...(r.opts.kind === "video" ? { videoBitsPerSecond: r.opts.where === "chat" ? 550_000 : 2_000_000 } : {}),
+      ...(r.opts.kind === "video" ? { videoBitsPerSecond: 2_000_000 } : {}),
     });
     const chunks = [];
-    let size = 0;
-    const n = ++r.part;
     mr.ondataavailable = (e) => {
-      if (!e.data || !e.data.size) return;
-      chunks.push(e.data);
-      size += e.data.size;
-      if (size > r.limit && mr.state === "recording" && !r.ending) {
-        mr.stop();
-        nextPart(r);
-      }
+      if (e.data && e.data.size) chunks.push(e.data);
     };
-    mr.onstop = () => void finishPart(r, n, new Blob(chunks, { type: r.type.split(";")[0] }));
+    mr.onstop = () => finish(r, new Blob(chunks, { type: r.type.split(";")[0] }));
     mr.start(1000);
     r.mr = mr;
   }
@@ -391,10 +355,8 @@ const runHooks = (name, ...args) => {
   function stopRecording() {
     const r = recording;
     if (!r) return;
-    r.ending = true;
     recording = null;
     if (r.mr && r.mr.state !== "inactive") r.mr.stop();
-    else void finishPart(r, r.part, null);
     if (r.display) r.display.getTracks().forEach((t) => t.stop());
     setTimeout(() => r.ctx.close().catch(() => {}), 3000);
     recBy = "";
@@ -413,34 +375,16 @@ const runHooks = (name, ...args) => {
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
-  async function finishPart(r, n, blob) {
-    const last = r.ending && n === r.part;
-    const many = r.part > 1 || !last;
-    const name = `${r.title}${many ? ` part ${n}` : ""}.webm`;
-    if (blob && blob.size > 0) {
-      r.parts++;
-      if (r.opts.where === "chat" && linked()) {
-        toMessenger({ mc: "rec", tag: await tagNow(), id: nextId(), name, blob });
-        say(`Sharing ${name} in the chat…`);
-      } else {
-        if (r.opts.where === "chat") say("RoomTalk isn't reachable any more, so the recording is saved on this computer instead.");
-        saveHere(name, blob);
-      }
-    }
-    if (!last) return;
-    const said = lines.filter((l) => l.t >= r.startedAt && l.who !== "RoomTalk");
+  /** The recording, and its transcript if one was kept, saved on this computer. */
+  function finish(r, blob) {
+    if (blob.size > 0) saveHere(`${r.title}.webm`, blob);
+    const said = r.opts.transcript ? lines.filter((l) => l.t >= r.startedAt) : [];
     if (!said.length) return;
-    if (r.opts.where === "chat" && linked()) {
-      const tag = await tagNow();
-      toMessenger({ mc: "rec", tag, id: nextId(), name: `${r.title} transcript.txt`, title: `${r.title}, transcript`, lines: said });
-      if (r.opts.summary) toMessenger({ mc: "sum", tag, id: nextId(), lines: said });
-    } else {
-      const text = [`${r.title}, transcript`, "", ...said.map((l) => `[${new Date(l.t).toTimeString().slice(0, 8)}] ${l.who}: ${l.text}`)].join("\n") + "\n";
-      saveHere(`${r.title} transcript.txt`, new Blob([text], { type: "text/plain" }));
-    }
+    const text = [`${r.title}, transcript`, "", ...said.map((l) => `[${new Date(l.t).toTimeString().slice(0, 8)}] ${l.who}: ${l.text}`)].join("\n") + "\n";
+    saveHere(`${r.title} transcript.txt`, new Blob([text], { type: "text/plain" }));
   }
 
-  // ---- talking to the others and to RoomTalk ------------------------------------------
+  // ---- talking to the others -----------------------------------------------------------
 
   hooks.direct.push((id, p, data) => {
     if (data.cap && typeof data.cap.text === "string") {
@@ -495,24 +439,12 @@ const runHooks = (name, ...args) => {
     showCaptions();
   });
 
-  hooks.messenger.push((m) => {
-    if (m.mc === "ready") {
-      link.ready = true;
-      link.ask = m.ask === true;
-      link.store = typeof m.store === "number" && m.store > 0 ? Math.min(m.store, 20 * 1048576) : 0;
-    } else if (m.mc === "stored") {
-      if (m.err) say(String(m.err).slice(0, 300));
-      else if (m.what === "summary") say(m.ok ? "Claude's summary of the call is in the chat." : "Claude couldn't write a summary of the call.");
-      else if (m.ok && typeof m.name === "string") say(`${m.name.slice(0, 120)} is shared in the chat.`);
-    }
-  });
-
   showFlags();
 
   // For automated tests only.
   window.__callExtras = {
     lines: () => lines.slice(),
-    state: () => ({ tx: txBy, mine: txMine, rec: recBy, recording: !!recording, link: { ...link } }),
+    state: () => ({ tx: txBy, mine: txMine, rec: recBy, recording: !!recording }),
     hear: (text) => {
       const t = Date.now();
       addLine(me.name, text, t);

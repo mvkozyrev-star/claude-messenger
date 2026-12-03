@@ -11,7 +11,7 @@ import type {
 } from "../platform/runtime";
 import { WriteQueue } from "../platform/platform";
 import { allBuckets, appendAudit, buildExport, deleteGroup as deleteGroupData, type ExportFile } from "./admin";
-import { answerText, buildCallSummary, buildCatchUp, buildPrompt, callsClaude, type AskItem, type CallLine } from "./ask";
+import { answerText, buildCatchUp, buildPrompt, callsClaude, type AskItem } from "./ask";
 import { cleanPrefs, modeOf, shouldNotify, type NotifyMode, type NotifyPrefs, type Quiet } from "./notify";
 import { isoWeek, weekMinus } from "../domain/buckets";
 import { shortId, ulid } from "../domain/ids";
@@ -436,7 +436,7 @@ export async function start(p: Platform) {
 }
 
 /** This build's version. The store page records it in meta/app; older pages then offer a reload. */
-export const APP_VERSION = 58;
+export const APP_VERSION = 59;
 /** A newer version someone has opened, or 0. */
 export const newerVersion = signal(0);
 
@@ -1197,23 +1197,6 @@ async function runAsk(prompt: string): Promise<string | null> {
   } catch (e) {
     notice.value = askFailed(e);
     return null;
-  }
-}
-
-/** After a recorded call: Claude's summary of its transcript, posted in the chat as one message. */
-export async function summarizeCall(conv: string, lines: CallLine[]): Promise<boolean> {
-  const c = convs.value[conv];
-  const uid = me.value?.uid;
-  if (!c || !uid || !lines.length) return false;
-  const room = !encrypts(conv) ? "" : c.kind === "dm" ? " Keep it under 450 characters: it must fit one encrypted message." : " Keep it under 950 characters: it must fit one encrypted message.";
-  busy(conv, 1);
-  try {
-    const text = await runAsk(buildCallSummary({ chat: c.kind === "group" ? c.name : "a direct message", asker: nameOf(uid), lines }) + room);
-    if (!text) return false;
-    post(conv, fitOne(conv, `**📝 Call summary**\n\n${text}`), undefined, undefined, true);
-    return true;
-  } finally {
-    busy(conv, -1);
   }
 }
 

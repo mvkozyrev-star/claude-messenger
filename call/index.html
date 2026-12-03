@@ -59,11 +59,8 @@
       <label class="check"><input type="radio" name="recKind" id="recVideo" checked> Video of this call</label>
       <label class="check"><input type="radio" name="recKind" id="recAudio"> Sound only</label>
     </div>
-    <label class="check"><input type="radio" name="recWhere" id="recLocal" checked> Save on my computer</label>
-    <label class="check"><input type="radio" name="recWhere" id="recChat"> Share in the chat (stored in Claude)</label>
-    <p id="recChatNote" class="muted small"></p>
-    <label class="check"><input type="checkbox" id="recTx" checked> Keep a transcript with it (turns on 📝 Transcript)</label>
-    <label class="check"><input type="checkbox" id="recSum"> When I stop, Claude posts a summary of the transcript in the chat</label>
+    <p class="muted small">The recording is saved on your computer when you stop.</p>
+    <label class="check"><input type="checkbox" id="recTx" checked> Keep a transcript with it (turns on 📝 Transcript; saved as a text file)</label>
     <div class="row"><button class="primary">Start recording</button><button type="button" id="recCancel">Cancel</button></div>
     <p id="recNote" class="err small"></p>
   </form>

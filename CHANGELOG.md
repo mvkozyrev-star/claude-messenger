@@ -1,11 +1,17 @@
 # Changelog
 
+## Version 59 (2026-12-02)
+
+- Rule from now on: the call page behaves the same whether it was opened from RoomTalk in a browser or from the Claude desktop app. Nothing in `extras.js` depends on a RoomTalk tab behind the page any more.
+- Recording always saves on the computer of the person who started it (one `.webm` file, and the transcript as a `.txt` file when "Keep a transcript" is ticked). Removed: "Share in the chat (stored in Claude)" and "Claude posts a summary of the transcript", with the call page's `rec` and `sum` requests, `summarizeCall`, `buildCallSummary`, `transcriptText` and `cleanLines` in RoomTalk.
+- The call page's cache name is `roomtalk-call-v4`. `call/call.js` is still unchanged.
+
 ## Version 58 (2026-12-02)
 
 - Claude is taken out of calls. It only worked for part of a call: a call page opened from the Claude desktop app has no RoomTalk behind it and can't reach Claude, and passing questions through someone else's RoomTalk needed at least one person joined from a browser.
 - Removed from the call page (`extras.js`, `index.html`, `call.css`): Claude's tile, Add Claude / Ask Claude, Ask by voice, the `&c=1` link flag, starting the transcript because Claude joined, and passing questions through another participant.
 - Removed from RoomTalk: `&c=1` on call links, the call page's `ask` request, `askInCall`, `buildCallPrompt`, and Claude's tile and Ask Claude in the in-app call window.
-- Kept: 📝 Transcript and ⏺ Record on the call page (video or sound, saved locally or shared in the chat, with the transcript and an optional summary Claude writes in the chat after the recording stops). In chats: ✨ Ask Claude, @Claude and 🎙 Talk to Claude.
+- Kept: 📝 Transcript and ⏺ Record on the call page. In chats: ✨ Ask Claude, @Claude and 🎙 Talk to Claude.
 - `call/call.js` is still unchanged; the call page's cache name is `roomtalk-call-v3`.
 
 ## Version 57 (2026-12-02)

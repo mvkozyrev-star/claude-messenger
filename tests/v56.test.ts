@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerText, buildCallSummary, buildPrompt, cleanLines, transcriptText } from "../src/app/ask";
+import { answerText, buildPrompt } from "../src/app/ask";
 import { cleanSeen, parseReq, SEEN_MAX } from "../src/app/model";
 
 describe("delivered and read receipts", () => {
@@ -25,24 +25,6 @@ describe("one answer from Claude", () => {
   it("tells Claude how long the reply may be", () => {
     const p = buildPrompt({ chat: "x", asker: "Ann", question: "q", items: [{ name: "Ann", text: "hi" }], mode: "recent", maxChars: 420 });
     expect(p).toContain("under 420 characters");
-  });
-});
-
-describe("call transcripts", () => {
-  it("cleans and caps transcript lines, keeping the newest", () => {
-    const raw = [{ who: "Ann", text: "first" }, { who: 5, text: "x" }, { who: "Ben", text: "  " }, ...Array.from({ length: 300 }, (_, i) => ({ who: "Ben", text: `line ${i} ` + "z".repeat(100) }))];
-    const l = cleanLines(raw);
-    expect(l.length).toBeGreaterThan(0);
-    expect(l.length).toBe(301);
-    expect(l[l.length - 1]!.text.startsWith("line 299")).toBe(true);
-    expect(l.every((x) => x.who === "Ben" || x.who === "Ann")).toBe(true);
-    expect(cleanLines("nope")).toEqual([]);
-  });
-  it("summary and transcript file", () => {
-    expect(buildCallSummary({ chat: "Team", asker: "Ann", lines: [{ who: "Ben", text: "ok" }] })).toContain("Ben: ok");
-    const t = transcriptText("Call", [{ who: "Ben", text: "ok", t: 0 }, { who: "Ann", text: "yes" }]);
-    expect(t).toContain("Ben: ok");
-    expect(t).toContain("Ann: yes");
   });
 });
 describe("talking to Claude", () => {
